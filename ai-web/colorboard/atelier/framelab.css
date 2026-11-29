@@ -43,7 +43,7 @@
 .atelier #studio .workspace {
   min-height: 450px;
   height: calc(100dvh - var(--header-height));
-  grid-template-columns: var(--spektralab-rail-width) minmax(0, 1fr) var(--spektralab-browser-width);
+  grid-template-columns: var(--workbench-columns);
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "controls canvas browser";
   gap: 0;

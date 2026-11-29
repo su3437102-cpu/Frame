@@ -33,7 +33,7 @@ const markup = `
     <input id="look-import-input" type="file" accept=".json,application/json" hidden>
   </header>
 
-  <main class="workbench">
+  <main class="workbench resizable-workbench">
     <section class="board board-heading" id="board" aria-label="照片画板">
       <div class="board-toolbar">
         <div class="view-tools">
@@ -91,7 +91,7 @@ const markup = `
       </div>
     </section>
 
-    <aside class="inspector" aria-label="调色设置">
+    <aside class="inspector" id="grade-inspector" aria-label="调色设置">
       <div class="inspector-tabs" role="tablist" aria-label="编辑模式">
         <button type="button" id="tab-tone" data-panel="tone" role="tab" aria-controls="panel-tone" aria-selected="true"><i data-icon="sliders"></i>调整</button>
         <button type="button" id="tab-color" data-panel="color" role="tab" aria-controls="panel-color" aria-selected="false"><i data-icon="curve"></i>曲线 · 色彩</button>
@@ -206,6 +206,8 @@ const markup = `
           </div>
       </div>
     </aside>
+    <div class="workbench-divider" data-workbench-side="left" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="grade-inspector" aria-label="调色设置宽度" title="拖动调整宽度，双击恢复默认"></div>
+    <div class="workbench-divider" data-workbench-side="right" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="preset-shelf" aria-label="预设与模板宽度" title="拖动调整宽度，双击恢复默认"></div>
   </main>
 
   <dialog id="feishu-case-dialog" aria-labelledby="feishu-case-title">

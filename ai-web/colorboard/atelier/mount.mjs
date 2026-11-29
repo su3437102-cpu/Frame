@@ -1,6 +1,7 @@
 import { assets, loadWorkbenchStyle, mountWorkbenchDom } from './bench-dom.mjs';
 import { atelierMarkup } from './template.mjs';
 import { mountStudio } from './studio.mjs';
+import { installWorkbenchSplitters } from '../../spektralab/workbench-splitters.mjs';
 
 let journalFonts;
 
@@ -21,6 +22,7 @@ export async function mountAtelier(container, {source, project, theme, signal, o
   const root = await mountWorkbenchDom(container, atelierMarkup(assets),
     ['studio', 'templates', 'journal', 'transform-ui', 'framelab'], theme, signal);
   const outlet = root.querySelector('.atelier');
+  installWorkbenchSplitters(root.querySelector('.resizable-workbench'), signal);
   const el = id => root.getElementById(id);
   el('atelier-back').addEventListener('click', onClose, {signal});
   if (onGrade) {

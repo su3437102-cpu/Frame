@@ -4,6 +4,7 @@ import { generateSubjectMask } from './matte.mjs';
 import { generateBoxMask } from './box-segment.mjs';
 import { installBoxSelection } from './box-selection.mjs';
 import { installCanvasViewport } from './canvas-viewport.mjs';
+import { installWorkbenchSplitters } from '../spektralab/workbench-splitters.mjs';
 import { installCurveEditor, drawHistogram } from './color-controls.mjs';
 import { OPEN_LUTS } from './luts/catalog.mjs';
 import { FILMS, PAPERS, FILM_CONTROLS, filmDefaults, normalizeFilmPrint, renderFilmPrint } from './film-print.mjs';
@@ -27,7 +28,8 @@ export function mountColorBoard(root, { source = '', name = '', theme = 'light',
   const el = id => root.getElementById(id);
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const menuBar = $('.spektralab-menus');
-  const menuCommands = $$('[data-workbench-command]');
+  const menuCommands = $('[data-workbench-command]');
+  installWorkbenchSplitters($('.resizable-workbench'), listeners.signal);
 
   function closeTopMenu(restoreFocus = false) {
     const open = menuBar.querySelector('details[open]');

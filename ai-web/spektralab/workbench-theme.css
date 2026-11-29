@@ -102,6 +102,48 @@
 .spektralab-menu button:disabled { opacity: .45; }
 .spektralab-menu kbd { color: var(--spektralab-muted); font: inherit; }
 
+.resizable-workbench {
+  --workbench-min-left: 248px;
+  --workbench-min-right: 175px;
+  --workbench-min-preview: 320px;
+  --workbench-panel-space: calc(100% - var(--workbench-min-preview));
+  --workbench-left: clamp(var(--workbench-min-left),
+    var(--workbench-left-width, var(--spektralab-rail-width)),
+    calc(var(--workbench-panel-space) - var(--workbench-min-right)));
+  --workbench-right: clamp(var(--workbench-min-right),
+    var(--workbench-right-width, var(--spektralab-browser-width)),
+    calc(var(--workbench-panel-space) - var(--workbench-left)));
+  --workbench-columns: var(--workbench-left) minmax(0, 1fr) var(--workbench-right);
+}
+.workbench-divider {
+  grid-area: 1 / 2;
+  position: relative;
+  z-index: 6;
+  align-self: stretch;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.workbench-divider[data-workbench-side="left"] { justify-self: start; }
+.workbench-divider[data-workbench-side="right"] { justify-self: end; }
+.workbench-divider::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 3px;
+  pointer-events: none;
+}
+.workbench-divider[data-workbench-side="left"]::after { left: 0; }
+.workbench-divider[data-workbench-side="right"]::after { right: 0; }
+.workbench-divider:is(:hover, :focus-visible, [data-dragging])::after {
+  background: var(--spektralab-accent);
+}
+.workbench-divider:focus-visible { outline: none; }
+@media (max-width: 820px) {
+  .workbench-divider { display: none; }
+}
+
 @media (max-width: 720px) {
   .spektralab-menubar { padding-inline: 6px; }
   .spektralab-title { display: none; }

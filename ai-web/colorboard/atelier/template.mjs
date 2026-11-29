@@ -26,7 +26,7 @@ export function atelierMarkup(assetRoot) {
   </header>
   <main class="page">
     <section id="studio" aria-labelledby="studio-title">
-      <div class="workspace">
+      <div class="workspace resizable-workbench">
         <div class="board">
           <div class="toolbar">
             <div class="editor-tool-actions">
@@ -84,7 +84,7 @@ export function atelierMarkup(assetRoot) {
             <p id="message" class="status" role="status" aria-live="polite"></p>
           </div>
         </div>
-        <aside class="inspector" aria-label="拼贴设置">
+        <aside class="inspector" id="collage-inspector" aria-label="拼贴设置">
           <div class="inspector-tabs" role="tablist" aria-label="编辑面板">
             <button id="tab-compose" role="tab" aria-selected="false" aria-controls="panel-compose" tabindex="-1" type="button">构图</button>
             <button id="tab-layers" role="tab" aria-selected="true" aria-controls="panel-layers" class="selected" type="button">编辑</button>
@@ -169,7 +169,7 @@ export function atelierMarkup(assetRoot) {
             </div>
           </div>
         </aside>
-        <aside class="atelier-browser" aria-label="图层和素材">
+        <aside class="atelier-browser" id="collage-browser" aria-label="图层和素材">
           <section class="atelier-layer-browser" aria-labelledby="layer-browser-title">
             <div class="atelier-pane-heading"><h2 id="layer-browser-title">图层 <span id="layer-count"></span></h2></div>
             <ul id="layer-list" aria-label="从前景到背景的图层"></ul>
@@ -184,6 +184,8 @@ export function atelierMarkup(assetRoot) {
             </div>
           </section>
         </aside>
+        <div class="workbench-divider" data-workbench-side="left" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="collage-inspector" aria-label="拼贴设置宽度" title="拖动调整宽度，双击恢复默认"></div>
+        <div class="workbench-divider" data-workbench-side="right" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="collage-browser" aria-label="图层和素材宽度" title="拖动调整宽度，双击恢复默认"></div>
       </div>
     </section>
     <section id="cutouts" class="editorial cutout-workspace" aria-labelledby="cutout-title" hidden>
