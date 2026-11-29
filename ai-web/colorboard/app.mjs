@@ -600,12 +600,14 @@ export function mountColorBoard(root, { source = '', name = '', theme = 'light',
     const photo = state.photo;
     state.aiRun = run;
     setBusy(el('run-ai'), true, '正在分析…');
-    inFlightMessage.textContent = '正在测量黑点、中间调和白点';
+    inFlightMessage.textContent = '正在分析影调与低彩度区域的 RGB 分布';
     try {
       await new Promise(resolve => window.setTimeout(resolve, 0));
       if (state.photo !== photo || state.aiRun !== run || state.appliedLook || listeners.signal.aborted) return;
       const input = renderFilmPrint(photo.preview, state.filmPrint);
-      const { lut, before, after, reason } = planAutomaticGrade(input);
+      const { lut, before, after, reason, color, toneAdjusted } = planAutomaticGrade(input, {
+        color: !state.filmPrint.enabled
+      });
       const previous = state.baseLut;
       state.baseLut = lut;
       if (lut && previous?.title !== lut.title) state.aiStrength = 100;
@@ -615,10 +617,17 @@ export function mountColorBoard(root, { source = '', name = '', theme = 'light',
         'insufficient': '可用的影调层次太少',
         'clipping-or-color': '候选未通过影调与 RGB 复测'
       };
-      const message = lut ? '已自动校正直方图' : messages[reason];
-      inFlightMessage.textContent = lut
-        ? `黑点 / 中间调 / 白点（100% 强度） ${percentiles(before)} → ${percentiles(after)}`
-        : message;
+      let message = messages[reason];
+      const details = [];
+      if (lut && (!color || toneAdjusted)) {
+        message = '已自动校正直方图';
+        details.push(`黑点 / 中间调 / 白点（100% 强度） ${percentiles(before)} → ${percentiles(after)}`);
+      }
+      if (color) {
+        message = toneAdjusted ? '已校正影调与基础偏色' : '已校正基础偏色';
+        details.push(`近中性区域的 RGB 通道差（100% 强度） ${color.beforeEv.toFixed(2)} → ${color.afterEv.toFixed(2)} EV`);
+      }
+      inFlightMessage.textContent = details.join(' · ') || message;
       if (!quiet) toast(message);
     } catch (error) {
       if (state.photo !== photo || state.aiRun !== run) return;

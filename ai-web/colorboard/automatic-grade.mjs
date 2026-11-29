@@ -1,5 +1,6 @@
 import { renderGrade } from './grade-engine.mjs';
 import { toLab } from './look-extractor.mjs';
+import { estimateColorCast, neutralChannelGap } from './automatic-color.mjs';
 
 const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const linear = value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
@@ -8,6 +9,7 @@ const luminance = (r, g, b) => .2126 * r + .7152 * g + .0722 * b;
 const decodeByte = Float64Array.from({ length: 256 }, (_, code) => linear(code / 255));
 const opaque = 243;
 const hueTolerance = Math.cos(8 * Math.PI / 180);
+const highlightCeiling = linear(253 / 255);
 // These are working ranges for a natural SDR starting point, in sRGB-encoded luminance.
 const toneBands = [
   { key: 'p01', low: .04, high: .12, maxMove: .34 },
@@ -100,7 +102,7 @@ function buildLut(curve) {
         const desired = linear(clamp(curve(clamp(light))));
         const peak = Math.max(r, g, b);
         // Scale RGB together so tone correction preserves hue and usable highlight headroom.
-        const gain = y ? Math.min(desired / y, Math.max(peak, linear(253 / 255)) / peak) : 1;
+        const gain = y ? Math.min(desired / y, Math.max(peak, highlightCeiling) / peak) : 1;
         data[offset] = encoded(r * gain);
         data[offset + 1] = encoded(g * gain);
         data[offset + 2] = encoded(b * gain);
@@ -110,7 +112,37 @@ function buildLut(curve) {
   return { size, data, domainMin: [0, 0, 0], domainMax: [1, 1, 1], title: 'FrameLab Histogram Auto' };
 }
 
-function respectsClippingAndPalette({ data: before }, { data: after }, count) {
+function smoothstep(low, high, value) {
+  const t = clamp((value - low) / (high - low));
+  return t * t * (3 - 2 * t);
+}
+
+function withColorGain(lut, gainsEv, strength) {
+  const gains = gainsEv.map(ev => 2 ** (ev * strength) - 1);
+  const data = lut.data.slice();
+  for (let offset = 0; offset < data.length; offset += 3) {
+    const red = linear(data[offset]), green = linear(data[offset + 1]), blue = linear(data[offset + 2]);
+    const peak = Math.max(red, green, blue);
+    if (!peak) continue;
+    const y = luminance(red, green, blue);
+    const light = encoded(y);
+    const saturation = 1 - Math.min(red, green, blue) / peak;
+    const weight = smoothstep(.12, .25, light) * (1 - smoothstep(.79, .95, light))
+      * (1 - smoothstep(.29, .46, saturation));
+    if (!weight) continue;
+    const r = red * (1 + gains[0] * weight);
+    const g = green * (1 + gains[1] * weight);
+    const b = blue * (1 + gains[2] * weight);
+    // Keep luminance stable and preserve highlight headroom when changing RGB ratios.
+    const normalization = Math.min(y / luminance(r, g, b), Math.max(peak, highlightCeiling) / Math.max(r, g, b));
+    data[offset] = encoded(r * normalization);
+    data[offset + 1] = encoded(g * normalization);
+    data[offset + 2] = encoded(b * normalization);
+  }
+  return { ...lut, data };
+}
+
+function respectsClippingAndPalette({ data: before }, { data: after }, count, correctingColor = false) {
   let highAny = 0, highAll = 0, lowAny = 0, lowAll = 0;
   let sampled = 0, chromatic = 0, hueChanges = 0, chromaChanges = 0, neutralChanges = 0;
   const stride = 4 * Math.max(1, Math.floor(before.length / (4 * 16000)));
@@ -137,7 +169,8 @@ function respectsClippingAndPalette({ data: before }, { data: after }, count) {
     const relative = c / Math.max(.08, light);
     const nextRelative = nextC / Math.max(.08, nextLight);
     if (relative < .03 && nextRelative > .055) neutralChanges++;
-    if (c < .035) continue;
+    // Allow credible low-chroma cast to move while continuing to protect the actual palette.
+    if (c < .035 || (correctingColor && relative < .14)) continue;
     chromatic++;
     if (a * nextA + b * nextB < c * nextC * hueTolerance) hueChanges++;
     if (nextRelative < relative * .78 || nextRelative > relative * 1.22) chromaChanges++;
@@ -177,12 +210,9 @@ function measureCandidate(image, before, lut, anchors) {
   return { after, distance };
 }
 
-export function planAutomaticGrade(image) {
-  const before = profile(image);
-  if (before.count < 256 || before.occupied < 5 || before.span < .025) return { lut: null, reason: 'insufficient' };
+function planTone(image, before, thumbnail) {
   const anchors = toneAnchors(before);
   if (distanceToBands(before, anchors) < .008) return { lut: null, reason: 'in-range' };
-  const thumbnail = sample(image);
   const small = thumbnail === image ? before : profile(thumbnail);
   const active = anchors.filter(({ input, output }) => input !== output).map(({ key }) => key);
   const variants = active.length > 1 ? [active, ...active.map(key => [key])] : [active];
@@ -199,4 +229,28 @@ export function planAutomaticGrade(image) {
     }
   }
   return best ?? { lut: null, reason: 'clipping-or-color' };
+}
+
+export function planAutomaticGrade(image, { color = true } = {}) {
+  const before = profile(image);
+  if (before.count < 256 || before.occupied < 5 || before.span < .025) return { lut: null, reason: 'insufficient' };
+  const thumbnail = sample(image);
+  const tone = planTone(image, before, thumbnail);
+  const cast = color && estimateColorCast(thumbnail, decodeByte, lightCode, opaque);
+  if (!cast) return tone;
+
+  const base = tone.lut ?? buildLut(light => light);
+  const toneProfile = tone.after ?? before;
+  for (const strength of [1, .65, .4]) {
+    const lut = withColorGain(base, cast.gainsEv, strength);
+    const preview = renderGrade(thumbnail, undefined, { baseLut: lut });
+    const afterEv = neutralChannelGap(cast.groups, preview.data, decodeByte);
+    if (cast.beforeEv - afterEv < .05) continue;
+    const rendered = thumbnail === image ? preview : renderGrade(image, undefined, { baseLut: lut });
+    const after = profile(rendered);
+    if (toneBands.some(({ key }) => Math.abs(after[key] - toneProfile[key]) > 2 / 255 + Number.EPSILON)
+      || !respectsClippingAndPalette(image, rendered, before.count, true)) continue;
+    return { lut, before, after, toneAdjusted: Boolean(tone.lut), color: { beforeEv: cast.beforeEv, afterEv } };
+  }
+  return tone;
 }
