@@ -28,7 +28,7 @@ export function mountColorBoard(root, { source = '', name = '', theme = 'light',
   const el = id => root.getElementById(id);
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const menuBar = $('.spektralab-menus');
-  const menuCommands = $('[data-workbench-command]');
+  const menuCommands = $$('[data-workbench-command]');
   installWorkbenchSplitters($('.resizable-workbench'), listeners.signal);
 
   function closeTopMenu(restoreFocus = false) {
