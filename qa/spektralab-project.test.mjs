@@ -14,6 +14,19 @@ test('portable darkroom project retains recipe and exact original bytes',async()
   await assert.rejects(decodeProject(new Blob(['FRAMELAB-SPEKTRA-1\n'])),/无法识别/);
 });
 
+test('portable V2 stores color tables and masks without changing the input photo',async()=>{
+  const bytes = Uint8Array.of(137,80,78,71,13,10,26,10);
+  const photo = {name:'原图.png',blob:new Blob([bytes],{type:'image/png'})};
+  const recipe = {version:2,filmEnabled:false,finishing:{baseLut:{size:33,data:'A'.repeat(574_992)},
+    layers:[{width:256,height:256,alpha:'A'.repeat(87_384),settings:{exposure:1}}]}};
+  const project = encodeProject(photo,recipe);
+  assert.equal(await project.slice(0,19).text(),'FRAMELAB-SPEKTRA-2\n');
+  const decoded = await decodeProject(project);
+  assert.deepEqual(decoded.recipe,recipe);
+  assert.deepEqual(new Uint8Array(await decoded.blob.arrayBuffer()),bytes);
+  await assert.rejects(decodeProject(new Blob(['FRAMELAB-SPEKTRA-1\n',project.slice(19)])),/超过支持/);
+});
+
 test('TIFF export declares and retains uncompressed RGB pixels',async()=>{
   const expected=[9,20,30,255,140,33,160,255];
   const data=new Uint8Array(await rgbaTiff(2,1,expected).arrayBuffer());

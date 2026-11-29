@@ -80,8 +80,11 @@ let colorBoardSession = null;
 
 const loadColorBoardTemplate = () => import('./ai-web/colorboard/template.mjs');
 const loadColorBoardEngine = () => import('./ai-web/colorboard/app.mjs');
+function usesSpektraWorkbench(node) {
+  return node?.variant === 'ai' && (node.aiEditor === 'spektra' || (!node.colorBoardEdit && !node.collageEdit));
+}
 function warmColorBoard(event) {
-  if (!event.target.closest('[data-context="ai-edit"],[data-context="to-ai"]')) return;
+  if (!event.target.closest('[data-context="ai-edit"]') || usesSpektraWorkbench(contextObject())) return;
   void Promise.allSettled([loadColorBoardTemplate(), loadColorBoardEngine()]);
 }
 contextRail.addEventListener('pointerover', warmColorBoard);
@@ -102,12 +105,16 @@ const workbenchPanels = {
 function openAI(id, mode) {
   const node = state.objects.find(object => object.id === id);
   if (colorBoardSession || !isPhotoWorkbench(node)) return;
+  if (mode !== 'collage' && usesSpektraWorkbench(node)) {
+    openSpektraWorkbench(node);
+    return;
+  }
   const graph = createWorkbenchGraph();
   const input = graph.input(node);
   const source = graph.source(node);
   if (input && !source) return toast('请先将上游工作台的成品保存到画布');
   const sameInput = (node.aiInput || '') === source;
-  const project = sameInput && node.aiEditor !== 'basic' ? node.colorBoardEdit || null : null;
+  const project = sameInput && !['basic', 'spektra'].includes(node.aiEditor) ? node.colorBoardEdit || null : null;
   const collageProject = sameInput ? node.collageEdit || null : null;
   const savedPhoto = graph.output(node);
   const legacyPreview = !project && node.aiEditor !== 'collage' ? savedPhoto : '';

@@ -1,6 +1,9 @@
 import {loadCatalog} from './engine.mjs';
 import {listPhotos,savePhoto} from './workspace-store.mjs';
-import {decodeProject,encodeProject,maxPhotoBytes,photoType,rgbaTiff} from './frame-tools.mjs';
+import {browserPhotoType,decodeProject,encodeProject,maxPhotoBytes,photoType,rgbaTiff} from './frame-tools.mjs';
+import {installCurveEditor} from '../colorboard/color-controls.mjs';
+import {mountAdvancedEdit} from './advanced-edit.mjs';
+import {mountTemplateShelf} from './template-shelf.mjs';
 
 const $ = id => document.getElementById(id);
 const photos = [];
@@ -10,7 +13,9 @@ const stockOrder = new Intl.Collator('zh-CN', {numeric:true});
 let catalog, film, paper, photo, worker, current, pending, sequence = 0, timer;
 let comparison = null, scale = 'fit', viewTurn = 0, busy = false, channel = null;
 let referenceUrl, developmentStarted = false, previewFresh = false, previewTimerPending = false;
+let digitalStarted = false, automatic = {}, template = null, templateTrial = null;
 let mode = 'develop', descending = true, copiedSettings, libraryUnavailable = false;
+let modeBeforeGallery = 'develop', templatesVisible = false, canvasSession = false, boundPhoto, savingCanvas = false;
 const values = {};
 const updater = [];
 const appearanceDefaults = {
@@ -21,7 +26,7 @@ const appearanceDefaults = {
 let appearance = {...appearanceDefaults};
 const channels = ['rgb','red','green','blue'];
 const hues = ['red','orange','yellow','green','blue','purple'];
-const curves = Object.fromEntries(channels.map(key => [key,0]));
+let curves = {};
 const hsl = Object.fromEntries(hues.map(key => [key,{hue:0,saturation:0,luminance:0}]));
 const controls = [
   ['develop','胶片曝光',[
@@ -38,6 +43,7 @@ const controls = [
     ['glare','相纸眩光',0,.15,.005,.03]
   ]],
   ['edit','白平衡与色调',[
+    ['digitalExposure','曝光 EV',-3,3,.05,0],
     ['temperature','色温',-100,100,1,0], ['tint','色调',-100,100,1,0],
     ['contrast','反差',-100,100,1,0], ['highlights','高光',-100,100,1,0],
     ['shadows','阴影',-100,100,1,0], ['whites','白色色阶',-100,100,1,0],
@@ -73,7 +79,7 @@ for (const [mode, title, entries] of controls) {
     input.addEventListener('input', () => {
       values[key] = input.valueAsNumber;
       output.value = input.value;
-      schedule();
+      schedule({edit:mode === 'edit'});
     });
     labelNode.append(node('span',label),input,output);
     group.append(labelNode);
@@ -101,7 +107,7 @@ function channelControls(title, options, sliders) {
     const input = node('input','',{type:'range',min,max,step:1,ariaLabel:label});
     const output = node('output','0');
     const refresh = () => {input.value = read(menu.value); output.value = input.value;};
-    input.oninput = () => {write(menu.value,input.valueAsNumber); output.value=input.value; schedule();};
+    input.oninput = () => {write(menu.value,input.valueAsNumber); output.value=input.value; schedule({edit:true});};
     row.append(node('span',label),input,output);
     group.append(row);
     return refresh;
@@ -111,9 +117,24 @@ function channelControls(title, options, sliders) {
   menu.onchange();
   $('edit').append(group);
 }
-channelControls('RGB 曲线',channels.map((id,i) => [id,['主曲线','红','绿','蓝'][i]]),[
-  {label:'中间调曲线',min:-45,max:45,read:id=>curves[id],write:(id,value)=>{curves[id]=value;}}
-]);
+const curvePanel = node('details','');
+curvePanel.append(node('summary','RGB 曲线'));
+const curveTools = node('div','',{className:'curve-tools'});
+const curveChannels = node('div','',{ariaLabel:'曲线通道'});
+for (const [index,key] of channels.entries()) {
+  const button = node('button',['RGB','红','绿','蓝'][index],{type:'button'});
+  button.dataset.channel = key;
+  curveChannels.append(button);
+}
+const resetCurve = node('button','重置曲线',{type:'button'});
+curveTools.append(curveChannels,resetCurve);
+const curveCanvas = node('canvas','',{className:'grade-curve',width:460,height:220,ariaLabel:'RGB 曲线'});
+curvePanel.append(curveTools,curveCanvas);
+$('edit').append(curvePanel);
+const curveEditor = installCurveEditor({
+  canvas:curveCanvas, channels:curveChannels, reset:resetCurve, getCurve:()=>curves,
+  setCurve:curve=>{curves=curve ?? {};schedule({edit:true});}
+});
 channelControls('HSL 颜色混合',hues.map((id,i) => [id,['红','橙','黄','绿','蓝','紫'][i]]),
   [['hue','色相'],['saturation','饱和度'],['luminance','明度']].map(([key,label]) =>
     ({label,min:-100,max:100,read:id=>hsl[id][key],write:(id,value)=>{hsl[id][key]=value;}})));
@@ -167,17 +188,24 @@ function renderPapers() {
 $('category').append(...['','彩色负片','电影胶片','反转片','黑白'].map(name => node('option',name || '全部',{value:name})));
 $('category').onchange = renderStocks;
 function showMode(next) {
+  if (next === 'gallery' && mode !== 'gallery') modeBeforeGallery = mode;
   mode = next;
-  for (const item of ['gallery','develop','edit']) {
+  for (const item of ['develop','edit','glow','mask']) {
     $(item).hidden = item !== mode;
     pressed($(item+'-tab'), item === mode);
   }
+  pressed($('gallery-tab'),mode === 'gallery');
   pressed($('toggle-grid'),mode === 'gallery');
   $('viewer-tools').hidden = mode === 'gallery';
   if (mode === 'gallery') setCropPanel(false);
+  advanced.setMode(mode);
   syncPreview();
 }
-for (const next of ['gallery','develop','edit']) $(next+'-tab').onclick = () => showMode(next);
+for (const next of ['develop','edit','glow','mask']) $(next+'-tab').onclick = () => showMode(next);
+$('gallery-tab').onclick = () => {
+  setTemplatesVisible(false);
+  showMode(mode === 'gallery' ? modeBeforeGallery : 'gallery');
+};
 
 const formats = [['110','13 × 17',17],['APS','16.7 × 30',30],['135','24 × 36',35],['120','56 × 56',56]];
 // Material pairings based on https://spektralab.app/#films, mapped to the browser catalog.
@@ -274,10 +302,60 @@ for (const id of ['output-size','export-size']) $(id).onchange = event => {
 $('flip').onclick = () => {appearance.flip=!appearance.flip;updateAppearance();schedule();};
 updateAppearance();
 
+const advanced = mountAdvancedEdit({
+  glowPanel:$('glow'),maskPanel:$('mask'),stage,getSource:()=>original,
+  getView:()=>({visual:preview.hidden ? original : preview,appearance,processed:!preview.hidden,
+    viewTurn,comparing:Boolean(comparison),ready:Boolean(photo && original.naturalWidth)}),
+  onChange:({preview:needed}={})=>{
+    if (needed!==false) schedule({edit:true});
+    else if (photo && catalog) {photo.recipe=snapshotRecipe();persist(photo);}
+  }
+});
+const templateShelf = mountTemplateShelf({
+  root:$('templates'),hasPhoto:()=>Boolean(photo),getTemplate:()=>template,
+  onPreview:result=>{
+    templateTrial=result;
+    if (!photo) return;
+    if (result || developmentStarted || digitalStarted) schedule();
+    else {
+      clearTimeout(timer);
+      pending=null;
+      sequence++;
+      previewTimerPending=previewFresh=false;
+      preview.dataset.ready='';
+      comparison=null;
+      original.onload();
+      describeOriginal();
+    }
+  },
+  applyTemplate:result=>{if (photo) {template=result;schedule({edit:true});}},
+  applyGlow:settings=>{
+    if (!photo) return;
+    advanced.load({...advanced.snapshot(),glow:{...settings,enabled:true}});
+    showMode('glow');
+    schedule({edit:true});
+  },
+  showMask:()=>showMode('mask'),setStatus:status
+});
+function setTemplatesVisible(visible) {
+  templatesVisible = visible;
+  if (!visible) templateShelf.clearPreview();
+  pressed($('templates-tab'),visible);
+  $('templates').hidden = !visible;
+  $('photos').hidden = visible;
+  $('photos-empty').hidden = visible || photos.length>0;
+  if (visible) templateShelf.refresh();
+}
+$('templates-tab').onclick = () => {
+  if (mode === 'gallery' && !templatesVisible) showMode(modeBeforeGallery);
+  setTemplatesVisible(!templatesVisible);
+};
+
 const defaults = {...values};
 function snapshotRecipe() {
-  return {film:film.id,paper:paper?.id,scan:$('direct').checked,
-    values:{...values},curves:{...curves},hsl:structuredClone(hsl),appearance:{...appearance}};
+  return {version:2,film:film.id,paper:paper?.id,scan:$('direct').checked,filmEnabled:developmentStarted,digitalStarted,
+    values:{...values},curves:structuredClone(curves),hsl:structuredClone(hsl),appearance:{...appearance},
+    advanced:advanced.snapshot(),automatic,template};
 }
 function restoreRecipe(recipe = {}) {
   const findStock = id => catalog.profiles.find(item => item.id === id);
@@ -290,7 +368,17 @@ function restoreRecipe(recipe = {}) {
     if (Number.isFinite(requested)) values[key]=Math.min(max,Math.max(min,requested));
   }
   if (formats.some(([, , value]) => value === recipe.values?.format)) values.format=recipe.values.format;
-  for (const key of channels) curves[key]=bounded(recipe.curves?.[key],-45,45,0);
+  curves = {};
+  for (const key of channels) {
+    const saved = recipe.curves?.[key];
+    if (Array.isArray(saved)) {
+      const points = saved.slice(0,32).filter(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite))
+        .map(([x,y])=>[bounded(x,0,1,0),bounded(y,0,1,0)]).sort((a,b)=>a[0]-b[0]);
+      if (points.length > 1) curves[key] = points;
+    } else if (Number.isFinite(saved) && saved !== 0) {
+      curves[key] = [[0,0],[.5,.5+bounded(saved,-45,45,0)/100],[1,1]];
+    }
+  }
   for (const hue of hues) for (const key of Object.keys(hsl[hue])) hsl[hue][key]=bounded(recipe.hsl?.[hue]?.[key],-100,100,0);
   const input = recipe.appearance || {};
   appearance = {...appearanceDefaults,
@@ -302,16 +390,22 @@ function restoreRecipe(recipe = {}) {
     corner:input.corner==='left' ? 'left' : 'right',stripLayer:input.stripLayer===true,
     outputSize:outputSizes.includes(input.outputSize) ? input.outputSize : appearanceDefaults.outputSize
   };
+  automatic = recipe.automatic && typeof recipe.automatic === 'object' ? recipe.automatic : {};
+  template = recipe.template?.lut && typeof recipe.template.name === 'string' ? recipe.template : null;
+  advanced.load(recipe.advanced);
   updater.forEach(refresh => refresh());
+  curveEditor.draw();
   updateAppearance();
   renderStocks();
   renderPapers();
+  templateShelf.refresh();
+  syncAutoGrade();
 }
 function bounded(value,min,max,fallback) {
   return Number.isFinite(value) ? Math.min(max,Math.max(min,value)) : fallback;
 }
 
-function settings() {
+function settings(kind) {
   const params = structuredClone(catalog.defaults);
   Object.assign(params.camera,{auto_exposure:false, exposure_compensation_ev:values.exposure, film_format_mm:values.format});
   const neg = params.film_render;
@@ -335,21 +429,85 @@ function settings() {
   params.io.scan_film = $('direct').checked;
   const grade = Object.fromEntries(controls.filter(group => group[0] === 'edit' && group[1] !== 'RAW 解码')
     .flatMap(group => group[2].map(([key]) => [key,values[key]])));
-  if (Object.values(curves).some(Boolean)) grade.curve = Object.fromEntries(channels.map(key =>
-    [key,[[0,0],[.5,.5+curves[key]/100],[1,1]]]));
+  grade.exposure = grade.digitalExposure;
+  delete grade.digitalExposure;
+  if (Object.keys(curves).length) grade.curve = structuredClone(curves);
   if (Object.values(hsl).some(values => Object.values(values).some(Boolean))) grade.hsl = structuredClone(hsl);
-  return {params,grade,film:film.id,paper:paper?.id || nativeDefault,appearance:{
+  const finish = advanced.snapshot();
+  const analyzed = currentAutomatic();
+  const activeTemplate = kind === 'preview' ? templateTrial ?? template : template;
+  const finishing = {baseLut:analyzed?.lut,baseLutStrength:analyzed?.strength,
+    lut:activeTemplate?.lut,lutStrength:activeTemplate?.strength,layers:finish.layers,
+    glow:finish.glow.enabled ? finish.glow : null,
+    colorMask:finish.layers.find(layer=>layer.id===finish.colorLayerId && layer.visible),
+    exportMask:finish.layers.find(layer=>layer.id===finish.selectedId)};
+  return {params,grade,finishing,filmEnabled:developmentStarted,originalParams:catalog.defaults,film:film.id,paper:paper?.id || nativeDefault,appearance:{
     ...appearance,imprint:appearance.imprintEnabled ? appearance.imprint : '',
     rawTemperature:values.rawTemperature ? Math.max(2000,values.rawTemperature) : 0,rawTint:values.rawTint
   }};
 }
 
-function schedule() {
+function automaticStage() {
+  return developmentStarted ? 'film' : 'digital';
+}
+function automaticSource() {
+  const keys = ['rawTemperature','rawTint'];
+  if (developmentStarted) keys.push('format','exposure','gamma','couplers','grain','halation','scatter','haloSize',
+    'printExposure','magenta','yellow','preflash','glare');
+  return JSON.stringify([keys.map(key=>values[key]),
+    developmentStarted ? [film?.id,paper?.id,$('direct').checked,appearance.stripLayer] : null]);
+}
+function currentAutomatic() {
+  const candidate = automatic[automaticStage()];
+  return catalog && candidate?.source === automaticSource() ? candidate : null;
+}
+function syncAutoGrade() {
+  const result = currentAutomatic();
+  const measuring = current?.kind === 'analyze' && current.id === sequence
+    || pending?.kind === 'analyze' && pending.id === sequence;
+  const button = $('run-ai');
+  button.disabled = !photo || !catalog || !original.naturalWidth || Boolean(measuring) || savingCanvas;
+  button.textContent = measuring ? '正在分析…' : result?.lut ? '重新自动调色' : '自动调色';
+  $('ai-strength').disabled = !result?.lut || savingCanvas;
+  $('ai-strength').value = result?.strength ?? 100;
+  $('ai-strength-value').value = $('ai-strength').value+'%';
+  const levels = stats => [stats.p01,stats.p50,stats.p99].map(value=>Math.round(value*100)).join(' / ');
+  let caption = developmentStarted ? '胶片模式 · 校正影调，保留胶片配色' : '分析影调与基础偏色';
+  if (measuring) caption = '正在测量亮度和 RGB 通道分布…';
+  else if (result) {
+    const readings = [];
+    if (result.before && result.after && (!result.color || result.toneAdjusted)) readings.push(
+      '黑点 / 中间调 / 白点 '+levels(result.before)+' → '+levels(result.after));
+    if (result.color && Number.isFinite(result.color.beforeEv) && Number.isFinite(result.color.afterEv)) {
+      readings.push('中性区通道差 '+result.color.beforeEv.toFixed(2)+' → '+result.color.afterEv.toFixed(2)+' EV');
+    }
+    if (readings.length) caption = readings.join(' · ') + (result.strength===100 ? '' : '（100% 试算）');
+    else caption = result.reason === 'in-range' ? '影调已接近目标区间，原色保留' : '当前样本未通过校正复测，保留原图设置';
+  }
+  $('ai-caption').textContent = caption;
+}
+$('run-ai').onclick = () => {
+  if (!photo || !catalog || savingCanvas) return;
+  if (mode === 'gallery') showMode('edit');
+  clearTimeout(timer);
+  previewTimerPending = false;
+  submit('analyze');
+};
+$('ai-strength').oninput = event => {
+  const result=currentAutomatic();
+  if (!result?.lut) return;
+  automatic={...automatic,[automaticStage()]:{...result,strength:event.target.valueAsNumber}};
+  schedule({edit:true});
+};
+
+function schedule({edit=false}={}) {
   if (!photo || !catalog) return;
+  if (edit) digitalStarted = true;
   photo.recipe=snapshotRecipe();
   persist(photo);
   layoutViewport();
-  if (!developmentStarted) return;
+  if (current?.kind === 'original' && current.id === sequence) {refreshActions();return;}
+  if (!developmentStarted && !digitalStarted && !templateTrial) {syncAutoGrade();return;}
   clearTimeout(timer);
   pending = null;
   sequence++;
@@ -362,9 +520,13 @@ function schedule() {
   },180);
 }
 function submit(kind) {
-  const edge = kind === 'original' ? 1440 : kind === 'preview' ? 960 : kind === 'publish' ? 1680 : Number($('export-size').value);
-  const recipe = kind === 'original' ? {params:catalog.defaults} : settings();
+  const edge = kind === 'original' ? 1440 : ['preview','analyze'].includes(kind) ? 960
+    : kind === 'save' ? 1400 : kind === 'publish' ? 1680 : Number($('export-size').value);
+  const recipe = kind === 'original' ? {params:catalog.defaults} : settings(kind);
   const job = {id:++sequence,source:photo,...recipe,kind,edge,format:$('export-format').value,
+    outputMode:kind==='download'?$('export-content').value:'photo',
+    autoStage:kind==='analyze'?automaticStage():null,autoSource:kind==='analyze'?automaticSource():null,
+    canvasRecipe:kind==='save'?snapshotRecipe():null,
     quality:Number($('export-quality').value)/100};
   pending = job;
   refreshActions();
@@ -378,8 +540,16 @@ function getWorker() {
     const job = current;
     current = null;
     if (job.id === sequence) {
-      if (data.error) status((job.kind === 'original' ? '原图解码失败：' : '渲染失败：') + data.error);
+      if (data.error) status((job.kind === 'original' ? '原图解码失败：' : job.kind === 'analyze' ? '自动调色失败：' : '渲染失败：') + data.error);
       else if (job.kind === 'original') paintOriginal(job.source,data.frame);
+      else if (job.kind === 'analyze') {
+        const result = data.frame.analysis;
+        const previous = automatic[job.autoStage];
+        const strength = result.lut && previous?.source===job.autoSource && previous.lut ? previous.strength : 100;
+        automatic = {...automatic,[job.autoStage]:{...result,source:job.autoSource,strength}};
+        if (result.lut || digitalStarted || developmentStarted) schedule({edit:Boolean(result.lut)});
+        else {photo.recipe=snapshotRecipe();persist(photo);status('保留当前影调与配色');}
+      }
       else if (job.kind === 'preview') paint(data.frame);
       else void finishFrame(data.frame, job);
     }
@@ -397,7 +567,8 @@ function runNext() {
   if (current || !pending) { refreshActions(); return; }
   current = pending;
   pending = null;
-  status(current.kind === 'original' ? '正在解码原图…' : current.kind === 'preview' ? '正在冲洗预览…' : '正在渲染输出…');
+  status(current.kind === 'original' ? '正在解码原图…' : current.kind === 'analyze' ? '正在分析影调与颜色…'
+    : current.kind === 'preview' ? (developmentStarted ? '正在冲洗预览…' : '正在生成调色预览…') : '正在渲染输出…');
   getWorker().postMessage(current);
   refreshActions();
 }
@@ -421,9 +592,10 @@ function paintOriginal(item,frame) {
   renderPhotos();
   describeOriginal();
   syncPreview();
+  if (developmentStarted || digitalStarted) submit('preview');
 }
 function describeOriginal() {
-  if (!photo || developmentStarted) return;
+  if (!photo || developmentStarted || preview.dataset.ready) return;
   const size=photo.dimensions;
   status(size ? '原图 · '+size.join(' × ')+' · 未冲洗' : '原图 · 未冲洗');
 }
@@ -471,7 +643,7 @@ function dimensions(visual) {
 function layoutViewport() {
   const active = panes.flatMap(pane => {
     if (!pane.clientWidth || !pane.clientHeight) return [];
-    const visual = [...surface(pane).children].find(child => !child.hidden);
+    const visual = [...surface(pane).querySelectorAll(':scope > img, :scope > canvas')].find(child => !child.hidden);
     return visual ? [{pane,visual,size:dimensions(visual)}] : [];
   }).filter(item => item.size.every(Boolean));
   if (!active.length) return;
@@ -496,6 +668,7 @@ function layoutViewport() {
     pane.scrollLeft = oldX*pane.scrollWidth-pane.clientWidth/2;
     pane.scrollTop = oldY*pane.scrollHeight-pane.clientHeight/2;
   }
+  advanced.refresh();
 }
 const viewportObserver = new ResizeObserver(layoutViewport);
 for (const pane of panes) viewportObserver.observe(pane);
@@ -533,7 +706,7 @@ function syncPreview() {
   preview.hidden = grid || !photo || !preview.dataset.ready;
   reference.hidden = !paired || comparison!=='windows';
   $('left-caption').textContent = comparison==='windows' ? 'Windows SpektraLab' : '原图';
-  $('right-caption').textContent = comparison==='windows' ? 'FrameLab 浏览器版' : '冲洗成片';
+  $('right-caption').textContent = comparison==='windows' ? 'FrameLab 浏览器版' : developmentStarted ? '冲洗成片' : '调色成片';
   pressed($('compare'),paired && comparison==='original');
   layoutViewport();
 }
@@ -541,24 +714,31 @@ function refreshActions() {
   const hasOriginal = original.complete && original.naturalWidth>0;
   $('compare').disabled = !preview.dataset.ready || !hasOriginal;
   $('reference-button').disabled = !preview.dataset.ready;
-  const waiting = !!current || !!pending || busy || previewTimerPending;
+  const waiting = !!current || !!pending || busy || previewTimerPending || savingCanvas;
   $('develop-photo').disabled = !photo || !catalog || waiting;
   $('develop-photo').textContent = developmentStarted ? '重新冲洗' : '开始冲洗';
+  $('bypass-film').hidden = !developmentStarted;
+  $('bypass-film').disabled = waiting;
+  $('value-rawTint').disabled = !values.rawTemperature;
+  $('value-rawTint').title = values.rawTemperature ? '' : '色温 K 为 0 时沿用拍摄白平衡';
   for (const id of ['zoom-out','zoom-in','zoom-fit','rotate-left','rotate-right']) {
     $(id).disabled = !hasOriginal && !preview.dataset.ready;
   }
   $('zoom-in').disabled ||= scale === 4;
   $('zoom-out').disabled ||= scale === .025;
-  $('download').disabled = !previewFresh || waiting;
+  $('download').disabled = !previewFresh || waiting || Boolean(templateTrial);
   $('publish').disabled = $('download').disabled;
+  $('save-to-canvas').disabled = !photo || !catalog || waiting || Boolean(templateTrial);
   $('menu-export').disabled = $('download').disabled;
   for (const id of ['save-project','copy-settings','reset-settings','crop-button']) $(id).disabled=!photo || !catalog;
   $('paste-settings').disabled=!photo || !catalog || !copiedSettings;
   $('previous').disabled=$('next').disabled=photos.length<2;
   presetMenu.disabled = !photo || !developPresets.size;
   applyPreset.disabled = presetMenu.disabled || !presetMenu.value;
+  syncAutoGrade();
 }
-function select(item, enter = false) {
+function select(item, enter = false, {restore=false}={}) {
+  templateShelf.clearPreview();
   clearTimeout(timer);
   previewTimerPending = false;
   pending = null;
@@ -567,7 +747,8 @@ function select(item, enter = false) {
   presetMenu.value = '';
   refreshPreset();
   preview.dataset.ready = '';
-  developmentStarted = previewFresh = false;
+  digitalStarted = developmentStarted = previewFresh = false;
+  advanced.resetSession();
   comparison = null;
   viewTurn = 0;
   for (const pane of panes) pane.scrollTo(0,0);
@@ -582,16 +763,19 @@ function select(item, enter = false) {
   syncPreview();
   for (const button of document.querySelectorAll('[data-photo-id]')) pressed(button,button.dataset.photoId === item.id);
   if (catalog) {
+    developmentStarted = restore && item.recipe?.filmEnabled === true;
+    digitalStarted = item.recipe?.digitalStarted === true && (restore || item.recipe.filmEnabled !== true);
     restoreRecipe(item.recipe);
     layoutViewport();
     if (!item.thumbnail && !item.url) submit('original');
+    else if (developmentStarted || digitalStarted) submit('preview');
   }
   setCropPanel(false);
   refreshActions();
   if (original.complete && original.naturalWidth) original.onload();
 }
 function persist(item) {
-  if (libraryUnavailable) return;
+  if (libraryUnavailable || item.ephemeral) return;
   const {id,name,blob,recipe,rating,added} = item;
   void savePhoto({id,name,blob,recipe,rating,added}).catch(() => {
     libraryUnavailable=true;
@@ -605,7 +789,7 @@ function addPhoto(record) {
   const known=photos.find(item=>item.id === record.id);
   if (known) return known;
   const item={rating:0,added:Date.now(),...record};
-  if (/^image\/(?:jpeg|png|webp)$/.test(item.blob.type)) item.url=URL.createObjectURL(item.blob);
+  if (browserPhotoType({type:item.blob.type,name:item.name})) item.url=URL.createObjectURL(item.blob);
   photos.push(item);
   return item;
 }
@@ -628,7 +812,7 @@ function renderPhotos() {
     card.ondblclick=()=>select(item,true);
     return card;
   }));
-  $('photos-empty').hidden=items.length>0;
+  $('photos-empty').hidden=templatesVisible || items.length>0;
   $('count').textContent = items.length+' 张照片';
 }
 function addFiles(list) {
@@ -656,16 +840,25 @@ async function finishFrame(frame, job) {
     canvas.width = frame.width;
     canvas.height = frame.height;
     canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(frame.rgba),frame.width,frame.height),0,0);
-    const format=job.kind === 'publish' ? 'jpeg' : job.format;
-    const blob = format === 'tiff' ? rgbaTiff(frame.width,frame.height,frame.rgba)
-      : await new Promise(resolve => canvas.toBlob(resolve,'image/'+format,job.quality));
+    const toBlob = quality => new Promise(resolve => canvas.toBlob(resolve,'image/'+format,quality));
+    const format=['publish','save'].includes(job.kind) ? 'jpeg' : job.outputMode === 'photo' ? job.format : 'png';
+    let blob = format === 'tiff' ? rgbaTiff(frame.width,frame.height,frame.rgba) : await toBlob(job.quality);
+    if (job.kind === 'save' && blob?.size > 2*1024*1024) blob = await toBlob(.82);
     if (!blob) throw new Error('无法生成图像文件');
     if (job.id !== sequence) return;
-    if (job.kind === 'publish') {
+    if (job.kind === 'save') {
+      savingCanvas = true;
+      workspace.inert = true;
+      parent.postMessage({type:'spektralab:save',channel,blob,width:frame.width,height:frame.height,
+        recipe:job.canvasRecipe,name:job.source.name,
+        original:job.source === boundPhoto && !boundPhoto.replacement ? undefined : job.source.blob},location.origin);
+      status('正在保存照片和配方…');
+    } else if (job.kind === 'publish') {
       parent.postMessage({type:'spektralab:publish',channel,blob,width:frame.width,height:frame.height,name:job.source.name}, location.origin);
       status('正在将结果发布到 FrameLab…');
     } else {
-      downloadFile(blob,'SpektraLab-'+job.source.name.replace(/\.[^.]+$/,'')+'.'+(format==='jpeg'?'jpg':format));
+      const suffix = job.outputMode === 'mask' ? '-蒙版' : job.outputMode === 'cutout' ? '-抠图' : '';
+      downloadFile(blob,'FrameLab-'+job.source.name.replace(/\.[^.]+$/,'')+suffix+'.'+(format==='jpeg'?'jpg':format));
       status('已导出 '+format.toUpperCase()+' · '+frame.width+' × '+frame.height);
     }
   } catch (error) {status(error.message);}
@@ -685,16 +878,26 @@ $('project-file').onchange=async event => {
     const item=addPhoto({...record,id:makeId()});
     persist(item);
     renderPhotos();
-    select(item,true);
+    select(item,true,{restore:true});
   } catch (error) {status(error.message);}
 };
 $('save-project').onclick=() => {
-  if (photo && catalog) downloadFile(encodeProject(photo,snapshotRecipe()),photo.name+'.spektraframe');
+  if (!photo || !catalog) return;
+  try {downloadFile(encodeProject(photo,snapshotRecipe()),photo.name+'.spektraframe');}
+  catch (error) {status(error.message);}
 };
 $('copy-settings').onclick=() => {
-  if (photo && catalog) {copiedSettings=snapshotRecipe();refreshActions();status('已复制冲洗设置');}
+  if (photo && catalog) {
+    const {advanced:local,...settings}=snapshotRecipe();
+    copiedSettings={...settings,automatic:{},advanced:{glow:local.glow}};
+    refreshActions();status('已复制冲洗与编辑设置');
+  }
 };
-$('paste-settings').onclick=() => {if (photo && copiedSettings) {restoreRecipe(copiedSettings);schedule();}};
+$('paste-settings').onclick=() => {
+  if (!photo || !copiedSettings) return;
+  restoreRecipe({...copiedSettings,automatic,advanced:{...advanced.snapshot(),glow:copiedSettings.advanced.glow}});
+  schedule({edit:copiedSettings.digitalStarted});
+};
 $('reset-settings').onclick=() => {if (photo && catalog) {restoreRecipe();schedule();}};
 $('sort').onchange=renderPhotos;
 $('sort-direction').onclick=() => {descending=!descending;$('sort-direction').textContent=descending?'↓':'↑';renderPhotos();};
@@ -730,7 +933,7 @@ for (const [id,side,cssVar] of [['rail-divider','left','--rail-width'],['browser
   };
   handle.ondblclick=()=>workspace.style.removeProperty(cssVar);
 }
-$('toggle-grid').onclick=()=>showMode(mode==='gallery'?'develop':'gallery');
+$('toggle-grid').onclick=()=>$('gallery-tab').click();
 function setCropPanel(open) {
   $('crop-panel').hidden=!open;
   $('crop-button').setAttribute('aria-expanded',String(open));
@@ -764,7 +967,21 @@ $('develop-photo').onclick = () => {
   if (mode === 'gallery') showMode('develop');
   developmentStarted = true;
   previewFresh = false;
+  photo.recipe=snapshotRecipe();
+  persist(photo);
   submit('preview');
+};
+$('bypass-film').onclick = () => {
+  developmentStarted = false;
+  if (digitalStarted) schedule();
+  else {
+    comparison=null;
+    previewFresh=false;
+    preview.dataset.ready='';
+    photo.recipe=snapshotRecipe();
+    persist(photo);
+    original.onload();
+  }
 };
 $('compare').onclick = () => {
   if (mode === 'gallery') showMode('develop');
@@ -817,15 +1034,28 @@ for (const [pane,other] of [[panes[1],panes[2]],[panes[2],panes[1]]]) pane.addEv
 });
 $('download').onclick = $('menu-export').onclick = () => {
   if (!photo) return;
+  const finish=advanced.snapshot();
+  for (const option of $('export-content').options) option.disabled=option.value!=='photo' &&
+    !finish.layers.some(layer=>layer.id===finish.selectedId);
+  $('export-content').value='photo';
+  $('export-format').disabled=false;
   $('export-source').textContent=photo.dimensions?.length===2 ? '原始尺寸 '+photo.dimensions.join(' × ') : photo.name;
   $('export-panel').returnValue='';
   $('export-panel').showModal();
 };
+$('export-content').onchange=() => {$('export-format').disabled=$('export-content').value!=='photo';};
 $('export-panel').onclose = () => {
   if ($('export-panel').returnValue==='export' && photo) {clearTimeout(timer);submit('download');}
 };
 $('publish').onclick = () => {clearTimeout(timer); submit('publish');};
+$('save-to-canvas').onclick = () => {
+  if (!photo || savingCanvas) return;
+  clearTimeout(timer);
+  previewTimerPending = false;
+  submit('save');
+};
 $('back').onclick = () => {
+  if (savingCanvas) return;
   if (channel) parent.postMessage({type:'spektralab:close',channel},location.origin);
   else location.assign('../../');
 };
@@ -833,7 +1063,7 @@ original.onload = () => {
   if (!photo) return;
   photo.dimensions ??= dimensions(original);
   describeOriginal();
-  if (!developmentStarted) {
+  if (!preview.dataset.ready) {
     const [width,height]=dimensions(original);
     const factor=Math.min(1,320/Math.max(width,height));
     const raster=document.createElement('canvas');
@@ -857,16 +1087,35 @@ addEventListener('message', ({origin,source,data}) => {
   if (origin !== location.origin || source !== parent || source === window || !data) return;
   if (data.type === 'spektralab:init' && typeof data.channel === 'string' && !channel) {
     channel = data.channel;
-    $('publish').hidden = false;
+    canvasSession = data.context === 'canvas';
+    $('publish').hidden = canvasSession;
+    $('save-to-canvas').hidden = !canvasSession;
+    if (canvasSession) showMode('edit');
     if (data.blob instanceof Blob) {
-      const id=data.sourceId ? 'canvas:'+data.sourceId+':'+data.blob.size : makeId();
-      const item=addPhoto({id,name:data.name || 'FrameLab 照片',blob:data.blob});
-      persist(item);
-      renderPhotos();
-      select(item,true);
-    }
+      const id=canvasSession ? makeId() : data.sourceId ? 'canvas:'+data.sourceId : makeId();
+      const openPhoto = sourceId => {
+        const item=addPhoto({id:sourceId,name:data.name || 'FrameLab 照片',blob:data.blob,
+          recipe:data.recipe,ephemeral:canvasSession,replacement:data.replacement===true});
+        if (canvasSession) boundPhoto=item;
+        persist(item);
+        renderPhotos();
+        select(item,false,{restore:canvasSession});
+      };
+      if (!canvasSession && data.sourceId && crypto.subtle) {
+        void data.blob.arrayBuffer().then(bytes=>crypto.subtle.digest('SHA-256',bytes)).then(digest=>{
+          const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+          openPhoto(id+':'+hash);
+        }).catch(()=>openPhoto(makeId()));
+      } else openPhoto(canvasSession ? id : makeId());
+    } else if (!canvasSession) showMode('gallery');
+    refreshActions();
   }
-  if (data.channel === channel && data.type === 'spektralab:error') status(data.message);
+  if (data.channel === channel && data.type === 'spektralab:error') {
+    savingCanvas = false;
+    workspace.inert = false;
+    status(data.message);
+    refreshActions();
+  }
 });
 try {
   catalog = await loadCatalog();

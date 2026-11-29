@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>SpektraLab · FrameLab</title>
+  <title>FrameLab 照片工作台</title>
   <link rel="stylesheet" href="./workbench.css">
+  <link rel="stylesheet" href="./advanced-edit.css">
 </head>
 <body>
   <header class="menubar">
@@ -38,18 +39,21 @@
         <button data-command="gallery-tab" type="button">图库</button>
         <button data-command="develop-tab" type="button">冲洗</button>
         <button data-command="edit-tab" type="button">编辑</button>
+        <button data-command="glow-tab" type="button">辉光</button>
+        <button data-command="mask-tab" type="button">蒙版</button>
       </div></details>
       <details><summary>帮助</summary><div class="menu"><a href="./source.html" target="_blank" rel="noopener">来源与许可</a></div></details>
     </nav>
-    <strong>SpektraLab</strong>
+    <strong>FrameLab 照片工作台</strong>
     <button data-command="back" id="return" type="button">← FrameLab</button>
   </header>
   <main class="workspace">
     <aside class="rail" aria-label="冲洗与调色">
       <nav class="modes" aria-label="编辑模式">
-        <button id="gallery-tab" aria-pressed="false">图库</button>
         <button id="develop-tab" aria-pressed="true">冲洗</button>
         <button id="edit-tab" aria-pressed="false">编辑</button>
+        <button id="glow-tab" aria-pressed="false">辉光</button>
+        <button id="mask-tab" aria-pressed="false">蒙版</button>
       </nav>
       <section class="histogram">
         <div class="latitude">
@@ -60,6 +64,16 @@
         <div id="stock-info"></div>
         <canvas id="histogram" width="300" height="90" aria-label="RGB 直方图"></canvas>
         <div class="zoom" aria-label="预览缩放"><button data-scale="fit" aria-pressed="true">适合</button><button data-scale="1" aria-pressed="false">100%</button><button data-scale="2" aria-pressed="false">200%</button></div>
+      </section>
+      <section class="automatic-grade" aria-labelledby="auto-grade-title">
+        <div class="automatic-grade-heading">
+          <strong id="auto-grade-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2-2.1 6.3L4 10l5.9 1.7L12 18l2.1-6.3L20 10l-5.9-1.7L12 2Zm-8 13v6m-3-3h6m13-15v4m-2-2h4"/></svg>AI 自动调色</strong>
+          <button id="run-ai" class="primary" type="button" disabled>自动调色</button>
+        </div>
+        <p id="ai-caption" role="status">分析影调与基础偏色</p>
+        <label class="automatic-grade-strength"><span>AI 强度</span><output id="ai-strength-value">100%</output>
+          <input id="ai-strength" type="range" min="0" max="100" value="100" aria-label="AI 强度" disabled>
+        </label>
       </section>
       <div id="develop" class="tools">
         <details open>
@@ -97,7 +111,8 @@
         </details>
       </div>
       <div id="edit" class="tools" hidden></div>
-      <div id="gallery" class="tools" hidden><h2>图库</h2><button data-command="open-folder" type="button">添加文件夹…</button><button data-command="open" type="button">打开图片…</button><p>照片与冲洗设置保存在当前浏览器。可保存工程迁移到另一台设备。</p></div>
+      <div id="glow" class="tools" hidden></div>
+      <div id="mask" class="tools" hidden></div>
       <button id="rail-divider" class="divider" aria-label="调整左栏宽度" title="拖动调整左栏宽度"></button>
     </aside>
     <section class="viewer" aria-label="照片预览">
@@ -113,10 +128,12 @@
           <button id="develop-photo" type="button" class="primary" disabled>开始冲洗</button>
           <button id="compare" type="button" aria-pressed="false" disabled title="原图与成片并排对比 (Y)">并排对比</button>
           <details id="more"><summary aria-label="更多">•••</summary><div class="menu">
+            <button id="bypass-film" type="button" hidden>暂时关闭胶卷效果</button>
             <button id="reference-button" type="button" disabled>对比 Windows 成片</button>
             <button id="publish" type="button" hidden disabled>发布回画布</button>
           </div></details>
           <button id="download" type="button" disabled>导出</button>
+          <button id="save-to-canvas" type="button" hidden disabled>保存到画布</button>
         </div>
       </div>
       <div id="viewer-tools" class="viewer-tools" role="group" aria-label="照片工具">
@@ -164,9 +181,14 @@
     </section>
     <aside class="photos" aria-label="照片浏览器">
       <button id="browser-divider" class="divider" aria-label="调整浏览器宽度" title="拖动调整照片浏览器宽度"></button>
-      <div class="photo-count" id="count">0 张照片</div>
+      <div class="photo-count">
+        <span id="count">0 张照片</span>
+        <button id="templates-tab" type="button" aria-pressed="false">调色模板</button>
+        <button id="gallery-tab" type="button" aria-pressed="false">图库</button>
+      </div>
       <p id="photos-empty">没有照片。打开文件或文件夹，或在图库中添加照片。</p>
       <div id="photos"></div>
+      <section id="templates" aria-label="调色模板" hidden></section>
     </aside>
   </main>
   <dialog id="export-panel">
@@ -174,12 +196,13 @@
       <header><h2>导出照片</h2><button value="cancel" aria-label="关闭">×</button></header>
       <label class="select-row">规格 <select id="export-format"><option value="png">PNG · sRGB</option><option value="jpeg">JPEG · sRGB</option><option value="tiff">TIFF 8-bit · sRGB</option></select></label>
       <label class="select-row">最长边 <select id="export-size"></select></label>
+      <label class="select-row">内容 <select id="export-content"><option value="photo">整张照片</option><option value="cutout">当前蒙版 · 透明抠图</option><option value="mask">当前蒙版 · 黑白 PNG</option></select></label>
       <label class="select-row">JPEG 品质 <input id="export-quality" type="range" min="30" max="100" value="94" aria-label="JPEG 品质"></label>
       <p id="export-source"></p>
       <footer><button value="cancel">取消</button><button value="export" class="primary">导出照片</button></footer>
     </form>
   </dialog>
-  <input id="files" type="file" accept=".jpg,.jpeg,.png,.webp,.tiff,.tif,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.raw" multiple hidden>
+  <input id="files" type="file" accept=".jpg,.jpeg,.png,.webp,.avif,.gif,.bmp,.tiff,.tif,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.raw" multiple hidden>
   <input id="folder" type="file" webkitdirectory multiple hidden>
   <input id="project-file" type="file" accept=".spektraframe" hidden>
   <input id="reference-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>

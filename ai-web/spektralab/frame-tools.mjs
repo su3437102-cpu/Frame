@@ -1,24 +1,33 @@
-const header = 'FRAMELAB-SPEKTRA-1\n';
-const marker = new TextEncoder().encode(header);
+const encoder = new TextEncoder();
+const markers = ['FRAMELAB-SPEKTRA-1\n','FRAMELAB-SPEKTRA-2\n'].map(header => encoder.encode(header));
+const markerLength = markers[0].length;
+const metadataLimits = [64 * 1024, 52 * 1024 * 1024];
 export const maxPhotoBytes = 128 * 1024 * 1024;
-export const photoType = file => /^image\/(?:jpeg|png|webp|tiff)$/.test(file.type)
-  || /\.(?:jpe?g|png|webp|tiff?|dng|cr[23w]|nef|nrw|arw|sr[2fw]|raf|orf|rw2|pef|raw)$/i.test(file.name || '');
+export const browserPhotoType = file => /^image\/(?:jpeg|png|webp|gif|avif|bmp)$/i.test(file.type)
+  || /\.(?:jpe?g|png|webp|gif|avif|bmp)$/i.test(file.name || '');
+export const photoType = file => browserPhotoType(file) || file.type === 'image/tiff'
+  || /\.(?:tiff?|dng|cr[23w]|nef|nrw|arw|sr[2fw]|raf|orf|rw2|pef|raw)$/i.test(file.name || '');
 
 export function encodeProject(photo, recipe) {
-  const meta = new TextEncoder().encode(JSON.stringify({name:photo.name,type:photo.blob.type,recipe}));
+  const meta = encoder.encode(JSON.stringify({name:photo.name,type:photo.blob.type,recipe}));
+  const version = recipe.version === 2 || meta.length > metadataLimits[0] ? 1 : 0;
+  if (meta.length > metadataLimits[version] || photo.blob.size > maxPhotoBytes) {
+    throw new Error('冲洗工程超过支持的大小。');
+  }
   const length = new Uint8Array(4);
   new DataView(length.buffer).setUint32(0,meta.length,true);
-  return new Blob([marker,length,meta,photo.blob],{type:'application/octet-stream'});
+  return new Blob([markers[version],length,meta,photo.blob],{type:'application/octet-stream'});
 }
 
 export async function decodeProject(file) {
-  const start = new Uint8Array(await file.slice(0,marker.length+4).arrayBuffer());
-  if (start.length !== marker.length+4 || !marker.every((value,index) => value === start[index])) {
+  const start = new Uint8Array(await file.slice(0,markerLength+4).arrayBuffer());
+  const version = markers.findIndex(marker => marker.every((value,index) => value === start[index]));
+  if (start.length !== markerLength+4 || version === -1) {
     throw new Error('无法识别此 FrameLab 冲洗工程');
   }
-  const length = new DataView(start.buffer).getUint32(marker.length,true);
+  const length = new DataView(start.buffer).getUint32(markerLength,true);
   const offset = start.length+length;
-  if (!length || length > 64*1024 || offset >= file.size || file.size-offset > maxPhotoBytes) {
+  if (!length || length > metadataLimits[version] || offset >= file.size || file.size-offset > maxPhotoBytes) {
     throw new Error('冲洗工程超过支持的大小或已损坏');
   }
   const info = JSON.parse(await file.slice(start.length,offset).text());
@@ -31,13 +40,15 @@ export async function decodeProject(file) {
   return {name,blob,recipe:info.recipe};
 }
 
-export function geometryCanvas(frame, appearance) {
+export function geometryCanvas(frame, appearance, {preserveAlpha = false} = {}) {
   const canvas = new OffscreenCanvas(frame.width,frame.height);
   canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(frame.rgba),frame.width,frame.height),0,0);
   if (!appearance) return canvas;
-  const angle = (Number(appearance.turn)*90 + Number(appearance.straighten)) * Math.PI/180;
+  const turn = Number(appearance.turn) || 0;
+  const straighten = Number(appearance.straighten) || 0;
+  const angle = (turn*90 + straighten) * Math.PI/180;
   const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
-  const turned = Number(appearance.turn)%2 !== 0;
+  const turned = turn%2 !== 0;
   const baseWidth = turned ? frame.height : frame.width;
   const baseHeight = turned ? frame.width : frame.height;
   const ratio = {'1:1':1,'4:5':.8,'3:2':1.5,'16:9':16/9}[appearance.aspect] || baseWidth/baseHeight;
@@ -45,11 +56,16 @@ export function geometryCanvas(frame, appearance) {
   const width = Math.max(1,Math.min(baseWidth,baseHeight*ratio)*crop);
   const height = width/ratio;
   const cover = Math.max(1,(c*width+s*height)/frame.width,(s*width+c*height)/frame.height);
-  const borderSize = appearance.border === 'none' ? 0 : Math.min(width,height)*(appearance.border === '135' ? .10 : .065);
+  const borderSize = !appearance.border || appearance.border === 'none' ? 0 :
+    Math.min(width,height)*(appearance.border === '135' ? .10 : .065);
+  if (ratio === baseWidth/baseHeight && crop === 1 && !angle && !appearance.flip && !borderSize && !appearance.imprint
+    && preserveAlpha) return canvas;
   const output = new OffscreenCanvas(Math.round(width+2*borderSize),Math.round(height+2*borderSize));
   const ctx = output.getContext('2d');
-  ctx.fillStyle = appearance.border === 'paper' ? '#eee9dd' : '#201810';
-  ctx.fillRect(0,0,output.width,output.height);
+  if (borderSize || !preserveAlpha) {
+    ctx.fillStyle = appearance.border === 'paper' ? '#eee9dd' : '#201810';
+    ctx.fillRect(0,0,output.width,output.height);
+  }
   if (appearance.border === '135') {
     ctx.fillStyle = '#100e0d';
     const pitch = borderSize*.90;
