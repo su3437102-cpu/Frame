@@ -1,3 +1,5 @@
+@import url("../../assets/fonts/latin.css");
+
 :root,
 :host {
   --spektralab-base: #0b0b0b;
@@ -16,7 +18,7 @@
   --spektralab-rail-width: clamp(248px, 29.375vw, 720px);
   --spektralab-browser-width: clamp(175px, 15.9375vw, 400px);
   --spektralab-radius: 6px;
-  --spektralab-font: system-ui, "Microsoft YaHei", sans-serif;
+  --spektralab-font: var(--framelab-ui-font);
 }
 
 .spektralab-menubar {
@@ -65,11 +67,15 @@
   transform: translateX(-50%);
   color: var(--spektralab-muted);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 650;
   white-space: nowrap;
   pointer-events: none;
 }
-.spektralab-menubar .spektralab-back { color: var(--spektralab-muted); }
+.spektralab-menubar .spektralab-back {
+  color: var(--spektralab-muted);
+  font-family: var(--framelab-brand-font);
+  font-weight: 500;
+}
 .spektralab-menu {
   position: absolute;
   inset: 100% auto auto 0;

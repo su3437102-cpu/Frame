@@ -29,6 +29,30 @@ test('editor assets require login and allow only same-origin framing',async()=>{
  assert.equal(await allowed.text(),'editor');assert.equal(allowed.headers.get('X-Frame-Options'),'SAMEORIGIN');assert.equal(allowed.headers.get('Cache-Control'),'private, no-store');
 });
 test('missing config fails closed and public login contains no app',async()=>{assert.equal((await worker.fetch(request(),{},{})).status,503);const r=await worker.fetch(new Request('https://frame.example/login'),{},{});assert.equal(r.status,200);assert.doesNotMatch(await r.text(),/cloud-sync.js/)});
+test('login fonts load without granting anonymous access to workspace fonts or assets',async()=>{
+ const env=makeEnv();
+ const reads=[];
+ env.EDITOR_ASSETS={fetch:async request=>{
+  reads.push(new URL(request.url).pathname);
+  return new Response('font');
+ }};
+ const get=(path,headers)=>worker.fetch(new Request('https://frame.example'+path,{headers}),env,{});
+ const page=await get('/login');
+ assert.match(page.headers.get('Content-Security-Policy'),/font-src 'self'/);
+ assert.match(await page.text(),/\/assets\/fonts\/latin.css/);
+ assert.equal((await get('/assets/fonts/latin.css')).status,200);
+ const publicPath='/assets/fonts/ui/Orbitron-Medium.otf';
+ const privatePath='/assets/fonts/ui/HarmonyOS_Sans_SC_Black.ttf';
+ assert.equal((await get(publicPath)).status,200);
+ assert.equal((await get(privatePath)).status,303);
+ assert.equal((await get('/ai-web/spektralab/index.html')).status,303);
+ assert.deepEqual(reads,[publicPath]);
+ const headers={Cookie:(await login(env)).headers.get('Set-Cookie')};
+ const font=await get(privatePath,headers);
+ assert.equal(font.status,200);
+ assert.match(font.headers.get('Cache-Control'),/^private,/);
+ assert.deepEqual(reads,[publicPath,privatePath]);
+});
 test('authentication, forged cookie, csrf, logout and secret rotation',async()=>{
  const env=makeEnv();assert.equal((await worker.fetch(request(),env,{})).status,401);
  assert.equal((await login(env,'wrong')).status,401);assert.equal((await login(env,env.LOGIN_KEY,'https://evil.example')).status,403);

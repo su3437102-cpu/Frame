@@ -1,0 +1,18 @@
+FrameLab 界面字体
+
+HarmonyOS Sans Fonts are used. Copyright 2021 Huawei Device Co., Ltd.
+SC Black、TC Bold 和 TC Black 为官方字体原件。随 FrameLab 界面嵌入，许可见 HarmonyOS-Sans-LICENSE.txt。
+https://developer.huawei.com/consumer/cn/design/deveco-design/
+
+Orbitron 由 Matt McInerney 设计。原始 OTF 的四个字重遵循 Orbitron-OFL.txt。
+https://github.com/theleagueof/orbitron
+
+Noto Sans JP 与 Noto Sans KR 保留各自字体内的版权声明，许可见 NotoSansJP-OFL.txt 和 NotoSansKR-OFL.txt。
+https://github.com/google/fonts/tree/main/ofl/notosansjp
+https://github.com/google/fonts/tree/main/ofl/notosanskr
+
+FrameLab Sans SC UI 是 Noto Sans SC 的 400–700 字重简体界面字集，保留原版权信息，许可见 NotoSansSC-OFL.txt。
+https://github.com/google/fonts/tree/main/ofl/notosanssc
+
+Source Han Sans KR Medium 是 Adobe 2.001R 字体原件，许可见 SourceHanSans-OFL.txt。
+https://github.com/adobe-fonts/source-han-sans/releases/tag/2.001R

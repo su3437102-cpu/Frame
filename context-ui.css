@@ -98,14 +98,14 @@
 
 .toolbar .tool-active .tool-glyph{background:var(--ink);color:var(--surface);box-shadow:0 0 0 2px var(--ink)}
 
-/* Studio type and the existing palette's softened tool tiles. */
+/* FrameLab wordmark and the existing palette's softened tool tiles. */
 .topbar .brand,
+.topbar .home::after,
 .grade-shell .grade-top .grade-brand {
-  font-family: "FrameLab Hedvig", Georgia, serif;
-  font-size: 18px;
-  font-weight: 400;
-  letter-spacing: -.025em;
-  font-optical-sizing: auto;
+  font-family: var(--framelab-brand-font);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: .01em;
 }
 .topbar { padding-inline: 16px; gap: 12px; }
 .topbar button { font-size: 13px; }
@@ -114,6 +114,8 @@
 .topbar .divider { height: 16px; margin-inline: 5px; }
 .topbar .crumb { margin-inline: 0; }
 .topbar h1 { font-size: 13px; font-weight: 550; }
+.mobilehead h2 { font-weight: 700; line-height: 1.25; }
+#zoom, #projectcount, #selectedcount { font-variant-numeric: tabular-nums; }
 .topright { gap: 10px; }
 .topbar .share { padding-inline: 14px; border-radius: 5px; }
 .topbar .more { min-width: 34px; color: var(--muted); }

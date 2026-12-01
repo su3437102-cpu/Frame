@@ -2,6 +2,13 @@ import assets,{buildId} from '../dist/assets.mjs';
 import {authenticate,loginPage} from './auth.mjs';
 import {deskMediaSlots,digestMedia,mediaDigest,mediaTypes,referenceDigest} from '../desk-media.js';
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const publicFontPaths=new Set([
+  '/assets/fonts/latin.css',
+  '/assets/fonts/geist-latin.woff2',
+  '/assets/fonts/ui/Orbitron-Medium.otf',
+  '/assets/fonts/ui/framelab-sans-sc-ui.woff2',
+  '/assets/fonts/ui/HarmonyOS-Sans-LICENSE.txt',
+]);
 
 async function readBody(request, limit) {
   const reader = request.body?.getReader();
@@ -55,7 +62,8 @@ async function readSnapshot(tx, meta) {
 export default {
   async fetch(request,env,ctx){
     const url=new URL(request.url);
-    const auth=await authenticate(request,env);
+    const publicFont=['GET','HEAD'].includes(request.method)&&publicFontPaths.has(url.pathname);
+    const auth=publicFont||await authenticate(request,env);
     if(auth instanceof Response){
       if(url.pathname==='/login'&&request.method==='GET')auth.headers.set('X-FrameLab-Build',buildId);
       return auth;
@@ -68,6 +76,14 @@ export default {
       return env.DESK.get(env.DESK.idFromName('owner')).fetch(request);
     }
     if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405);
+    if(url.pathname.startsWith('/assets/fonts/ui/')){
+      if(!env.EDITOR_ASSETS)return json({error:'Font assets unavailable'},503);
+      const response=await env.EDITOR_ASSETS.fetch(request);
+      const headers=new Headers(response.headers);
+      headers.set('X-Content-Type-Options','nosniff');
+      if(response.ok)headers.set('Cache-Control',publicFont?'public, max-age=3600':'private, max-age=86400');
+      return new Response(response.body,{status:response.status,headers});
+    }
     if(url.pathname.startsWith('/editor/')||url.pathname.startsWith('/ai-web/')){
       if(!env.EDITOR_ASSETS)return json({error:'Editor assets unavailable'},503);
       const response=await env.EDITOR_ASSETS.fetch(request);

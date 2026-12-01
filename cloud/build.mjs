@@ -10,10 +10,15 @@ for(const file of files){
 }
 const serialized=JSON.stringify(assets);
 const fingerprint=createHash('sha256').update(serialized);
+fingerprint.update(readFileSync(new URL('./auth.mjs', import.meta.url)));
 const colorBoard=new URL('../ai-web/',import.meta.url);
 for(const name of readdirSync(colorBoard,{recursive:true}).map(path=>path.replaceAll('\\','/')).sort()){
   const file=new URL(name,colorBoard);
   if(statSync(file).isFile())fingerprint.update(name).update('\0').update(readFileSync(file));
+}
+const fonts=new URL('../assets/fonts/ui/',import.meta.url);
+for(const name of readdirSync(fonts).sort()){
+  fingerprint.update('assets/fonts/ui/'+name).update('\0').update(readFileSync(new URL(name,fonts)));
 }
 const buildId=fingerprint.digest('hex').slice(0,16);
 mkdirSync(new URL('../dist/',import.meta.url),{recursive:true});
@@ -27,3 +32,7 @@ const builtAi=new URL('../.cloud-assets/ai-web/',import.meta.url);
 rmSync(builtAi,{recursive:true,force:true});
 cpSync(new URL('colorboard/',colorBoard),new URL('colorboard/',builtAi),{recursive:true});
 cpSync(new URL('spektralab/',colorBoard),new URL('spektralab/',builtAi),{recursive:true});
+
+const builtFonts=new URL('../.cloud-assets/assets/fonts/ui/',import.meta.url);
+rmSync(builtFonts,{recursive:true,force:true});
+cpSync(fonts,builtFonts,{recursive:true});
