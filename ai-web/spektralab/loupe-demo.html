@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181b1a">
+  <title>FrameLab · 观片台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../assets/fonts/latin.css">
+  <link rel="stylesheet" href="./loupe-demo.css">
+  <link rel="stylesheet" href="./loupe.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="return" href="../../" aria-label="返回 FrameLab 画布"><span aria-hidden="true">‹</span> 画布</a>
+    <span class="brand">FrameLab</span>
+  </header>
+  <main>
+    <div class="workbench-head">
+      <h1>观片台</h1>
+      <button id="loupe-toggle" type="button" aria-pressed="true" aria-keyshortcuts="L">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.3 15.3 4.7 4.7M8 10.5h5m-2.5-2.5v5"/>
+        </svg>
+        放大镜 <span class="shortcut" aria-hidden="true">L</span>
+      </button>
+    </div>
+    <section class="table" aria-label="底片">
+      <div class="table-frame">
+        <div id="light-stage" tabindex="0" role="region" aria-label="可横向移动的底片灯箱" aria-describedby="gesture-hint">
+          <div id="light-strip">
+            <figure class="light-film compact" data-caption="森林来信">
+              <span class="film-label">FR · 135 <b>02A</b></span>
+              <div class="film-perforations" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <img src="../../assets/photo-2.jpg" alt="森林来信" draggable="false">
+              <div class="film-perforations" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </figure>
+            <figure class="light-film portrait" data-caption="林间漫步">
+              <span class="film-label">FR · 120 <b>06</b></span>
+              <img src="../../assets/photo-6.jpg" alt="林间漫步" draggable="false">
+              <span class="film-label bottom">FRAME <b>06</b></span>
+            </figure>
+            <figure class="light-film medium" data-caption="山脊与光">
+              <span class="film-label">FR · 120 <b>04</b></span>
+              <img src="../../assets/photo-1.jpg" alt="山脊与光" draggable="false">
+              <span class="film-label bottom">FRAME <b>04</b></span>
+            </figure>
+            <figure class="light-film wide" data-caption="雾中的山谷">
+              <span class="film-label">FR · WIDE <b>09</b></span>
+              <img src="../../assets/photo-0.jpg" alt="雾中的山谷" draggable="false">
+              <span class="film-label bottom">FRAME <b>09</b></span>
+            </figure>
+            <figure class="light-film compact last" data-caption="夜色将至">
+              <span class="film-label">FR · 135 <b>11A</b></span>
+              <div class="film-perforations" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <img src="../../assets/photo-4.jpg" alt="夜色将至" draggable="false">
+              <div class="film-perforations" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </figure>
+            <figure class="light-film wide final" data-caption="地平线">
+              <span class="film-label">FR · WIDE <b>12</b></span>
+              <img src="../../assets/photo-7.jpg" alt="地平线" draggable="false">
+              <span class="film-label bottom">FRAME <b>12</b></span>
+            </figure>
+          </div>
+        </div>
+      </div>
+      <footer class="table-foot">
+        <div class="film-details">
+          <span id="film-count" aria-label="底片序号"></span>
+          <span id="film-caption" aria-live="polite"></span>
+        </div>
+        <p id="gesture-hint"><span class="fine-hint">拖动横移 · 移动指针观片</span><span class="touch-hint">左右滑动 · 长按观片</span></p>
+        <div class="nav" role="group" aria-label="浏览底片">
+          <button id="film-prev" type="button" aria-label="上一张" title="上一张（←）">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          </button>
+          <button id="film-next" type="button" aria-label="下一张" title="下一张（→）">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="m10 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          </button>
+        </div>
+      </footer>
+    </section>
+  </main>
+  <script type="module" src="./loupe-demo.mjs"></script>
+</body>
+</html>
