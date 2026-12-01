@@ -23,7 +23,7 @@ function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual}){
   ? `<img src="${esc(image)}" alt="${esc(alt)}" draggable="false"${histogram?' data-node-histogram-source':''}>`
   : `<div class="ps-empty"><i class="ps-node-glyph" aria-hidden="true">${glyph||icon(kind)}</i><span>${esc(empty)}</span></div>`;
  const artwork=visual
-  ? `<div class="workbench-media"><div class="workbench-photo${image?'':' is-empty'}">${layers}${histogram}${preview}</div></div>`
+  ? `${histogram}<div class="workbench-media"><div class="workbench-photo${image?'':' is-empty'}">${layers}${preview}</div></div>`
   : preview;
  const classes=visual?` workbench-card workbench-card--${visual}`:'';
  const nameMarkup=visual?`<span class="workbench-label">${glyph}<span class="ps-title-name">${esc(name)}</span></span>`

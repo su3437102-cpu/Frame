@@ -1,13 +1,40 @@
-// Use decoded image dimensions, including edited PS output, instead of a landscape frame.
-function imageFrameHeight(width,ratio,isPS){return isPS?Math.max(1,width-24)*ratio+80:width*ratio}
+// Size the card from the active decoded preview, including linked input photos.
 function fitDecodedImage(img){
- const card=img.closest('#world .object.image');if(!card||!img.naturalWidth||!img.naturalHeight)return false;
- const o=state.objects.find(item=>item.id===card.dataset.id);if(!o||img.getAttribute('src')!==o.src)return false;
- const ratio=img.naturalHeight/img.naturalWidth,h=imageFrameHeight(o.w,ratio,['ps','ai'].includes(o.variant));
- const changed=Math.abs(o.h-h)>.1||o.imageRatio!==ratio;o.imageRatio=ratio;o.h=h;card.style.height=h+'px';return changed;
+ const card=img.closest('#world .object.image');
+ if(!card||!img.naturalWidth||!img.naturalHeight)return false;
+ const object=state.objects.find(item=>item.id===card.dataset.id);
+ if(!object)return false;
+ const framed=hasWorkbenchFrame(object)&&img.matches('.workbench-photo > img');
+ if(!framed&&img.getAttribute('src')!==object.src)return false;
+ const ratio=img.naturalHeight/img.naturalWidth;
+ const {w,h}=framed?workbenchFrameSize(object,object.w,ratio):{
+  w:object.w,
+  h:object.variant==='ai'?Math.max(1,object.w-24)*ratio+80:object.w*ratio
+ };
+ const changed=object.w!==w||Math.abs(object.h-h)>.1||object.imageRatio!==ratio;
+ Object.assign(object,{w,h,imageRatio:ratio});
+ card.style.width=w+'px';
+ card.style.height=h+'px';
+ return changed;
 }
 document.addEventListener('load',e=>{if(e.target instanceof HTMLImageElement&&fitDecodedImage(e.target)){renderConnections();drawMap();save()}},true);
-const imageLayoutBaseRender=render;render=function(){imageLayoutBaseRender();let changed=false;world.querySelectorAll('.object.image img').forEach(img=>{if(img.complete)changed=fitDecodedImage(img)||changed});if(changed){renderConnections();drawMap();save()}};
+const imageLayoutBaseRender=render;
+render=function(){
+ let resized=false;
+ // Lift saved undersized frames before drawing so connections and hit boxes agree.
+ for(const object of visibleObjects()){
+  if(!hasWorkbenchFrame(object)||(object.w>=workbenchFrameMinimum.w&&object.h>=workbenchFrameMinimum.h))continue;
+  Object.assign(object,workbenchFrameSize(object,object.w));
+  resized=true;
+ }
+ imageLayoutBaseRender();
+ let decoded=false;
+ for(const img of world.querySelectorAll('.object.image img')){
+  if(img.complete)decoded=fitDecodedImage(img)||decoded;
+ }
+ if(decoded){renderConnections();drawMap()}
+ if(resized||decoded)save();
+};
 render();
 // Fit the preview and its controls together, rather than sizing the image to 70vh alone.
 function fitPreviewDialog(){
