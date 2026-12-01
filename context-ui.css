@@ -116,6 +116,22 @@
 .mobilehead h2 { font-weight: 700; line-height: 1.25; }
 #zoom, #projectcount, #selectedcount { font-variant-numeric: tabular-nums; }
 .topright { gap: 10px; }
+.topbar .loupe-launch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding-inline: 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.loupe-launch svg { width: 16px; height: 16px; }
+.loupe-launch:hover { background: var(--hover); }
 .topbar .share { padding-inline: 14px; border-radius: 5px; }
 .topbar .more { min-width: 34px; color: var(--muted); }
 #zoom { min-width: 64px; }
@@ -225,6 +241,7 @@
 @media (max-width: 600px) {
   .topbar { padding-inline: 8px; }
   .topright { gap: 4px; }
+  .topbar .loupe-launch { min-height: 44px; padding-inline: 6px; font-size: 12px; }
   #boardNavigation { gap: 4px; }
   #boardNavigation button { font-size: 11px; }
   body.fulldesktop .toolbar button { width: 100%; }
