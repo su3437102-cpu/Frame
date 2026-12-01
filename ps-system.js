@@ -9,12 +9,26 @@ function syncPSPreviews(){
   node.src=graph.output(node)||node.psInputSrc;
  }
 }
-function workbenchCardHTML({kind,name,status,image,alt,empty,hint}){
+const workbenchCardGlyphs = {
+ ps:'<path d="m2 5 6-3 6 3-6 3-6-3Zm0 3 6 3 6-3M2 11l6 3 6-3"/>',
+ grade:'<path d="M2 13h12M3.5 10V7.5M6.5 10V4.5M9.5 10V3M12.5 10V6"/>'
+};
+function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual}){
  const description=esc(`${name} · ${status} · ${hint}`);
+ const glyph=visual?'<svg viewBox="0 0 16 16" aria-hidden="true">'+workbenchCardGlyphs[visual]+'</svg>':'';
+ const layers=visual==='ps'?'<span class="workbench-layer" aria-hidden="true"></span><span class="workbench-layer" aria-hidden="true"></span>':'';
+ const histogram=visual==='grade'&&image
+  ?'<svg data-node-histogram viewBox="0 0 256 48" preserveAspectRatio="none" aria-hidden="true" hidden><path data-channel="r"/><path data-channel="g"/><path data-channel="b"/></svg>':'';
  const preview=image
-  ? `<img src="${esc(image)}" alt="${esc(alt)}" draggable="false">`
-  : `<div class="ps-empty"><i class="ps-node-glyph" aria-hidden="true">${icon(kind)}</i><span>${esc(empty)}</span></div>`;
- return `<div class="inner ps-node" title="${description}">${preview}<div class="ps-title"><span class="ps-title-name">${esc(name)}</span><span class="ps-status">${esc(status)}</span></div></div>`;
+  ? `<img src="${esc(image)}" alt="${esc(alt)}" draggable="false"${histogram?' data-node-histogram-source':''}>`
+  : `<div class="ps-empty"><i class="ps-node-glyph" aria-hidden="true">${glyph||icon(kind)}</i><span>${esc(empty)}</span></div>`;
+ const artwork=visual
+  ? `<div class="workbench-media"><div class="workbench-photo${image?'':' is-empty'}">${layers}${histogram}${preview}</div></div>`
+  : preview;
+ const classes=visual?` workbench-card workbench-card--${visual}`:'';
+ const nameMarkup=visual?`<span class="workbench-label">${glyph}<span class="ps-title-name">${esc(name)}</span></span>`
+  : `<span class="ps-title-name">${esc(name)}</span>`;
+ return `<div class="inner ps-node${classes}" title="${description}">${artwork}<div class="ps-title">${nameMarkup}<span class="ps-status">${esc(status)}</span></div></div>`;
 }
 const psBaseHTML=objectHTML;
 objectHTML=function(o){
@@ -24,7 +38,7 @@ objectHTML=function(o){
  const waiting=!o.psInputSrc&&Boolean(createWorkbenchGraph().input(o));
  const status=hasOutput?'已输出':o.psInputSrc?(project?'输入已更新 · 进入编辑同步':'已连接照片'):(waiting?'等待上游输出':'等待连接');
  return workbenchCardHTML({
-  kind:'ps',name:'PS',status,image:o.src,alt:hasOutput?'PS 输出预览':'输入照片预览',
+  kind:'ps',visual:'ps',name:'PS',status,image:o.src,alt:hasOutput?'PS 输出预览':'输入照片预览',
   empty:waiting?'上一级保存后将在此显示':'将照片连线到此处',
   hint:o.src?'双击查看照片':'连接照片后进入编辑'
  });

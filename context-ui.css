@@ -339,3 +339,111 @@
   width: calc(10.5px * var(--connector-scale, 1));
   height: calc(10.5px * var(--connector-scale, 1));
 }
+
+/* PS and grading share the same outer card and image frame. */
+.workbench-card {
+  --workbench-layer-edge: color-mix(in srgb, var(--ink) 14%, var(--surface));
+  --workbench-layer-near: color-mix(in srgb, var(--bg) 72%, var(--surface));
+  --workbench-layer-far: color-mix(in srgb, var(--ink) 7%, var(--workbench-layer-near));
+  --workbench-red: #a95157;
+  --workbench-green: #448162;
+  --workbench-blue: #506f9f;
+  --workbench-histogram-opacity: .24;
+  --workbench-histogram-hover: .34;
+  --workbench-ornament-motion: 225ms cubic-bezier(.2,.65,.28,1);
+}
+.dark .workbench-card {
+  --workbench-layer-edge: color-mix(in srgb, var(--ink) 27%, var(--surface));
+  --workbench-layer-near: color-mix(in srgb, var(--ink) 9%, var(--surface));
+  --workbench-layer-far: color-mix(in srgb, var(--ink) 17%, var(--surface));
+  --workbench-red: #c58c92;
+  --workbench-green: #8fae9c;
+  --workbench-blue: #91a7cc;
+  --workbench-histogram-opacity: .25;
+  --workbench-histogram-hover: .35;
+}
+.workbench-media {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 22px 6px 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.workbench-photo {
+  --workbench-photo-ratio: 1.5;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: min(100cqw, calc(100cqh * var(--workbench-photo-ratio)));
+  aspect-ratio: var(--workbench-photo-ratio);
+}
+.workbench-photo.is-empty { width: 100%; height: 100%; }
+.workbench-card:has(.is-empty) .workbench-media { margin-block-start: 14px; }
+.workbench-photo > img,
+.workbench-photo > .ps-empty,
+.workbench-layer {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+}
+.workbench-photo > img {
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--surface);
+  pointer-events: none;
+}
+.workbench-photo > .ps-empty { z-index: 1; }
+.workbench-layer {
+  --workbench-offset: 5px;
+  --workbench-extra-shift: 0px;
+  order: -1;
+  transform: translate(calc(var(--workbench-offset) + var(--workbench-extra-shift)),
+    calc(-1 * (var(--workbench-offset) + var(--workbench-extra-shift))));
+  border: 1px solid var(--workbench-layer-edge);
+  background: var(--workbench-layer-near);
+  box-shadow: 0 1px 3px color-mix(in srgb,var(--shadow) 42%,transparent);
+  transition: transform var(--workbench-ornament-motion);
+  pointer-events: none;
+}
+.workbench-layer:first-child {
+  --workbench-offset: 10px;
+  background: var(--workbench-layer-far);
+}
+.object:is(:hover,:focus-visible) .workbench-layer { --workbench-extra-shift: 3px; }
+.object:is(:hover,:focus-visible) .workbench-layer:first-child { --workbench-extra-shift: 6px; }
+.workbench-photo > [data-node-histogram] {
+  position: absolute;
+  top: -19px;
+  inset-inline: 0;
+  width: 100%;
+  height: 32px;
+  opacity: var(--workbench-histogram-opacity);
+  stroke: none;
+  pointer-events: none;
+  transition: opacity var(--workbench-ornament-motion), transform var(--workbench-ornament-motion);
+}
+.workbench-photo > [data-node-histogram][hidden] { display: none; }
+.workbench-photo [data-channel] { stroke: none; fill-opacity: .77; }
+.workbench-photo [data-channel="r"] { fill: var(--workbench-red); }
+.workbench-photo [data-channel="g"] { fill: var(--workbench-green); }
+.workbench-photo [data-channel="b"] { fill: var(--workbench-blue); }
+.object:is(:hover,:focus-visible) [data-node-histogram] {
+  opacity: var(--workbench-histogram-hover);
+  transform: translateY(-2px);
+}
+.workbench-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.workbench-label > svg { width: 14px; height: 14px; flex: none; stroke-width: 1.25; color: var(--muted); }
+#paletteGhost .workbench-card .workbench-label > .ps-title-name { color: var(--ink); }
+#world[data-workbench-view="overview"] .workbench-media { margin: 24px 8px 0; }
+#world[data-workbench-view="overview"] .workbench-layer { --workbench-offset: 7px; }
+#world[data-workbench-view="overview"] .workbench-layer:first-child { --workbench-offset: 14px; }
+#world[data-workbench-view="overview"] [data-node-histogram] { top: -22px; height: 36px; }
+@media (prefers-reduced-motion: reduce) {
+  .object:is(:hover,:focus-visible) .workbench-layer,
+  .object:is(:hover,:focus-visible) .workbench-layer:first-child { --workbench-extra-shift: 0px; }
+  .object:is(:hover,:focus-visible) [data-node-histogram] { transform: none; }
+}

@@ -59,15 +59,27 @@ objectHTML = function (node) {
   const alt = output ? (collage || node.aiEditor === 'collage' ? '拼贴结果' : '调色结果') : '输入照片';
   const empty = input ? '上游成品回到画布后会传入' : collage ? '将照片连线到此处' : '连接照片，或双击打开调色';
   return workbenchCardHTML({
-    kind:collage?'collage':'ai', name:title, status, image, alt, empty, hint:collage?'双击打开':'双击调整'
+    kind:collage?'collage':'ai', visual:collage||node.aiEditor==='collage'?null:'grade',
+    name:title, status, image, alt, empty, hint:collage?'双击打开':'双击调整'
   });
 };
+
+function fitWorkbenchArtwork(image) {
+  if (image.naturalWidth && image.naturalHeight) {
+    image.parentElement.style.setProperty('--workbench-photo-ratio', image.naturalWidth / image.naturalHeight);
+  }
+}
+world.addEventListener('load', event => {
+  if (event.target.matches?.('.workbench-photo > img')) fitWorkbenchArtwork(event.target);
+}, true);
 
 const aiRender = render;
 render = function () {
   workbenchRenderGraph = createWorkbenchGraph();
   try {
     aiRender();
+    for (const image of world.querySelectorAll('.workbench-photo > img')) fitWorkbenchArtwork(image);
+    paintNodeHistograms(world);
   } finally {
     workbenchRenderGraph = undefined;
   }
