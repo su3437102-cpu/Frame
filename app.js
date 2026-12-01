@@ -124,11 +124,14 @@ $('#backupinput').addEventListener('change',async e=>{let file=e.target.files[0]
 function renderMobile() {
  const list=visibleObjects().filter(o=>mobileCategory==='board'?o.type==='board'||o.kind==='templates':o.type===mobileCategory);
  const graph=createWorkbenchGraph();
+ const workbench=mobileCategory==='zone'?'<button type="button" class="mobilecard" data-open-workbench aria-haspopup="dialog">'+icon('ai')+'<strong>工作台</strong></button>':'';
  $('#projectcount').textContent=state.objects.filter(o=>o.type==='image').length+' 个项目';
- $('#mobilelist').innerHTML=list.length?list.map(o=>{
+ const cards=list.map(o=>{
   const src=graph.output(o)||graph.source(o);
-  return `<button class="mobilecard" data-open="${o.id}">${src?`<img src="${esc(src)}" alt="${esc(objectName(o))}" loading="lazy">`:icon(o.type==='zone'?'work':'board')}<strong>${esc(objectName(o))}</strong><small>${o.demo?'示例项目':o.type==='zone'?'工作空间':'本地内容'}</small></button>`;
- }).join(''):'<p class="dialogcopy">这里还没有内容。</p><button class="primary" data-action="upload">添加照片</button>';
+  const name=o.id==='zone-work'&&o.name==='工作台'?'项目与素材库':objectName(o);
+  return `<button class="mobilecard" data-open="${o.id}">${src?`<img src="${esc(src)}" alt="${esc(name)}" loading="lazy">`:icon(o.type==='zone'?'work':'board')}<strong>${esc(name)}</strong><small>${o.demo?'示例项目':o.type==='zone'?'工作空间':'本地内容'}</small></button>`;
+ }).join('');
+ $('#mobilelist').innerHTML=(workbench+cards)||'<p class="dialogcopy">这里还没有内容。</p><button class="primary" data-action="upload">添加照片</button>';
 }
 $('#tools').innerHTML=[['note','Note'],['link','Link'],['todo','To-do'],['line','Line'],['board','Board'],['column','Column'],['image','Image']].map(([type,label])=>`<button ${type==='image'?'data-action="upload"':`data-add="${type}"`} title="${label}">${icon(type)}<span>${label}</span></button>`).join('');
 window.addEventListener('resize',renderCamera);

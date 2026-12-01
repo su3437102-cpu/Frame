@@ -1,5 +1,4 @@
 const openSpektraWorkbench = (() => {
-  const entry = document.querySelector('.spektralab-entry');
   const originalLimit = 3 * 1024 * 1024;
   const libraryPreviewLimit = 12 * 1024 * 1024;
   const previewEdge = 2048;
@@ -7,16 +6,18 @@ const openSpektraWorkbench = (() => {
 
   function close() {
     if (!active) return;
-    const {dialog, controller, node} = active;
+    const {dialog, controller, node, opener} = active;
     active = null;
     controller.abort();
     dialog.close();
     dialog.remove();
-    const focus = node ? world.querySelector(`[data-id="${CSS.escape(node.id)}"]`) : entry;
+    const candidates = node ? [world.querySelector(`[data-id="${CSS.escape(node.id)}"]`)]
+      : [opener, $('#mobilelist [data-open-workbench]'), $('#contextRail [data-context="back"]')];
+    const focus = candidates.find(element => element?.getClientRects().length);
     focus?.focus({preventScroll:true});
   }
 
-  function open(node) {
+  function open(node, opener) {
     if (active || colorBoardSession) return;
     const graph = createWorkbenchGraph();
     const item = node ? graph.input(node) : [...selected]
@@ -35,7 +36,7 @@ const openSpektraWorkbench = (() => {
     iframe.title = '照片工作台';
     iframe.src = './ai-web/spektralab/index.html';
     const controller = new AbortController();
-    const session = {dialog, iframe, controller, item, node, source, project, channel:crypto.randomUUID()};
+    const session = {dialog, iframe, controller, item, node, source, project, opener, channel:crypto.randomUUID()};
     active = session;
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
@@ -171,10 +172,9 @@ const openSpektraWorkbench = (() => {
       session.saving = false;
     }
   });
-  entry?.addEventListener('click', event => {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    open(null);
+  $('#mobilelist').addEventListener('click', event => {
+    const button = event.target.closest('[data-open-workbench]');
+    if (button) open(null,button);
   });
   return open;
 })();

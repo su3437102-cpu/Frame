@@ -5,7 +5,9 @@ const photoWorkbenchNames = {ai:'AI 调色', collage:'抠图拼图'};
 const photoWorkbenchSize = {w:280, h:220};
 for (const [type, label] of Object.entries(photoWorkbenchNames)) {
   const id = type === 'collage' ? ' id="atelier-launch"' : '';
-  $('#tools').insertAdjacentHTML('beforeend', `<button type="button" class="palette-tool"${id} data-tool="${type}" title="拖到画布创建 ${label}" aria-pressed="false"><i class="tool-glyph">${icon(type)}</i><span>${label}</span></button>`);
+  const title = type === 'ai' ? '打开工作台，拖动或按 Shift+Enter 可创建画布节点' : '拖到画布创建 ' + label;
+  const access = type === 'ai' ? ' aria-haspopup="dialog" aria-keyshortcuts="Shift+Enter"' : '';
+  $('#tools').insertAdjacentHTML('beforeend', `<button type="button" class="palette-tool"${id} data-tool="${type}" title="${title}" aria-pressed="false"${access}><i class="tool-glyph">${icon(type)}</i><span>${type==='ai'?'工作台':label}</span></button>`);
 }
 
 function isPhotoWorkbench(node) {

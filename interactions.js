@@ -459,6 +459,11 @@ $('#tools').addEventListener('click',event=>{
  if(!button||button===lastDraggedTool)return;
  const type=button.dataset.tool;
  if(connecting)cancelConnection();
+ if(type==='ai'&&!event.shiftKey){
+  chooseTool(null);
+  openSpektraWorkbench(null,button);
+  return;
+ }
  if(type==='line'||type==='templates'){placeTool(type);return}
  if(event.detail===0){
   const bounds=desk.getBoundingClientRect(),preview=palettePreview(type);
