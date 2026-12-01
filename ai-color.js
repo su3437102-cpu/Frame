@@ -56,10 +56,9 @@ objectHTML = function (node) {
   const title = node.aiEditor === 'collage' && !collage ? '拼图' : photoWorkbenchNames[node.variant];
   const alt = output ? (collage || node.aiEditor === 'collage' ? '拼贴结果' : '调色结果') : '输入照片';
   const empty = input ? '上游成品回到画布后会传入' : collage ? '将照片连线到此处' : '连接照片，或双击打开调色';
-  const body = image
-    ? `<img src="${esc(image)}" alt="${alt}" draggable="false">`
-    : `<div class="ps-empty">${empty}</div>`;
-  return workbenchCardHTML({name:title,status,preview:body,hint:collage?'双击打开':'双击调整',photo:true});
+  return workbenchCardHTML({
+    kind:collage?'collage':'ai', name:title, status, image, alt, empty, hint:collage?'双击打开':'双击调整'
+  });
 };
 
 const aiRender = render;

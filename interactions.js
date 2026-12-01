@@ -10,7 +10,8 @@ renderCamera=function(){
  world.style.setProperty('--screen-pixel',1/zoom+'px');
  world.style.setProperty('--control-scale',1/zoom);
  world.style.setProperty('--connector-scale',connectorScale(zoom));
- world.toggleAttribute('data-compact-workbench-cards',zoom<.34);
+ const workbenchView=zoom<.38?'overview':zoom<.7?'preview':'detail';
+ if(world.dataset.workbenchView!==workbenchView)world.dataset.workbenchView=workbenchView;
  renderConnections();
 };
 const connectableCard='.object:not(.zone):not(.line)';
