@@ -59,7 +59,7 @@ objectHTML = function (node) {
   const body = image
     ? `<img src="${esc(image)}" alt="${alt}" draggable="false">`
     : `<div class="ps-empty">${empty}</div>`;
-  return `<div class="inner ps-node ai-node"><div class="ps-title">${title} <span>${status}</span></div>${body}<small>${collage ? '双击打开' : '双击调整'}</small></div>`;
+  return workbenchCardHTML({name:title,status,preview:body,hint:collage?'双击打开':'双击调整',photo:true});
 };
 
 const aiRender = render;

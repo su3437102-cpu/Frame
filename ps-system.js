@@ -9,6 +9,10 @@ function syncPSPreviews(){
   node.src=graph.output(node)||node.psInputSrc;
  }
 }
+function workbenchCardHTML({name,status,preview,hint,photo=false}){
+ const description=esc(`${name} · ${status} · ${hint}`);
+ return `<div class="inner ps-node${photo?' ai-node':''}" title="${description}"><div class="ps-title"><span class="ps-title-name">${esc(name)}</span><span class="ps-status">${esc(status)}</span></div>${preview}<small>${esc(hint)}</small></div>`;
+}
 const psBaseHTML=objectHTML;
 objectHTML=function(o){
  if(o.variant!=='ps')return psBaseHTML(o);
@@ -18,7 +22,7 @@ objectHTML=function(o){
  const status=hasOutput?'已输出':o.psInputSrc?(project?'输入已更新 · 进入编辑同步':'已连接照片'):(waiting?'等待上游输出':'等待连接');
  const preview=o.src?`<img src="${esc(o.src)}" alt="${hasOutput?'PS 输出预览':'输入照片预览'}" draggable="false">`:
   `<div class="ps-empty">${waiting?'上一级保存后将在此显示':'将照片连线到此处'}</div>`;
- return `<div class="inner ps-node"><div class="ps-title">PS <span>${status}</span></div>${preview}<small>${o.src?'双击查看照片':'连接照片后进入编辑'}</small></div>`;
+ return workbenchCardHTML({name:'PS',status,preview,hint:o.src?'双击查看照片':'连接照片后进入编辑'});
 };
 const psBaseDelete=actions.delete;
 actions.delete=function(){if(!state.objects.some(o=>selected.has(o.id)&&o.variant==='ps'))return psBaseDelete();checkpoint();const removed=state.objects.filter(o=>selected.has(o.id));state.trash.push(...removed);state.objects=state.objects.filter(o=>!selected.has(o.id));state.connections=(state.connections||[]).filter(e=>!selected.has(e.from)&&!selected.has(e.to));selected.clear();update();toast('已移到回收站，可撤销或恢复')};
