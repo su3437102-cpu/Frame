@@ -77,14 +77,14 @@ function drawMap(){let b=bounds(),s=Math.min(210/(b.r-b.x),135/(b.b-b.y)),c=stat
 function edges(){const c=state.camera;$('#edgeNav').innerHTML=visibleObjects().filter(o=>o.type==='zone'&&(o.x*c.z+c.x>desk.clientWidth-30||o.y*c.z+c.y>desk.clientHeight-30|| (o.x+o.w)*c.z+c.x<0||(o.y+o.h)*c.z+c.y<0)).map((o,i)=>`<button style="top:${140+i*43}px" data-locate="${o.id}">${esc(objectName(o))} ›</button>`).join('')}
 function point(e){let r=desk.getBoundingClientRect();return {x:(e.clientX-r.left-state.camera.x)/state.camera.z,y:(e.clientY-r.top-state.camera.y)/state.camera.z}}
 const workbenchFrameMinimum = {w:180,h:144};
-const gradingFrameInset = 28;
+const gradingFrameInset = {inline:28,block:24};
 function hasWorkbenchFrame(object){
  return object.type==='image'&&(object.variant==='ps'||(object.variant==='ai'&&object.aiEditor!=='collage'));
 }
 function workbenchFrameSize(object,width,ratio=object.imageRatio){
  // Reserve the existing frame space when a blank/older card has no decoded photo.
  const grading=object.variant==='ai';
- const padding=grading?2*gradingFrameInset:24,chrome=grading?2*gradingFrameInset:80;
+ const padding=grading?2*gradingFrameInset.inline:24,chrome=grading?2*gradingFrameInset.block:80;
  const scale=Number.isFinite(ratio)&&ratio>0?ratio:Math.max(1,object.h-chrome)/Math.max(1,object.w-padding);
  const w=Math.min(10000,Math.max(workbenchFrameMinimum.w,width));
  const h=Math.min(10000,Math.max(workbenchFrameMinimum.h,(w-padding)*scale+chrome));

@@ -342,6 +342,7 @@
 
 /* PS and grading share the same outer card and image frame. */
 .workbench-card {
+  --workbench-photo-ratio: 1.5;
   --workbench-layer-edge: color-mix(in srgb, var(--ink) 14%, var(--surface));
   --workbench-layer-near: color-mix(in srgb, var(--bg) 72%, var(--surface));
   --workbench-layer-far: color-mix(in srgb, var(--ink) 7%, var(--workbench-layer-near));
@@ -378,7 +379,6 @@
   --ps-hover-step: 3px;
 }
 .workbench-photo {
-  --workbench-photo-ratio: 1.5;
   position: relative;
   isolation: isolate;
   display: grid;
@@ -407,18 +407,18 @@
 #world .object.image > .inner.ps-node.workbench-card--grade,
 #paletteGhost > .workbench-card--grade {
   display: grid;
-  grid-template: var(--grade-frame-inset) minmax(0, 1fr) var(--grade-frame-inset) / minmax(0, 1fr);
+  grid-template: var(--grade-frame-block) minmax(0, 1fr) var(--grade-frame-block) / minmax(0, 1fr);
   gap: 0;
   padding: 0;
 }
 .workbench-card--grade > .workbench-media {
   grid-row: 2;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  margin: 0 var(--grade-frame-inset);
+  margin: 0 var(--grade-frame-inline);
 }
 .object.image .workbench-card--grade > .ps-title {
   grid-row: 3;
-  padding-inline: var(--grade-frame-inset);
+  padding-inline: var(--grade-frame-inline);
   line-height: 1;
 }
 .dark #world .workbench-card--grade .ps-status { color: var(--ink); }
@@ -451,10 +451,16 @@
   --workbench-histogram-common: #8b92a7;
 }
 .workbench-card--grade > [data-node-histogram] {
+  --histogram-inset: 6px;
+  --grade-photo-height: min(
+    calc((100cqw - 2 * var(--grade-frame-inline)) / var(--workbench-photo-ratio)),
+    calc(100cqh - 2 * var(--grade-frame-block))
+  );
   position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: clamp(32px, 26%, 88px);
+  inset: auto var(--histogram-inset) var(--histogram-inset);
+  width: calc(100% - 2 * var(--histogram-inset));
+  /* The centered photo ends a half-height below the card midpoint. */
+  height: calc(50cqh - var(--grade-photo-height) / 4 - var(--histogram-inset));
   opacity: .88;
   pointer-events: none;
   transition: opacity var(--workbench-ornament-motion);
