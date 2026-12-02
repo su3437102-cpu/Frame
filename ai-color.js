@@ -2,7 +2,7 @@
 paths.ai='M4 4h16v16H4Z M7 15l3-6 3 6m-5-2h4 M16 9v6';
 paths.collage='M3 3h10v18H3zM16 3h5v8h-5zM16 14h5v7h-5z';
 const photoWorkbenchNames = {ai:'AI 调色', collage:'抠图拼图'};
-const photoWorkbenchSize = {ai:{w:280, h:192}, collage:{w:280, h:220}};
+const photoWorkbenchSize = {ai:{w:280, h:206}, collage:{w:280, h:220}};
 for (const [type, label] of Object.entries(photoWorkbenchNames)) {
   const id = type === 'collage' ? ' id="atelier-launch"' : '';
   const title = type === 'ai' ? '打开工作台，拖动或按 Shift+Enter 可创建画布节点' : '拖到画布创建 ' + label;

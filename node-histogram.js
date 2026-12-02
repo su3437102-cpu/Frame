@@ -4,7 +4,7 @@ const paintNodeHistograms = (() => {
   const cache = new Map();
   const pending = new Map();
   const activeSources = new WeakMap();
-  const channels = ['r', 'g', 'b'];
+  const channels = ['r', 'g', 'b', 'common'];
   const cacheLimit = 48;
   const byteLimit = 16 * 1024 * 1024;
   let canvasSources = new Set();
@@ -24,7 +24,7 @@ const paintNodeHistograms = (() => {
   }
 
   function remember(source, paths) {
-    const bytes = 2 * (source.length + (paths?.reduce((total, {area, line}) => total + area.length + line.length, 0) || 0));
+    const bytes = 2 * (source.length + (paths?.reduce((total, path) => total + path.length, 0) || 0));
     cache.set(source, {paths, bytes});
     cacheBytes += bytes;
     pruneCache();
@@ -45,7 +45,7 @@ const paintNodeHistograms = (() => {
     context.imageSmoothingEnabled = false;
     context.drawImage(image, 0, 0, width, height);
     const pixels = context.getImageData(0, 0, width, height).data;
-    const counts = channels.map(() => new Uint32Array(256));
+    const counts = Array.from({length:3}, () => new Uint32Array(256));
     const [red, green, blue] = counts;
     for (let i = 0; i < pixels.length; i += 4) {
       if (!pixels[i + 3]) continue;
@@ -56,17 +56,19 @@ const paintNodeHistograms = (() => {
     const peak = Math.max(...red, ...green, ...blue);
     if (!peak) return null;
 
-    return counts.map(bins => {
-      const steps = bins.map(count => Math.round((chartHeight - 46 * Math.sqrt(count / peak)) * 4));
-      let segments = 'H1';
-      for (let bin = 1; bin < bins.length; bin++) {
-        segments += `V${steps[bin] / 4}H${bin + 1}`;
+    const heights = counts.map(bins => bins.map(count => Math.round(46 * Math.sqrt(count / peak) * 4)));
+    const common = heights[0].map((height, bin) => Math.min(height, heights[1][bin], heights[2][bin]));
+    // The three channels share a light base, with color visible above that base.
+    return [...heights, common].map((bins, channel) => {
+      let path = '';
+      for (const [bin, height] of bins.entries()) {
+        const floor = channel === 3 ? 0 : common[bin];
+        if (height === floor) continue;
+        const top = chartHeight - height / 4;
+        const bottom = chartHeight - floor / 4;
+        path += `M${bin} ${bottom}V${top}h.86V${bottom}Z`;
       }
-      const first = steps[0] / 4;
-      return {
-        area:`M0 ${chartHeight}V${first}${segments}V${chartHeight}Z`,
-        line:`M0 ${first}${segments}`
-      };
+      return path;
     });
   }
 
@@ -91,9 +93,7 @@ const paintNodeHistograms = (() => {
     }
     if (!paths || imageSource(sourceImage(chart)) !== source) return;
     for (const [index, channel] of channels.entries()) {
-      const {area, line} = paths[index];
-      chart.querySelector(`path[data-channel="${channel}"]`)?.setAttribute('d', area);
-      chart.querySelector(`path[data-channel-line="${channel}"]`)?.setAttribute('d', line);
+      chart.querySelector(`path[data-channel="${channel}"]`)?.setAttribute('d', paths[index]);
     }
     chart.removeAttribute('hidden');
   }

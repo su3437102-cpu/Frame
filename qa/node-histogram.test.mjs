@@ -25,7 +25,7 @@ test('node RGB histogram samples the current preview and caches across board red
         return canvas.toDataURL();
       };
       // A board with more than 48 active sources must still reuse cached samples on redraw.
-      const sample = photo([47,80,14,255,47,80,200,255,200,80,200,255,240,10,220,0]);
+      const sample = photo([47,80,14,255,47,80,200,255,200,80,200,255,80,200,80,255,240,10,220,0]);
       const sources = Array.from({length:50},(_,index) => sample+'#'+index);
       const staleSource = photo([20,30,40,255]);
       const newSource = photo([123,145,187,255]);
@@ -47,7 +47,7 @@ test('node RGB histogram samples the current preview and caches across board red
         const template = document.createElement('template');
         template.innerHTML = '<div class="workbench-card"><img data-node-histogram-source><svg data-node-histogram hidden>'
           + '<path data-channel="r"/><path data-channel="g"/><path data-channel="b"/>'
-          + '<path data-channel-line="r"/><path data-channel-line="g"/><path data-channel-line="b"/></svg></div>';
+          + '<path data-channel="common"/></svg></div>';
         root.replaceChildren(...images.map(source => {
           const card = template.content.firstElementChild.cloneNode(true);
           card.querySelector('img').src = source;
@@ -71,17 +71,15 @@ test('node RGB histogram samples the current preview and caches across board red
 
     const complete = page.locator('#histogram-fixture svg:not([hidden])');
     await expect(complete).toHaveCount(50);
-    const readSteps = chart => chart.locator('path[data-channel]').evaluateAll(elements => elements.map(path =>
-      Array.from(path.getAttribute('d').matchAll(/V([\d.]+)H\d+/g), match => Number(match[1]))));
-    const steps = await readSteps(complete.first());
-    const populated = heights => heights.flatMap((height,index) => height < 48 ? [index] : []);
-    assert.deepEqual(steps.map(heights => heights.length),[256,256,256]);
-    assert.deepEqual(steps.map(populated),[[47,200],[80],[14,200]]);
-    assert.ok(steps[0][47] < steps[0][200]);
-    assert.ok(steps[2][200] < steps[2][14]);
-    const contours = complete.first().locator('path[data-channel-line]');
-    assert.deepEqual(await contours.evaluateAll(lines => lines.map(line => line.getAttribute('d'))),
-      steps.map(heights => 'M0 '+heights[0]+'H1'+heights.slice(1).map((value,index) => `V${value}H${index+2}`).join('')));
+    const readBars = chart => chart.locator('path[data-channel]').evaluateAll(elements => elements.map(path =>
+      Array.from(path.getAttribute('d').matchAll(/M(\d+) ([\d.]+)V([\d.]+)h\.86V\2Z/g),
+        ([,bin,bottom,top]) => ({bin:Number(bin),bottom:Number(bottom),top:Number(top)}))));
+    const bars = await readBars(complete.first());
+    const populated = channel => channel.map(({bin}) => bin);
+    assert.deepEqual(bars.map(populated),[[47],[80],[14,200],[80,200]]);
+    assert.ok(bars[0][0].top < bars[2][0].top);
+    assert.equal(bars[1][0].bottom,bars[3][0].top);
+    assert.equal(bars[2][1].bottom,bars[3][1].top);
     assert.equal(await page.evaluate(() => histogramFixture.reads()),50);
 
     await page.evaluate(() => histogramFixture.renderBoard());
@@ -90,11 +88,11 @@ test('node RGB histogram samples the current preview and caches across board red
 
     await page.evaluate(() => histogramFixture.beginSourceSwap());
     await expect(complete).toHaveCount(1);
-    assert.deepEqual((await readSteps(complete.first())).map(populated),[[123],[145],[187]]);
+    assert.deepEqual((await readBars(complete.first())).map(populated),[[123],[145],[187],[]]);
     await page.evaluate(() => histogramFixture.finishOldDecode());
     await expect.poll(() => page.evaluate(() => histogramFixture.reads())).toBe(52);
     assert.equal(await page.evaluate(() => histogramFixture.oldPreviewHidden()),true);
-    assert.deepEqual((await readSteps(complete.first())).map(populated),[[123],[145],[187]]);
+    assert.deepEqual((await readBars(complete.first())).map(populated),[[123],[145],[187],[]]);
   } finally {
     await browser.close();
   }
