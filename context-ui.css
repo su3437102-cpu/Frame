@@ -345,41 +345,15 @@
   --workbench-layer-edge: color-mix(in srgb, var(--ink) 14%, var(--surface));
   --workbench-layer-near: color-mix(in srgb, var(--bg) 72%, var(--surface));
   --workbench-layer-far: color-mix(in srgb, var(--ink) 7%, var(--workbench-layer-near));
-  --workbench-red: #ef283f;
-  --workbench-green: #16bb50;
-  --workbench-blue: #265fff;
-  --workbench-histogram-opacity: .18;
-  --workbench-histogram-hover: .25;
-  --workbench-histogram-blend: multiply;
   --workbench-ornament-motion: 225ms cubic-bezier(.2,.65,.28,1);
 }
 .dark .workbench-card {
   --workbench-layer-edge: color-mix(in srgb, var(--ink) 27%, var(--surface));
   --workbench-layer-near: color-mix(in srgb, var(--ink) 9%, var(--surface));
   --workbench-layer-far: color-mix(in srgb, var(--ink) 17%, var(--surface));
-  --workbench-histogram-opacity: .20;
-  --workbench-histogram-hover: .27;
-  --workbench-histogram-blend: screen;
 }
-.object.image > .workbench-card--ps {
-  --workbench-frame-extension: 0px;
-  overflow: visible;
-}
-.object:is(:hover,:focus-visible):not(.dragging) > .workbench-card--ps {
-  --workbench-frame-extension: 5px;
-}
-.workbench-card--ps::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  inset-inline-end: calc(-1 * var(--workbench-frame-extension));
-  background: var(--surface);
-  pointer-events: none;
-  transition: inset-inline-end var(--workbench-ornament-motion);
-}
-#world .object.image.selected > .workbench-card--ps::after {
-  inset-inline-end: calc(-1 * var(--workbench-frame-extension));
-  transition: inset-inline-end var(--workbench-ornament-motion);
+#world .object.image:has(> .workbench-card--ps) > .resize::after {
+  inset: 2px 0 0 2px;
 }
 .workbench-card > .ps-title { position: relative; }
 .workbench-media {
@@ -391,6 +365,18 @@
   display: grid;
   place-items: center;
 }
+.workbench-card--ps > .workbench-media {
+  --ps-layer-step: 5px;
+  --ps-hover-step: 0px;
+  --ps-layer-shift: calc(var(--ps-layer-step) + var(--ps-hover-step));
+  /* Reserve the rear layer's full offset so the entire stack is centered. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding-right: calc(2 * var(--ps-layer-shift));
+  transition: padding-right var(--workbench-ornament-motion);
+}
+.object:is(:hover,:focus-visible) > .workbench-card--ps > .workbench-media {
+  --ps-hover-step: 3px;
+}
 .workbench-photo {
   --workbench-photo-ratio: 1.5;
   position: relative;
@@ -400,7 +386,7 @@
   aspect-ratio: var(--workbench-photo-ratio);
 }
 .workbench-photo.is-empty { width: 100%; height: 100%; }
-.workbench-card:has(.is-empty) .workbench-media { margin-block-start: 14px; }
+.workbench-card--ps:has(.is-empty) > .workbench-media { margin-block-start: 14px; }
 .workbench-photo > img,
 .workbench-photo > .ps-empty,
 .workbench-layer {
@@ -418,14 +404,14 @@
   pointer-events: none;
 }
 .workbench-photo > .ps-empty { z-index: 1; }
+.object.image > .workbench-card--grade { padding-block: 9px; }
+.workbench-card--grade > .workbench-media { margin: 0 14px; }
 .workbench-card--grade > :is(.workbench-media,.ps-title) { z-index: 1; }
 .workbench-card--grade .workbench-photo { background: var(--surface); }
 .workbench-layer {
-  --workbench-offset: 5px;
-  --workbench-extra-shift: 0px;
+  --workbench-offset: var(--ps-layer-shift);
   order: -1;
-  transform: translate(calc(var(--workbench-offset) + var(--workbench-extra-shift)),
-    calc(-1 * (var(--workbench-offset) + var(--workbench-extra-shift))));
+  transform: translate(var(--workbench-offset), calc(-1 * var(--workbench-offset)));
   border: 1px solid var(--workbench-layer-edge);
   background: var(--workbench-layer-near);
   box-shadow: 0 1px 3px color-mix(in srgb,var(--shadow) 42%,transparent);
@@ -433,46 +419,57 @@
   pointer-events: none;
 }
 .workbench-layer:first-child {
-  --workbench-offset: 10px;
+  --workbench-offset: calc(2 * var(--ps-layer-shift));
   background: var(--workbench-layer-far);
 }
-.object:is(:hover,:focus-visible) .workbench-layer { --workbench-extra-shift: 3px; }
-.object:is(:hover,:focus-visible) .workbench-layer:first-child { --workbench-extra-shift: 6px; }
+.workbench-card--grade {
+  --workbench-red: #ef283f;
+  --workbench-green: #16bb50;
+  --workbench-blue: #265fff;
+}
+.dark .workbench-card--grade {
+  --workbench-red: #ff657e;
+  --workbench-green: #42cb91;
+  --workbench-blue: #71a0ff;
+}
 .workbench-card--grade > [data-node-histogram] {
   position: absolute;
-  inset: 0;
+  inset: auto 0 -1px;
   width: 100%;
-  height: 100%;
-  opacity: var(--workbench-histogram-opacity);
-  isolation: isolate;
-  stroke: none;
+  height: 64%;
+  opacity: .88;
   pointer-events: none;
   transition: opacity var(--workbench-ornament-motion);
 }
 .workbench-card--grade > [data-node-histogram][hidden] { display: none; }
 .workbench-card--grade [data-channel] {
+  fill: currentColor;
+  fill-opacity: .07;
   stroke: none;
-  mix-blend-mode: var(--workbench-histogram-blend);
 }
-.workbench-card--grade [data-channel="r"] { fill: var(--workbench-red); }
-.workbench-card--grade [data-channel="g"] { fill: var(--workbench-green); }
-.workbench-card--grade [data-channel="b"] { fill: var(--workbench-blue); }
+.workbench-card--grade [data-channel-line] {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: .8;
+  stroke-width: .9px;
+  vector-effect: non-scaling-stroke;
+}
+.workbench-card--grade :is([data-channel="r"],[data-channel-line="r"]) { color: var(--workbench-red); }
+.workbench-card--grade :is([data-channel="g"],[data-channel-line="g"]) { color: var(--workbench-green); }
+.workbench-card--grade :is([data-channel="b"],[data-channel-line="b"]) { color: var(--workbench-blue); }
 .object:is(:hover,:focus-visible) > .workbench-card--grade > [data-node-histogram] {
-  opacity: var(--workbench-histogram-hover);
+  opacity: 1;
 }
 .workbench-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .workbench-label > svg { width: 14px; height: 14px; flex: none; stroke-width: 1.25; color: var(--muted); }
 #paletteGhost .workbench-card .workbench-label > .ps-title-name { color: var(--ink); }
-#world[data-workbench-view="overview"] .workbench-media { margin: 24px 8px 0; }
-#world[data-workbench-view="overview"] .workbench-layer { --workbench-offset: 7px; }
-#world[data-workbench-view="overview"] .workbench-layer:first-child { --workbench-offset: 14px; }
+#world[data-workbench-view="overview"] .workbench-card--ps > .workbench-media { margin: 24px 8px 0; }
+#world[data-workbench-view="overview"] .workbench-card--grade > .workbench-media { margin-inline: 12px; }
+#world[data-workbench-view="overview"] .workbench-card--ps > .workbench-media { --ps-layer-step: 7px; }
 @container workbench-card (width < 205px) {
-  .workbench-card .workbench-media { margin-block-start: 17px; }
-  .workbench-layer { --workbench-offset: 4px; }
-  .workbench-layer:first-child { --workbench-offset: 8px; }
+  .workbench-card--ps > .workbench-media { margin-block-start: 17px; }
+  .workbench-card--ps > .workbench-media { --ps-layer-step: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .object:is(:hover,:focus-visible) .workbench-layer,
-  .object:is(:hover,:focus-visible) .workbench-layer:first-child { --workbench-extra-shift: 0px; }
-  .object:is(:hover,:focus-visible) > .workbench-card--ps { --workbench-frame-extension: 0px; }
+  .object:is(:hover,:focus-visible) > .workbench-card--ps > .workbench-media { --ps-hover-step: 0px; }
 }

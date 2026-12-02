@@ -18,7 +18,7 @@ function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual}){
  const glyph=visual?'<svg viewBox="0 0 16 16" aria-hidden="true">'+workbenchCardGlyphs[visual]+'</svg>':'';
  const layers=visual==='ps'?'<span class="workbench-layer" aria-hidden="true"></span><span class="workbench-layer" aria-hidden="true"></span>':'';
  const histogram=visual==='grade'&&image
-  ?'<svg data-node-histogram viewBox="0 0 256 48" preserveAspectRatio="none" aria-hidden="true" hidden><path data-channel="r"/><path data-channel="g"/><path data-channel="b"/></svg>':'';
+  ?'<svg data-node-histogram viewBox="0 0 256 48" preserveAspectRatio="none" aria-hidden="true" hidden><path data-channel="r"/><path data-channel="g"/><path data-channel="b"/><path data-channel-line="r"/><path data-channel-line="g"/><path data-channel-line="b"/></svg>':'';
  const preview=image
   ? `<img src="${esc(image)}" alt="${esc(alt)}" draggable="false"${histogram?' data-node-histogram-source':''}>`
   : `<div class="ps-empty"><i class="ps-node-glyph" aria-hidden="true">${glyph||icon(kind)}</i><span>${esc(empty)}</span></div>`;

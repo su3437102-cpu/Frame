@@ -24,7 +24,7 @@ const paintNodeHistograms = (() => {
   }
 
   function remember(source, paths) {
-    const bytes = 2 * (source.length + (paths?.reduce((total, path) => total + path.length, 0) || 0));
+    const bytes = 2 * (source.length + (paths?.reduce((total, {area, line}) => total + area.length + line.length, 0) || 0));
     cache.set(source, {paths, bytes});
     cacheBytes += bytes;
     pruneCache();
@@ -58,11 +58,15 @@ const paintNodeHistograms = (() => {
 
     return counts.map(bins => {
       const steps = bins.map(count => Math.round((chartHeight - 46 * Math.sqrt(count / peak)) * 4));
-      let path = `M0 ${chartHeight}`;
-      for (let bin = 0; bin < bins.length; bin++) {
-        path += `V${steps[bin] / 4}H${bin + 1}`;
+      let segments = 'H1';
+      for (let bin = 1; bin < bins.length; bin++) {
+        segments += `V${steps[bin] / 4}H${bin + 1}`;
       }
-      return `${path}V${chartHeight}Z`;
+      const first = steps[0] / 4;
+      return {
+        area:`M0 ${chartHeight}V${first}${segments}V${chartHeight}Z`,
+        line:`M0 ${first}${segments}`
+      };
     });
   }
 
@@ -87,7 +91,9 @@ const paintNodeHistograms = (() => {
     }
     if (!paths || imageSource(sourceImage(chart)) !== source) return;
     for (const [index, channel] of channels.entries()) {
-      chart.querySelector(`path[data-channel="${channel}"]`)?.setAttribute('d', paths[index]);
+      const {area, line} = paths[index];
+      chart.querySelector(`path[data-channel="${channel}"]`)?.setAttribute('d', area);
+      chart.querySelector(`path[data-channel-line="${channel}"]`)?.setAttribute('d', line);
     }
     chart.removeAttribute('hidden');
   }

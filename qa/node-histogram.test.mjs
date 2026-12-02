@@ -46,7 +46,8 @@ test('node RGB histogram samples the current preview and caches across board red
       const render = images => {
         const template = document.createElement('template');
         template.innerHTML = '<div class="workbench-card"><img data-node-histogram-source><svg data-node-histogram hidden>'
-          + '<path data-channel="r"/><path data-channel="g"/><path data-channel="b"/></svg></div>';
+          + '<path data-channel="r"/><path data-channel="g"/><path data-channel="b"/>'
+          + '<path data-channel-line="r"/><path data-channel-line="g"/><path data-channel-line="b"/></svg></div>';
         root.replaceChildren(...images.map(source => {
           const card = template.content.firstElementChild.cloneNode(true);
           card.querySelector('img').src = source;
@@ -70,7 +71,7 @@ test('node RGB histogram samples the current preview and caches across board red
 
     const complete = page.locator('#histogram-fixture svg:not([hidden])');
     await expect(complete).toHaveCount(50);
-    const readSteps = chart => chart.locator('path').evaluateAll(elements => elements.map(path =>
+    const readSteps = chart => chart.locator('path[data-channel]').evaluateAll(elements => elements.map(path =>
       Array.from(path.getAttribute('d').matchAll(/V([\d.]+)H\d+/g), match => Number(match[1]))));
     const steps = await readSteps(complete.first());
     const populated = heights => heights.flatMap((height,index) => height < 48 ? [index] : []);
@@ -78,6 +79,9 @@ test('node RGB histogram samples the current preview and caches across board red
     assert.deepEqual(steps.map(populated),[[47,200],[80],[14,200]]);
     assert.ok(steps[0][47] < steps[0][200]);
     assert.ok(steps[2][200] < steps[2][14]);
+    const contours = complete.first().locator('path[data-channel-line]');
+    assert.deepEqual(await contours.evaluateAll(lines => lines.map(line => line.getAttribute('d'))),
+      steps.map(heights => 'M0 '+heights[0]+'H1'+heights.slice(1).map((value,index) => `V${value}H${index+2}`).join('')));
     assert.equal(await page.evaluate(() => histogramFixture.reads()),50);
 
     await page.evaluate(() => histogramFixture.renderBoard());

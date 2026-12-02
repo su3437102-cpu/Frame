@@ -82,7 +82,8 @@ function hasWorkbenchFrame(object){
 }
 function workbenchFrameSize(object,width,ratio=object.imageRatio){
  // Reserve the existing frame space when a blank/older card has no decoded photo.
- const padding=24,chrome=80;
+ const grading=object.variant==='ai';
+ const padding=grading?48:24,chrome=grading?42:80;
  const scale=Number.isFinite(ratio)&&ratio>0?ratio:Math.max(1,object.h-chrome)/Math.max(1,object.w-padding);
  const w=Math.min(10000,Math.max(workbenchFrameMinimum.w,width));
  const h=Math.min(10000,Math.max(workbenchFrameMinimum.h,(w-padding)*scale+chrome));
