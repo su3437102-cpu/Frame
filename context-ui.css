@@ -372,6 +372,7 @@
   --ps-layer-shift: calc(var(--ps-layer-step) + var(--ps-hover-step));
   /* Reserve the rear layer's full offset so the entire stack is centered. */
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding-top: 4px;
   padding-right: calc(2 * var(--ps-layer-shift));
   transition: padding-right var(--workbench-ornament-motion);
 }
@@ -419,11 +420,10 @@
 }
 .object.image .workbench-card--grade > .ps-title {
   position: absolute;
-  inset: auto 0 0;
-  width: var(--grade-photo-width);
-  height: calc((100cqh - var(--grade-photo-height)) / 2);
-  margin-inline: auto;
-  line-height: 1;
+  inset: auto var(--grade-caption-inset, 10px) var(--grade-caption-inset, 10px);
+}
+#world[data-workbench-view="preview"] .workbench-card--grade {
+  --grade-caption-inset: 7px;
 }
 .dark #world .workbench-card--grade .ps-status { color: var(--ink); }
 .workbench-card--grade > :is(.workbench-media,.ps-title) { z-index: 1; }
@@ -446,14 +446,12 @@
   --grade-media-width: calc(100cqw - 2 * var(--grade-frame-inline));
   --grade-media-height: calc(100cqh - 2 * var(--grade-frame-block));
   --grade-photo-height: min(calc(var(--grade-media-width) / var(--workbench-photo-ratio)), var(--grade-media-height));
-  --grade-photo-width: calc(var(--grade-photo-height) * var(--workbench-photo-ratio));
   --workbench-red: #ef283f;
   --workbench-green: #16bb50;
   --workbench-blue: #265fff;
   --workbench-histogram-common: #d9e1ed;
 }
 .workbench-card--grade:has(.workbench-photo.is-empty) {
-  --grade-photo-width: var(--grade-media-width);
   --grade-photo-height: var(--grade-media-height);
 }
 .dark .workbench-card--grade {
