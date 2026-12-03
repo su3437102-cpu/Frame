@@ -467,8 +467,8 @@
   position: absolute;
   inset: auto var(--histogram-inset) calc(var(--grade-footer) - 6px);
   width: calc(100% - 2 * var(--histogram-inset));
-  /* The centered photo ends a half-height below the card midpoint. */
-  height: calc(var(--grade-media-height) / 2 - var(--grade-photo-height) / 4 + 6px);
+  /* The histogram peaks at the midpoint of the centered photo. */
+  height: calc(var(--grade-media-height) / 2 + 6px);
   opacity: .88;
   pointer-events: none;
   transition: opacity var(--workbench-ornament-motion);
