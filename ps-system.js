@@ -29,7 +29,7 @@ function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual}){
  const nameMarkup=visual?`<span class="workbench-label">${glyph}<span class="ps-title-name">${esc(name)}</span></span>`
   : `<span class="ps-title-name">${esc(name)}</span>`;
  const inset=visual==='grade'
-  ?` style="--grade-frame-inline:${gradingFrameInset.inline}px;--grade-frame-block:${gradingFrameInset.block}px"`:'';
+  ?` style="--grade-frame-inline:${gradingFrameInset.inline}px;--grade-frame-block:${gradingFrameInset.block}px;--grade-footer:${gradingFrameInset.footer}px"`:'';
  return `<div class="inner ps-node${classes}"${inset} title="${description}">${artwork}<div class="ps-title">${nameMarkup}<span class="ps-status">${esc(status)}</span></div></div>`;
 }
 const psBaseHTML=objectHTML;

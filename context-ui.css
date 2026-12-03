@@ -409,7 +409,7 @@
 #paletteGhost > .workbench-card--grade {
   container-type: size;
   display: grid;
-  grid-template: var(--grade-frame-block) minmax(0, 1fr) var(--grade-frame-block) / minmax(0, 1fr);
+  grid-template: var(--grade-frame-block) minmax(0, 1fr) var(--grade-footer) / minmax(0, 1fr);
   gap: 0;
   padding: 0;
 }
@@ -419,8 +419,10 @@
   margin: 0 var(--grade-frame-inline);
 }
 .object.image .workbench-card--grade > .ps-title {
-  position: absolute;
-  inset: auto var(--grade-caption-inset, 10px) var(--grade-caption-inset, 10px);
+  position: relative;
+  grid-row: 3;
+  align-self: end;
+  margin: 0 var(--grade-caption-inset, 10px) var(--grade-caption-inset, 10px);
 }
 #world[data-workbench-view="preview"] .workbench-card--grade {
   --grade-caption-inset: 7px;
@@ -444,7 +446,7 @@
 }
 .workbench-card--grade {
   --grade-media-width: calc(100cqw - 2 * var(--grade-frame-inline));
-  --grade-media-height: calc(100cqh - 2 * var(--grade-frame-block));
+  --grade-media-height: calc(100cqh - var(--grade-frame-block) - var(--grade-footer));
   --grade-photo-height: min(calc(var(--grade-media-width) / var(--workbench-photo-ratio)), var(--grade-media-height));
   --workbench-red: #ef283f;
   --workbench-green: #16bb50;
@@ -463,10 +465,10 @@
 .workbench-card--grade > [data-node-histogram] {
   --histogram-inset: 6px;
   position: absolute;
-  inset: auto var(--histogram-inset) var(--histogram-inset);
+  inset: auto var(--histogram-inset) calc(var(--grade-footer) - 6px);
   width: calc(100% - 2 * var(--histogram-inset));
   /* The centered photo ends a half-height below the card midpoint. */
-  height: calc(50cqh - var(--grade-photo-height) / 4 - var(--histogram-inset));
+  height: calc(var(--grade-media-height) / 2 - var(--grade-photo-height) / 4 + 6px);
   opacity: .88;
   pointer-events: none;
   transition: opacity var(--workbench-ornament-motion);
