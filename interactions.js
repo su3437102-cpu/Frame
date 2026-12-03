@@ -393,7 +393,22 @@ const palette=[['note','Note'],['todo','To-do'],['line','Line'],['board','Board'
 actions.templates=()=>modal('从模板开始',zoneHTML({kind:'templates'}));
 paths.ps='M4 3h16v18H4Z M8 16V8h4a3 3 0 0 1 0 6H8 M16 10h-2';paths.templates='M3 3h8v8H3Z M15 3h6v8h-6Z M3 15h8v6H3Z M15 15h6v6h-6Z';
 paths.board='M5 5h4v4H5Z M15 5h4v4h-4Z M5 15h4v4H5Z M15 15h4v4h-4Z';paths.column='M3 3h18v18H3Z M3 8h18';paths.comment='M3 3h18v15h-8l-5 4v-4H3Z M7 7h10 M7 11h8';paths.table='M2 3h20v18H2Z M2 9h20 M2 15h20 M9 3v18 M16 3v18';
-$('#tools').innerHTML=palette.map(([t,label])=>`<button class="palette-tool" data-tool="${t}" title="拖到桌面创建 ${label}" aria-pressed="false"><i class="tool-glyph glyph-${t}">${icon(t)}</i><span>${label}</span></button>`).join('');
+const paletteArtwork = {
+ note: '<path d="M6 3.5h8l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 19V5.5a2 2 0 0 1 2-2Z"/><path d="M8 10h6m-6 4h4"/>',
+ todo: '<path d="m3 6 1.8 2L8 4.5M11 6.5h9M3 13l1.8 2L8 11.5M11 13.5h9M11 19h6"/>',
+ line: '<path d="M5 19 18.5 5.5M10 5h9v9"/>',
+ board: '<rect x="4" y="4" width="16" height="16" rx="3"/><line x1="11" y1="4" x2="11" y2="20"/><line x1="11" y1="11" x2="20" y2="11"/>',
+ column: '<path d="m3.5 6.5 1.7 1.8L8 4.8M11 7h9m-9 10h7"/><circle cx="5.8" cy="17" r="2"/>',
+ templates: '<g fill="currentColor" stroke="none"><rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="11" width="7" height="9" rx="1.5"/><rect x="12" y="11" width="9" height="9" rx="1.5"/></g>',
+ image: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M5 17l5-5 3 3 3-3 4 4M18 2.5v7m-3.5-3.5h7"/><circle cx="8" cy="8.5" r="1" fill="currentColor"/>',
+ ai: '<g stroke="none"><path fill="#668ccc" d="M2 19v-5h2V8h2V4h2v5h2v10Z"/><path fill="#ce786b" d="M7 19v-7h2V7h2V5h2v5h2v9Z"/><path fill="#7b9d79" d="M11 19v-5h2v-3h2V8h2v5h2v3h2v3Z"/></g>',
+ collage: '<g stroke="none"><path fill="#c5bca8" d="m4 5 13-2 2 15-13 2Z"/><circle fill="#c77850" cx="16" cy="8" r="5"/><path fill="#526654" d="m2 20 8-12 5 8 3-4 4 8Z"/><path fill="#96a68e" d="m13 20 4-6 4 6Z"/></g>'
+};
+function paletteIcon(type) {
+ const artwork = paletteArtwork[type];
+ return artwork ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${artwork}</svg>` : icon(type);
+}
+$('#tools').innerHTML=palette.map(([t,label])=>`<button class="palette-tool" data-tool="${t}" title="拖到桌面创建 ${label}" aria-pressed="false"><i class="tool-glyph glyph-${t}">${paletteIcon(t)}</i><span>${label}</span></button>`).join('');
 function cancelPalette(){const p=paletteDrag;paletteDrag=null;$('#paletteGhost')?.remove();p?.button?.classList.remove('tool-dragging');if(p?.button?.hasPointerCapture(p.pointerId))p.button.releasePointerCapture(p.pointerId)}
 function palettePreview(type){
  if(type==='line')return {w:180,h:40,html:'<svg viewBox="0 0 180 40"><path d="M8 30L166 10m-10-4 10 4-8 8"/><circle cx="87" cy="20" r="4"/></svg>'};
