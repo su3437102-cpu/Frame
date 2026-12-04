@@ -501,9 +501,6 @@
 .workbench-card--grade [data-channel="r"] { fill: var(--workbench-red); }
 .workbench-card--grade [data-channel="g"] { fill: var(--workbench-green); }
 .workbench-card--grade [data-channel="b"] { fill: var(--workbench-blue); }
-.object.selected > .workbench-card--grade > [data-node-histogram] {
-  opacity: 1;
-}
 .workbench-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .workbench-label > svg { width: 14px; height: 14px; flex: none; stroke-width: 1.25; color: var(--muted); }
 #paletteGhost .workbench-card .workbench-label > .ps-title-name { color: var(--ink); }
@@ -585,18 +582,21 @@
   display: none;
 }
 
-/* Selection affects ornaments only, keeping the preview and connection geometry stable. */
+/* Hover moves only the ornaments, so photos and connections stay anchored. */
 .workbench-card--collage :is(.collage-print--left,.collage-print--top,.collage-print--right,.workbench-label > svg) {
   transition: translate var(--workbench-ornament-motion), opacity var(--workbench-ornament-motion);
 }
-.object.selected > .workbench-card--collage .collage-print--left { translate: -2px -1px; }
-.object.selected > .workbench-card--collage .collage-print--top { translate: 2px -2px; }
-.object.selected > .workbench-card--collage .collage-print--right { translate: 2px 1px; }
 .workbench-card--collage .workbench-label > svg { opacity: .76; }
-.object.selected > .workbench-card--collage .workbench-label > svg { opacity: 1; }
-.object.dragging > .workbench-card :is([data-node-histogram],.collage-print,.workbench-card--collage .workbench-label > svg) {
+.object.dragging > :is(.workbench-card--grade,.workbench-card--collage) :is([data-node-histogram],.collage-print,.workbench-label > svg) {
   transition-duration: 0s;
 }
-@media (prefers-reduced-motion: reduce) {
-  .object.selected > .workbench-card--collage .collage-print { translate: none; }
+@media (hover: hover) and (pointer: fine) {
+  .workbench-card--grade > [data-node-histogram] { opacity: .75; }
+  .object:hover:not(.dragging) > .workbench-card--grade > [data-node-histogram],
+  .object:hover:not(.dragging) > .workbench-card--collage .workbench-label > svg { opacity: 1; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .object:hover:not(.dragging) > .workbench-card--collage .collage-print--left { translate: -4px -2px; }
+  .object:hover:not(.dragging) > .workbench-card--collage .collage-print--top { translate: 4px -3px; }
+  .object:hover:not(.dragging) > .workbench-card--collage .collage-print--right { translate: 4px 2px; }
 }
