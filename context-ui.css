@@ -423,24 +423,25 @@
 #paletteGhost > .workbench-card--grade {
   container-type: size;
   display: grid;
-  grid-template: var(--grade-frame-block) minmax(0, 1fr) var(--grade-footer) / minmax(0, 1fr);
+  grid-template: var(--grade-card-inset) minmax(0, 1fr) var(--grade-footer) / minmax(0, 1fr);
   gap: 0;
   padding: 0;
 }
 .workbench-card--grade > .workbench-media {
   grid-row: 2;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  margin: 0 var(--grade-frame-inline);
+  margin: 0 var(--grade-card-inset);
 }
 .object.image .workbench-card--grade > .ps-title {
   position: relative;
   grid-row: 3;
   align-self: end;
-  margin: 0 var(--grade-caption-inset, 10px) var(--grade-caption-inset, 10px);
+  margin: 0 var(--grade-card-inset) var(--grade-card-inset);
 }
 #world[data-workbench-view="preview"] .workbench-card--grade {
-  --grade-caption-inset: 7px;
+  --grade-card-inset: 7px;
 }
+#world[data-workbench-view="overview"] .workbench-card--grade { --grade-card-inset: 4px; }
 .dark #world .workbench-card--grade .ps-status { color: var(--ink); }
 .workbench-card--grade > :is(.workbench-media,.ps-title) { z-index: 1; }
 .workbench-card--grade .workbench-photo { background: var(--surface); }
@@ -459,6 +460,7 @@
   background: var(--workbench-layer-far);
 }
 .workbench-card--grade {
+  --grade-card-inset: 10px;
   --grade-media-width: calc(100cqw - 2 * var(--grade-frame-inline));
   --grade-media-height: calc(100cqh - var(--grade-frame-block) - var(--grade-footer));
   --grade-photo-height: min(calc(var(--grade-media-width) / var(--workbench-photo-ratio)), var(--grade-media-height));
@@ -499,7 +501,7 @@
 .workbench-card--grade [data-channel="r"] { fill: var(--workbench-red); }
 .workbench-card--grade [data-channel="g"] { fill: var(--workbench-green); }
 .workbench-card--grade [data-channel="b"] { fill: var(--workbench-blue); }
-.object:is(:hover,:focus-visible) > .workbench-card--grade > [data-node-histogram] {
+.object.selected > .workbench-card--grade > [data-node-histogram] {
   opacity: 1;
 }
 .workbench-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
@@ -567,7 +569,7 @@
   color: var(--muted);
 }
 
-.object.image :is(.workbench-card--ps,.workbench-card--collage) > .ps-title {
+.object.image .workbench-card > .ps-title {
   min-height: 22px;
   padding-block-start: 5px;
   border-block-start: 1px solid var(--line);
@@ -581,4 +583,20 @@
 }
 #world:is([data-workbench-view="overview"],[data-workbench-view="preview"]) .collage-contact-hint {
   display: none;
+}
+
+/* Selection affects ornaments only, keeping the preview and connection geometry stable. */
+.workbench-card--collage :is(.collage-print--left,.collage-print--top,.collage-print--right,.workbench-label > svg) {
+  transition: translate var(--workbench-ornament-motion), opacity var(--workbench-ornament-motion);
+}
+.object.selected > .workbench-card--collage .collage-print--left { translate: -2px -1px; }
+.object.selected > .workbench-card--collage .collage-print--top { translate: 2px -2px; }
+.object.selected > .workbench-card--collage .collage-print--right { translate: 2px 1px; }
+.workbench-card--collage .workbench-label > svg { opacity: .76; }
+.object.selected > .workbench-card--collage .workbench-label > svg { opacity: 1; }
+.object.dragging > .workbench-card :is([data-node-histogram],.collage-print,.workbench-card--collage .workbench-label > svg) {
+  transition-duration: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .object.selected > .workbench-card--collage .collage-print { translate: none; }
 }
