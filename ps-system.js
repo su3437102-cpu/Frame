@@ -10,26 +10,32 @@ function syncPSPreviews(){
  }
 }
 const workbenchCardGlyphs = {
- grade:'<path d="M2 13h12M3.5 10V7.5M6.5 10V4.5M9.5 10V3M12.5 10V6"/>'
+ grade:'<path d="M2 13h12M3.5 10V7.5M6.5 10V4.5M9.5 10V3M12.5 10V6"/>',
+ collage:'<path d="M1.5 3.5h3v6h-3zM10 1.5h3.5v5H10zM10.5 9.5h4v3.5h-4z"/><rect x="4" y="6" width="6" height="7.5" rx=".5" fill="var(--surface)"/>'
 };
-function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual}){
+function collageContactHTML(image,empty){
+ return `<div class="collage-contact">
+   <span class="collage-print collage-print--left" aria-hidden="true"></span>
+   <span class="collage-print collage-print--top" aria-hidden="true"></span>
+   <span class="collage-print collage-print--right" aria-hidden="true"></span>
+   <span class="collage-print collage-print--main"${image?'':' aria-hidden="true"'}>${image}</span>
+  </div>${image?'':`<span class="collage-contact-hint">${esc(empty)}</span>`}`;
+}
+function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual,published}){
  const description=esc(`${name} · ${status} · ${hint}`);
  const glyph=visual==='ps'?paletteIcon('ps'):visual?'<svg viewBox="0 0 16 16" aria-hidden="true">'+workbenchCardGlyphs[visual]+'</svg>':'';
  const layers=visual==='ps'?'<span class="workbench-layer" aria-hidden="true"></span><span class="workbench-layer" aria-hidden="true"></span>':'';
  const histogram=visual==='grade'&&image
   ?'<svg data-node-histogram viewBox="0 2 256 46" preserveAspectRatio="none" aria-hidden="true" hidden><path data-channel="common"/><path data-channel="r"/><path data-channel="g"/><path data-channel="b"/></svg>':'';
- const preview=image
-  ? `<img src="${esc(image)}" alt="${esc(alt)}" draggable="false"${histogram?' data-node-histogram-source':''}>`
-  : `<div class="ps-empty"><i class="ps-node-glyph" aria-hidden="true">${glyph||icon(kind)}</i><span>${esc(empty)}</span></div>`;
- const artwork=visual
-  ? `${histogram}<div class="workbench-media"><div class="workbench-photo${image?'':' is-empty'}">${layers}${preview}</div></div>`
-  : preview;
- const classes=visual?` workbench-card workbench-card--${visual}`:'';
- const nameMarkup=visual?`<span class="workbench-label">${glyph}<span class="ps-title-name">${esc(name)}</span></span>`
-  : `<span class="ps-title-name">${esc(name)}</span>`;
- const inset=visual==='grade'
-  ?` style="--grade-frame-inline:${gradingFrameInset.inline}px;--grade-frame-block:${gradingFrameInset.block}px;--grade-footer:${gradingFrameInset.footer}px"`:'';
- return `<div class="inner ps-node${classes}"${inset} title="${description}">${artwork}<div class="ps-title">${nameMarkup}<span class="ps-status">${esc(status)}</span></div></div>`;
+ const photo=image?`<img src="${esc(image)}" alt="${esc(alt)}" draggable="false"${histogram?' data-node-histogram-source':''}>`:'';
+ const preview=photo||`<div class="ps-empty"><i class="ps-node-glyph" aria-hidden="true">${glyph||icon(kind)}</i><span>${esc(empty)}</span></div>`;
+ const artwork=visual==='collage'&&!published
+  ? `<div class="workbench-media collage-input">${collageContactHTML(photo,empty)}</div>`
+  : `<div class="workbench-media"><div class="workbench-photo${image?'':' is-empty'}">${layers}${preview}</div></div>`;
+ const inset=visual==="grade"?` style="--grade-frame-inline:${gradingFrameInset.inline}px;--grade-frame-block:${gradingFrameInset.block}px;--grade-footer:${gradingFrameInset.footer}px"`:'';
+ return `<div class="inner ps-node workbench-card workbench-card--${visual}"${inset} title="${description}">
+   ${visual==="grade"?histogram+artwork:artwork}<div class="ps-title"><span class="workbench-label">${glyph}<span class="ps-title-name">${esc(name)}</span></span><span class="ps-status">${esc(status)}</span></div>
+  </div>`;
 }
 const psBaseHTML=objectHTML;
 objectHTML=function(o){

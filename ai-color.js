@@ -48,6 +48,7 @@ objectHTML = function (node) {
   if (!isPhotoWorkbench(node)) return canvasObjectHTML(node);
   const graph = workbenchRenderGraph || createWorkbenchGraph();
   const collage = node.variant === 'collage';
+  const collageArtwork = collage || node.aiEditor === 'collage';
   const input = graph.input(node);
   const source = graph.source(node);
   const output = graph.output(node);
@@ -59,7 +60,7 @@ objectHTML = function (node) {
   const alt = output ? (collage || node.aiEditor === 'collage' ? '拼贴结果' : '调色结果') : '输入照片';
   const empty = input ? '上游成品回到画布后会传入' : collage ? '将照片连线到此处' : '连接照片，或双击打开调色';
   return workbenchCardHTML({
-    kind:collage?'collage':'ai', visual:collage||node.aiEditor==='collage'?null:'grade',
+    kind:collageArtwork?'collage':'ai', visual:collageArtwork?'collage':'grade', published:!!output,
     name:title, status, image, alt, empty, hint:collage?'双击打开':'双击调整'
   });
 };

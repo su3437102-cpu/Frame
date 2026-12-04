@@ -514,3 +514,71 @@
 @media (prefers-reduced-motion: reduce) {
   .object:is(:hover,:focus-visible) > .workbench-card--ps > .workbench-media { --ps-hover-step: 0px; }
 }
+
+/* Contact sheets use one input and three neutral paper slots until there is an output. */
+.collage-contact {
+  position: relative;
+  width: min(100cqw, 170cqh);
+  aspect-ratio: 1.7;
+  pointer-events: none;
+}
+.collage-contact:has(+ .collage-contact-hint) {
+  width: min(100cqw, 134cqh);
+  align-self: start;
+}
+.collage-contact::before {
+  content: "";
+  position: absolute;
+  inset: 12% 10% 16%;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.collage-print {
+  position: absolute;
+  display: block;
+  border: 1px solid var(--workbench-layer-edge);
+  border-radius: 2px;
+  background: var(--workbench-layer-near);
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--shadow) 32%, transparent);
+}
+.collage-print--left { inset: 13% 74% 27% 7%; rotate: -5deg; }
+.collage-print--top { inset: 8% 13% 44% 69%; rotate: 4deg; }
+.collage-print--right { inset: 58% 5% 13% 62%; rotate: -3deg; }
+.collage-print--main {
+  inset: 24% 29% 14% 18%;
+  rotate: 2deg;
+  background: var(--workbench-layer-far);
+}
+.collage-print--main:has(img) { background: var(--surface); }
+.collage-print--main > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.collage-contact-hint {
+  position: absolute;
+  inset: auto 0 0;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.object.image :is(.workbench-card--ps,.workbench-card--collage) > .ps-title {
+  min-height: 22px;
+  padding-block-start: 5px;
+  border-block-start: 1px solid var(--line);
+}
+.workbench-card--collage > .workbench-media { margin: 0; }
+#world .object.image .workbench-card--ps > .workbench-media,
+#paletteGhost .workbench-card--ps > .workbench-media {
+  margin: 0;
+  padding-top: calc(2 * var(--ps-layer-shift) + 4px);
+  transition: padding var(--workbench-ornament-motion);
+}
+#world:is([data-workbench-view="overview"],[data-workbench-view="preview"]) .collage-contact-hint {
+  display: none;
+}
