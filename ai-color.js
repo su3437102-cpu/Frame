@@ -70,8 +70,9 @@ function fitWorkbenchArtwork(image) {
     image.closest('.workbench-card').style.setProperty('--workbench-photo-ratio', image.naturalWidth / image.naturalHeight);
   }
 }
+const workbenchArtworkSelector = '.workbench-photo > img, .collage-print--main > img';
 world.addEventListener('load', event => {
-  if (event.target.matches?.('.workbench-photo > img')) fitWorkbenchArtwork(event.target);
+  if (event.target.matches?.(workbenchArtworkSelector)) fitWorkbenchArtwork(event.target);
 }, true);
 
 const aiRender = render;
@@ -79,7 +80,7 @@ render = function () {
   workbenchRenderGraph = createWorkbenchGraph();
   try {
     aiRender();
-    for (const image of world.querySelectorAll('.workbench-photo > img')) fitWorkbenchArtwork(image);
+    for (const image of world.querySelectorAll(workbenchArtworkSelector)) fitWorkbenchArtwork(image);
     paintNodeHistograms(world);
   } finally {
     workbenchRenderGraph = undefined;

@@ -31,10 +31,9 @@ function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual,publish
  const preview=photo||`<div class="ps-empty"><i class="ps-node-glyph" aria-hidden="true">${glyph||icon(kind)}</i><span>${esc(empty)}</span></div>`;
  const artwork=visual==='collage'&&!published
   ? `<div class="workbench-media collage-input">${collageContactHTML(photo,empty)}</div>`
-  : `<div class="workbench-media"><div class="workbench-photo${image?'':' is-empty'}">${layers}${preview}</div></div>`;
- const inset=visual==="grade"?` style="--grade-frame-inline:${gradingFrameInset.inline}px;--grade-frame-block:${gradingFrameInset.block}px;--grade-footer:${gradingFrameInset.footer}px"`:'';
- return `<div class="inner ps-node workbench-card workbench-card--${visual}"${inset} title="${description}">
-   ${visual==="grade"?histogram+artwork:artwork}<div class="ps-title"><span class="workbench-label">${glyph}<span class="ps-title-name">${esc(name)}</span></span><span class="ps-status">${esc(status)}</span></div>
+  : `<div class="workbench-media">${histogram}<div class="workbench-photo${image?'':' is-empty'}">${layers}${preview}</div></div>`;
+ return `<div class="inner ps-node workbench-card workbench-card--${visual}" title="${description}">
+   ${artwork}<div class="ps-title"><span class="workbench-label">${glyph}<span class="ps-title-name">${esc(name)}</span></span><span class="ps-status">${esc(status)}</span></div>
   </div>`;
 }
 const psBaseHTML=objectHTML;
