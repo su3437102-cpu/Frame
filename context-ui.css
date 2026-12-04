@@ -23,6 +23,19 @@
 }
 .toolbar [hidden]{display:none!important}
 .toolbar > div:has(> :is(.palette-tool,.context-tool)),.toolbar .toolbottom{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+/* Palette workbench group */
+.toolbar .palette-tool[data-tool="ps"] {
+  position: relative;
+  margin-block-start: 8px;
+}
+.toolbar .palette-tool[data-tool="ps"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: -7px;
+  inset-inline: 11px;
+  border-block-start: 1px solid var(--line);
+  pointer-events: none;
+}
 .toolbar .toolbottom{padding-top:10px}
 .toolbar .toolbottom button{height:auto;min-height:46px;gap:5px}
 .toolbar .toolbottom svg{width:17px;height:17px}
@@ -160,7 +173,8 @@
   max-width: min(4em,100%);
   white-space: normal;
 }
-.toolbar .palette-tool .tool-glyph {
+/* Palette placement feedback stays on the canvas after a click. */
+.toolbar .palette-tool:is([data-tool],.tool-active) .tool-glyph {
   width: 37px;
   height: 32px;
   border-radius: 7px;
@@ -169,6 +183,7 @@
   box-shadow: 0 1px 3px #0001;
   color: var(--ink);
   filter: none;
+  transform: none;
 }
 .toolbar .palette-tool .tool-glyph svg {
   width: 18px;
@@ -180,15 +195,14 @@
   height: 21px;
   stroke-width: 1.7;
 }
-.toolbar .palette-tool.tool-active .tool-glyph {
-  background: var(--ink);
-  color: var(--surface);
-  border-color: var(--ink);
+@media(hover:hover) {
+  .toolbar .palette-tool:hover .tool-glyph {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 7px #0002;
+  }
 }
-.toolbar .palette-tool .tool-glyph.glyph-board {
-  background: #5b7fff;
-  color: #f0f4ff;
-  border-color: transparent;
+.toolbar .palette-tool:active .tool-glyph {
+  transform: translateY(1px);
 }
 .toolbar :is(.palette-tool,.context-tool,.toolbottom button):focus-visible {
   outline: 2px solid var(--ink);

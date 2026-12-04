@@ -10,12 +10,11 @@ function syncPSPreviews(){
  }
 }
 const workbenchCardGlyphs = {
- ps:'<path d="m2 5 6-3 6 3-6 3-6-3Zm0 3 6 3 6-3M2 11l6 3 6-3"/>',
  grade:'<path d="M2 13h12M3.5 10V7.5M6.5 10V4.5M9.5 10V3M12.5 10V6"/>'
 };
 function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual}){
  const description=esc(`${name} · ${status} · ${hint}`);
- const glyph=visual?'<svg viewBox="0 0 16 16" aria-hidden="true">'+workbenchCardGlyphs[visual]+'</svg>':'';
+ const glyph=visual==='ps'?paletteIcon('ps'):visual?'<svg viewBox="0 0 16 16" aria-hidden="true">'+workbenchCardGlyphs[visual]+'</svg>':'';
  const layers=visual==='ps'?'<span class="workbench-layer" aria-hidden="true"></span><span class="workbench-layer" aria-hidden="true"></span>':'';
  const histogram=visual==='grade'&&image
   ?'<svg data-node-histogram viewBox="0 2 256 46" preserveAspectRatio="none" aria-hidden="true" hidden><path data-channel="common"/><path data-channel="r"/><path data-channel="g"/><path data-channel="b"/></svg>':'';

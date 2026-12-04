@@ -389,11 +389,12 @@ document.addEventListener('keydown',e=>{
 },true);
 function chooseTool(type){activeTool=type;desk.classList.toggle('placing-tool',!!type);$$('.palette-tool[data-tool]').forEach(b=>{let active=b.dataset.tool===type;b.classList.toggle('tool-active',active);b.setAttribute('aria-pressed',String(active))})}
 function createTool(type,p){if(type==='ps'){createPSNode(p);return}if(type==='templates'){actions.templates();return}if(type==='line'){connecting={from:null};desk.classList.add('connecting');toast('依次点击两个对象，或拖动照片右上角的连接手柄');return}if(type==='image'){actions.upload(p);return}let extra=p?{x:p.x,y:p.y}:{};if(type==='note')Object.assign(extra,{h:54,text:'Start typing…'});if(type==='board')Object.assign(extra,{w:140,h:120});if(type==='todo')Object.assign(extra,{w:260,h:96,text:'',taskItems:[],todoTitle:false});if(type==='comment'){type='note';Object.assign(extra,{variant:'comment',name:'Comment',text:'双击输入评论',w:240,h:80})}if(type==='table'){type='note';Object.assign(extra,{variant:'table',name:'Table',text:'标题  |  内容\n项目  |  待填写',w:280,h:120})}return add(type,extra)}
-const palette=[['note','Note'],['todo','To-do'],['line','Line'],['board','Board'],['column','Column'],['ps','PS'],['templates','模板'],['image','Add image']];
+const palette=[['note','Note'],['todo','To-do'],['line','Line'],['board','Board'],['column','Column'],['templates','模板'],['image','Add image'],['ps','PS']];
 actions.templates=()=>modal('从模板开始',zoneHTML({kind:'templates'}));
 paths.ps='M4 3h16v18H4Z M8 16V8h4a3 3 0 0 1 0 6H8 M16 10h-2';paths.templates='M3 3h8v8H3Z M15 3h6v8h-6Z M3 15h8v6H3Z M15 15h6v6h-6Z';
 paths.board='M5 5h4v4H5Z M15 5h4v4h-4Z M5 15h4v4H5Z M15 15h4v4h-4Z';paths.column='M3 3h18v18H3Z M3 8h18';paths.comment='M3 3h18v15h-8l-5 4v-4H3Z M7 7h10 M7 11h8';paths.table='M2 3h20v18H2Z M2 9h20 M2 15h20 M9 3v18 M16 3v18';
 const paletteArtwork = {
+ ps: '<path d="M7 4h11.5A1.5 1.5 0 0 1 20 5.5V17" opacity=".65"/><rect x="4" y="7" width="13" height="13" rx="1.5"/>',
  note: '<path d="M6 3.5h8l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 19V5.5a2 2 0 0 1 2-2Z"/><path d="M8 10h6m-6 4h4"/>',
  todo: '<path d="m3 6 1.8 2L8 4.5M11 6.5h9M3 13l1.8 2L8 11.5M11 13.5h9M11 19h6"/>',
  line: '<path d="M5 19 18.5 5.5M10 5h9v9"/>',
