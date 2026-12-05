@@ -37,6 +37,13 @@ render=function(){
  imageLayoutBaseRender();
  let decoded=false;
  let changedPhoto=false;
+ const emptyPSCards=world.querySelectorAll('.object.image:has(> .workbench-card--ps .workbench-photo.is-empty)');
+ for(const card of emptyPSCards){
+  const object=state.objects.find(item=>item.id===card.dataset.id);
+  if(!object)continue;
+  card.classList.add('ps-frame-empty');
+  decoded=fitWorkbenchPhotoFrame(object,card)||decoded;
+ }
  for(const img of world.querySelectorAll('.object.image img')){
   if(!img.complete||!fitDecodedImage(img))continue;
   decoded=true;

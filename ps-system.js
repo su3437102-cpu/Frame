@@ -36,7 +36,7 @@ function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual,publish
  const inset=visual==="grade"?` style="--grade-frame-inline:${gradingFrameInset.inline}px;--grade-frame-block:${gradingFrameInset.block}px;--grade-footer:${gradingFrameInset.footer}px"`:'';
  return `<div class="inner ps-node workbench-card workbench-card--${visual}"${inset} title="${description}">
    ${visual==="grade"?histogram+artwork:artwork}<div class="ps-title"><span class="workbench-label">${glyph}<span class="ps-title-name">${esc(name)}</span></span><span class="ps-status">${esc(status)}</span></div>
-   <span class="workbench-identity" aria-hidden="true">${glyph}<span>${workbenchShortNames[visual]}</span></span>
+   <span class="workbench-identity" aria-hidden="true"><span class="workbench-identity-label">${paletteIcon(visual==='grade'?'ai':visual)}<span>${workbenchShortNames[visual]}</span></span></span>
   </div>`;
 }
 const psBaseHTML=objectHTML;

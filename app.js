@@ -92,9 +92,10 @@ function canvasObjectWidth(object){
 }
 function fitWorkbenchPhotoFrame(object,card){
  const ratio=workbenchPhotoRatios.get(object);
- if(!ratio)return false;
- let height=Math.min(10000,Math.max(74,(object.w-28)*ratio+58));
- const previous=hasWorkbenchFrame(object)
+ const emptyPS=object.variant==='ps'&&card.classList.contains('ps-frame-empty');
+ if(!ratio&&!emptyPS)return false;
+ let height=ratio?Math.min(10000,Math.max(74,(object.w-28)*ratio+58)):object.h;
+ const previous=!ratio?object.h:hasWorkbenchFrame(object)
   ? workbenchFrameSize(object,object.w,ratio).h
   : object.w*ratio;
  if(height>previous){
@@ -125,11 +126,11 @@ function fitWorkbenchPhotoFrame(object,card){
  }
  height+=top;
  const width=object.w+right;
- const changed=workbenchDisplayHeights.get(object)!==height||workbenchDisplayWidths.get(object)!==width;
+ const changed=workbenchDisplayHeights.get(object)!==height||workbenchDisplayWidths.get(object)!==width||workbenchDisplayTopOffsets.get(object)!==top;
  workbenchDisplayHeights.set(object,height);
  workbenchDisplayWidths.set(object,width);
  workbenchDisplayTopOffsets.set(object,top);
- card.classList.add('workbench-equal-frame');
+ card.classList.toggle('workbench-equal-frame',Boolean(ratio));
  card.style.width=width+'px';
  card.style.marginTop=-top+'px';
  card.style.height=height+'px';
@@ -180,7 +181,7 @@ function zoomAt(z,x=desk.clientWidth/2,y=desk.clientHeight/2){let c=state.camera
 desk.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(viewFrame);if(e.ctrlKey){let r=desk.getBoundingClientRect(),c=state.camera,z=Math.min(3,Math.max(.15,c.z*Math.exp(-e.deltaY*.002)));let x=e.clientX-r.left,y=e.clientY-r.top;state.camera={x:x-(x-c.x)*z/c.z,y:y-(y-c.y)*z/c.z,z}}else{state.camera.x-=e.deltaX;state.camera.y-=e.deltaY}renderCamera();showMap();save()},{passive:false});
 desk.addEventListener('pointerdown',e=>{if(e.button===2||e.target.closest('button:not(.resize),input,a'))return;cancelAnimationFrame(viewFrame);let p=point(e),el=e.target.closest('.object'),o=el&&state.objects.find(o=>o.id===el.dataset.id);let kind=(space||e.button===1)?'pan':e.target.closest('.resize')?'resize':o?'drag':'marquee';if(kind==='drag'||kind==='resize'){if(e.shiftKey){if(selected.has(o.id))selected.delete(o.id);else selected.add(o.id)}else if(!selected.has(o.id))selected=new Set([o.id]);selectionUI()}if(kind==='marquee'&&!e.shiftKey){selected.clear();selectionUI()}gesture={kind,start:p,screen:{x:e.clientX,y:e.clientY},camera:{...state.camera},before:snapshot(),objects:structuredClone(state.objects),ids:[...selected],id:o?.id,moved:false,samples:[[performance.now(),e.clientX]],last:performance.now(),el};if(kind==='pan'){desk.classList.add('panning');showMap()}e.preventDefault()});
 desk.addEventListener('pointermove',e=>{if(!gesture)return;let g=gesture,dx=e.clientX-g.screen.x,dy=e.clientY-g.screen.y;if(!g.moved&&Math.hypot(dx,dy)<3)return;if(!g.moved){desk.setPointerCapture(e.pointerId);g.moved=true;if(g.kind==='drag'||g.kind==='resize'){undo.push(g.before);redo=[]}}if(g.kind==='pan'){state.camera.x=g.camera.x+dx;state.camera.y=g.camera.y+dy;renderCamera();showMap();return}let p=point(e),wx=p.x-g.start.x,wy=p.y-g.start.y;if(g.kind==='drag'){let now=performance.now();g.samples.push([now,e.clientX]);g.samples=g.samples.filter(v=>now-v[0]<100);if(g.samples.length>12)g.samples.shift();let first=g.samples[0],v=(e.clientX-first[1])/Math.max(16,now-first[0]);g.last=now;g.tilt=Math.max(-5,Math.min(5,-v*3));state.objects.forEach(o=>{if(g.ids.includes(o.id)){let a=g.objects.find(a=>a.id===o.id);o.x=a.x+wx;o.y=a.y+wy;let el=world.querySelector(`[data-id="${CSS.escape(o.id)}"]`);el.style.left=o.x+'px';el.style.top=o.y+'px';el.classList.add('dragging');if(o.type==='image'&&!RM&&e.pointerType!=='touch')el.style.setProperty('--tilt',g.tilt+'deg')}});drawMap()}else if(g.kind==='resize'){resizeCanvasObject(g,wx,wy)}else{let minX=Math.min(p.x,g.start.x),minY=Math.min(p.y,g.start.y),maxX=Math.max(p.x,g.start.x),maxY=Math.max(p.y,g.start.y),c=state.camera,m=$('#marquee');m.hidden=false;Object.assign(m.style,{left:minX*c.z+c.x+'px',top:minY*c.z+c.y+'px',width:(maxX-minX)*c.z+'px',height:(maxY-minY)*c.z+'px'});selected=new Set(visibleObjects().filter(o=>inMarquee(o,minX,minY,maxX,maxY)).map(o=>o.id));selectionUI()}});
-function endGesture(e){if(!gesture)return;const {kind,moved}=gesture;gesture=null;desk.classList.remove('panning');$('#marquee').hidden=true;$$('.dragging').forEach(el=>{el.classList.remove('dragging');el.style.setProperty('--tilt','0deg')});if(moved&&(kind==='drag'||kind==='resize')){for(const el of world.querySelectorAll('.workbench-equal-frame')){const object=state.objects.find(o=>o.id===el.dataset.id);if(object)fitWorkbenchPhotoFrame(object,el)}renderConnections()}save();drawMap();edges()}
+function endGesture(e){if(!gesture)return;const {kind,moved}=gesture;gesture=null;desk.classList.remove('panning');$('#marquee').hidden=true;$$('.dragging').forEach(el=>{el.classList.remove('dragging');el.style.setProperty('--tilt','0deg')});if(moved&&(kind==='drag'||kind==='resize')){for(const el of world.querySelectorAll('.workbench-equal-frame,.ps-frame-empty')){const object=state.objects.find(o=>o.id===el.dataset.id);if(object)fitWorkbenchPhotoFrame(object,el)}renderConnections()}save();drawMap();edges()}
 desk.addEventListener('pointerup',endGesture);desk.addEventListener('pointercancel',endGesture);window.addEventListener('blur',()=>{space=false;desk.classList.remove('space');endGesture()});
 setInterval(()=>{if(gesture?.kind==='drag'&&performance.now()-gesture.last>40)$$('.dragging').forEach(e=>e.style.setProperty('--tilt','0deg'))},32);
 desk.addEventListener('dblclick',e=>{let el=e.target.closest('.object');if(el)openObject(el.dataset.id)});
