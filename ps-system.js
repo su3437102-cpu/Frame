@@ -13,6 +13,7 @@ const workbenchCardGlyphs = {
  grade:'<path d="M2 13h12M3.5 10V7.5M6.5 10V4.5M9.5 10V3M12.5 10V6"/>',
  collage:'<path d="M1.5 3.5h3v6h-3zM10 1.5h3.5v5H10zM10.5 9.5h4v3.5h-4z"/><rect x="4" y="6" width="6" height="7.5" rx=".5" fill="var(--surface)"/>'
 };
+const workbenchShortNames = {ps:'PS',grade:'调色',collage:'拼贴'};
 function collageContactHTML(image,empty){
  return `<div class="collage-contact">
    <span class="collage-print collage-print--left" aria-hidden="true"></span>
@@ -35,6 +36,7 @@ function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual,publish
  const inset=visual==="grade"?` style="--grade-frame-inline:${gradingFrameInset.inline}px;--grade-frame-block:${gradingFrameInset.block}px;--grade-footer:${gradingFrameInset.footer}px"`:'';
  return `<div class="inner ps-node workbench-card workbench-card--${visual}"${inset} title="${description}">
    ${visual==="grade"?histogram+artwork:artwork}<div class="ps-title"><span class="workbench-label">${glyph}<span class="ps-title-name">${esc(name)}</span></span><span class="ps-status">${esc(status)}</span></div>
+   <span class="workbench-identity" aria-hidden="true">${glyph}<span>${workbenchShortNames[visual]}</span></span>
   </div>`;
 }
 const psBaseHTML=objectHTML;

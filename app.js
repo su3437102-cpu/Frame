@@ -72,10 +72,69 @@ function render(){document.body.classList.toggle('dark',state.theme==='dark');do
 function selectionUI(){$$('.object').forEach(el=>el.classList.toggle('selected',selected.has(el.dataset.id)));$('#selectionbar').hidden=!selected.size;$('#selectedcount').textContent=`${selected.size} 项`}
 function renderCamera(){let c=state.camera;world.style.transform=`translate(${c.x}px,${c.y}px) scale(${c.z})`;let step=22*c.z;while(step<16)step*=2;while(step>34)step/=2;desk.style.backgroundSize=`${step}px ${step}px`;desk.style.backgroundPosition=`${c.x}px ${c.y}px`;$('#zoom').textContent=`${Math.round(c.z*100)}% ⌄`;let old=level;if(level==='far'&&c.z>.43)level='mid';else if(level==='near'&&c.z<1.05)level='mid';else if(level==='mid'){if(c.z<.36)level='far';else if(c.z>1.17)level='near'}world.className=level;if(old!==level)world.querySelectorAll('.zonecontent').forEach(e=>{if(!RM)e.animate([{opacity:0,transform:'perspective(800px) rotateX(-8deg)'},{opacity:1,transform:'none'}],{duration:300})});drawMap();edges()}
 function showMap(){clearTimeout(mapTimer);$('#minimap').classList.add('visible');mapTimer=setTimeout(()=>$('#minimap').classList.remove('visible'),1200)}
-function bounds(){let a=visibleObjects();return {x:Math.min(-100,...a.map(o=>o.x))-40,y:Math.min(-100,...a.map(o=>o.y))-40,r:Math.max(1600,...a.map(o=>o.x+o.w))+40,b:Math.max(1000,...a.map(o=>o.y+o.h))+40}}
-function drawMap(){let b=bounds(),s=Math.min(210/(b.r-b.x),135/(b.b-b.y)),c=state.camera;$('#map').innerHTML=visibleObjects().map(o=>`<rect x="${(o.x-b.x)*s}" y="${(o.y-b.y)*s}" width="${o.w*s}" height="${o.h*s}" fill="${state.theme==='dark'?'#777':'#aaa'}" opacity="${o.type==='zone'?.3:.65}"/>`).join('')+`<rect x="${(-c.x/c.z-b.x)*s}" y="${(-c.y/c.z-b.y)*s}" width="${desk.clientWidth/c.z*s}" height="${desk.clientHeight/c.z*s}" fill="none" stroke="${state.theme==='dark'?'#fff':'#111'}" stroke-width="1"/>`}
+function bounds(){let a=visibleObjects();return {x:Math.min(-100,...a.map(o=>o.x))-40,y:Math.min(-100,...a.map(canvasObjectTop))-40,r:Math.max(1600,...a.map(o=>o.x+canvasObjectWidth(o)))+40,b:Math.max(1000,...a.map(o=>canvasObjectTop(o)+canvasObjectHeight(o)))+40}}
+function drawMap(){let b=bounds(),s=Math.min(210/(b.r-b.x),135/(b.b-b.y)),c=state.camera;$('#map').innerHTML=visibleObjects().map(o=>`<rect x="${(o.x-b.x)*s}" y="${(canvasObjectTop(o)-b.y)*s}" width="${canvasObjectWidth(o)*s}" height="${canvasObjectHeight(o)*s}" fill="${state.theme==='dark'?'#777':'#aaa'}" opacity="${o.type==='zone'?.3:.65}"/>`).join('')+`<rect x="${(-c.x/c.z-b.x)*s}" y="${(-c.y/c.z-b.y)*s}" width="${desk.clientWidth/c.z*s}" height="${desk.clientHeight/c.z*s}" fill="none" stroke="${state.theme==='dark'?'#fff':'#111'}" stroke-width="1"/>`}
 function edges(){const c=state.camera;$('#edgeNav').innerHTML=visibleObjects().filter(o=>o.type==='zone'&&(o.x*c.z+c.x>desk.clientWidth-30||o.y*c.z+c.y>desk.clientHeight-30|| (o.x+o.w)*c.z+c.x<0||(o.y+o.h)*c.z+c.y<0)).map((o,i)=>`<button style="top:${140+i*43}px" data-locate="${o.id}">${esc(objectName(o))} ›</button>`).join('')}
 function point(e){let r=desk.getBoundingClientRect();return {x:(e.clientX-r.left-state.camera.x)/state.camera.z,y:(e.clientY-r.top-state.camera.y)/state.camera.z}}
+// Keep the fitted preview height separate from the user's saved node dimensions.
+const workbenchPhotoRatios = new WeakMap();
+const workbenchDisplayHeights = new WeakMap();
+const workbenchDisplayWidths = new WeakMap();
+const workbenchDisplayTopOffsets = new WeakMap();
+function canvasObjectTop(object){
+ return object.y-(workbenchDisplayTopOffsets.get(object) ?? 0);
+}
+function canvasObjectHeight(object){
+ return workbenchDisplayHeights.get(object) ?? object.h;
+}
+function canvasObjectWidth(object){
+ return workbenchDisplayWidths.get(object) ?? object.w;
+}
+function fitWorkbenchPhotoFrame(object,card){
+ const ratio=workbenchPhotoRatios.get(object);
+ if(!ratio)return false;
+ let height=Math.min(10000,Math.max(74,(object.w-28)*ratio+58));
+ const previous=hasWorkbenchFrame(object)
+  ? workbenchFrameSize(object,object.w,ratio).h
+  : object.w*ratio;
+ if(height>previous){
+  for(const neighbor of visibleObjects()){
+   if(neighbor===object||neighbor.type==='zone'||neighbor.x>=object.x+object.w||neighbor.x+neighbor.w<=object.x)continue;
+   const gap=neighbor.y-object.y;
+   if(gap>=Math.max(74,previous)-.1)height=Math.min(height,gap);
+  }
+ }
+ let top=0,right=0,hover=false;
+ if(object.variant==='ps'){
+  // Keep the photograph anchored while the frame follows the stack up and right.
+  top=10;right=10;hover=true;
+  for(const neighbor of visibleObjects()){
+   if(neighbor===object||neighbor.type==='zone')continue;
+   const nx=neighbor.x,ny=canvasObjectTop(neighbor);
+   const nr=nx+canvasObjectWidth(neighbor),nb=ny+canvasObjectHeight(neighbor);
+   if(nx<object.x+object.w+16&&nr>object.x&&nb<=object.y&&nb>object.y-16){
+    top=Math.min(top,object.y-nb);hover=false;
+   }
+   if(ny<object.y+height&&nb>object.y-16&&nx>=object.x+object.w&&nx<object.x+object.w+16){
+    right=Math.min(right,nx-object.x-object.w);hover=false;
+   }
+  }
+  card.style.setProperty('--ps-frame-top',top+'px');
+  card.style.setProperty('--ps-frame-right',right+'px');
+  card.classList.toggle('ps-frame-can-expand',hover);
+ }
+ height+=top;
+ const width=object.w+right;
+ const changed=workbenchDisplayHeights.get(object)!==height||workbenchDisplayWidths.get(object)!==width;
+ workbenchDisplayHeights.set(object,height);
+ workbenchDisplayWidths.set(object,width);
+ workbenchDisplayTopOffsets.set(object,top);
+ card.classList.add('workbench-equal-frame');
+ card.style.width=width+'px';
+ card.style.marginTop=-top+'px';
+ card.style.height=height+'px';
+ return changed;
+}
 const workbenchFrameMinimum = {w:180,h:144};
 const gradingFrameInset = {inline:28,block:24,footer:40};
 function hasWorkbenchFrame(object){
@@ -101,23 +160,27 @@ function resizeCanvasObject({id,objects,el},dx,dy){
  }
  el.style.width=object.w+'px';
  el.style.height=object.h+'px';
+ fitWorkbenchPhotoFrame(object,el);
 }
 function canvasBoardCard(id){return world.querySelector(`.board[data-id="${CSS.escape(id)}"] > .board-cutout`)}
 function inMarquee(object,left,top,right,bottom){
  if(object.type==='zone')return false;
- if(object.type!=='board')return object.x<right&&object.x+object.w>left&&object.y<bottom&&object.y+object.h>top;
+ if(object.type!=='board'){
+  const y=canvasObjectTop(object);
+  return object.x<right&&object.x+canvasObjectWidth(object)>left&&y<bottom&&y+canvasObjectHeight(object)>top;
+ }
  const rect=canvasBoardCard(object.id)?.getBoundingClientRect();
  if(!rect)return false;
  const start=point({clientX:rect.left,clientY:rect.top}),end=point({clientX:rect.right,clientY:rect.bottom});
  return start.x<right&&end.x>left&&start.y<bottom&&end.y>top;
 }
 function cameraTo(target,animate=true){cancelAnimationFrame(viewFrame);let from={...state.camera},t0=performance.now();function frame(now){let t=RM||!animate?1:Math.min(1,(now-t0)/500),k=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;state.camera={x:from.x+(target.x-from.x)*k,y:from.y+(target.y-from.y)*k,z:from.z+(target.z-from.z)*k};renderCamera();showMap();if(t<1)viewFrame=requestAnimationFrame(frame);else save()}viewFrame=requestAnimationFrame(frame)}
-function locate(id){let o=state.objects.find(o=>o.id===id);if(!o)return;cameraTo({x:desk.clientWidth/2-(o.x+o.w/2)*.95,y:desk.clientHeight/2-(o.y+o.h/2)*.95,z:.95})}
+function locate(id){let o=state.objects.find(o=>o.id===id);if(!o)return;cameraTo({x:desk.clientWidth/2-(o.x+canvasObjectWidth(o)/2)*.95,y:desk.clientHeight/2-(canvasObjectTop(o)+canvasObjectHeight(o)/2)*.95,z:.95})}
 function zoomAt(z,x=desk.clientWidth/2,y=desk.clientHeight/2){let c=state.camera;z=Math.min(3,Math.max(.15,z));cameraTo({x:x-(x-c.x)*z/c.z,y:y-(y-c.y)*z/c.z,z},false)}
 desk.addEventListener('wheel',e=>{e.preventDefault();cancelAnimationFrame(viewFrame);if(e.ctrlKey){let r=desk.getBoundingClientRect(),c=state.camera,z=Math.min(3,Math.max(.15,c.z*Math.exp(-e.deltaY*.002)));let x=e.clientX-r.left,y=e.clientY-r.top;state.camera={x:x-(x-c.x)*z/c.z,y:y-(y-c.y)*z/c.z,z}}else{state.camera.x-=e.deltaX;state.camera.y-=e.deltaY}renderCamera();showMap();save()},{passive:false});
 desk.addEventListener('pointerdown',e=>{if(e.button===2||e.target.closest('button:not(.resize),input,a'))return;cancelAnimationFrame(viewFrame);let p=point(e),el=e.target.closest('.object'),o=el&&state.objects.find(o=>o.id===el.dataset.id);let kind=(space||e.button===1)?'pan':e.target.closest('.resize')?'resize':o?'drag':'marquee';if(kind==='drag'||kind==='resize'){if(e.shiftKey){if(selected.has(o.id))selected.delete(o.id);else selected.add(o.id)}else if(!selected.has(o.id))selected=new Set([o.id]);selectionUI()}if(kind==='marquee'&&!e.shiftKey){selected.clear();selectionUI()}gesture={kind,start:p,screen:{x:e.clientX,y:e.clientY},camera:{...state.camera},before:snapshot(),objects:structuredClone(state.objects),ids:[...selected],id:o?.id,moved:false,samples:[[performance.now(),e.clientX]],last:performance.now(),el};if(kind==='pan'){desk.classList.add('panning');showMap()}e.preventDefault()});
 desk.addEventListener('pointermove',e=>{if(!gesture)return;let g=gesture,dx=e.clientX-g.screen.x,dy=e.clientY-g.screen.y;if(!g.moved&&Math.hypot(dx,dy)<3)return;if(!g.moved){desk.setPointerCapture(e.pointerId);g.moved=true;if(g.kind==='drag'||g.kind==='resize'){undo.push(g.before);redo=[]}}if(g.kind==='pan'){state.camera.x=g.camera.x+dx;state.camera.y=g.camera.y+dy;renderCamera();showMap();return}let p=point(e),wx=p.x-g.start.x,wy=p.y-g.start.y;if(g.kind==='drag'){let now=performance.now();g.samples.push([now,e.clientX]);g.samples=g.samples.filter(v=>now-v[0]<100);if(g.samples.length>12)g.samples.shift();let first=g.samples[0],v=(e.clientX-first[1])/Math.max(16,now-first[0]);g.last=now;g.tilt=Math.max(-5,Math.min(5,-v*3));state.objects.forEach(o=>{if(g.ids.includes(o.id)){let a=g.objects.find(a=>a.id===o.id);o.x=a.x+wx;o.y=a.y+wy;let el=world.querySelector(`[data-id="${CSS.escape(o.id)}"]`);el.style.left=o.x+'px';el.style.top=o.y+'px';el.classList.add('dragging');if(o.type==='image'&&!RM&&e.pointerType!=='touch')el.style.setProperty('--tilt',g.tilt+'deg')}});drawMap()}else if(g.kind==='resize'){resizeCanvasObject(g,wx,wy)}else{let minX=Math.min(p.x,g.start.x),minY=Math.min(p.y,g.start.y),maxX=Math.max(p.x,g.start.x),maxY=Math.max(p.y,g.start.y),c=state.camera,m=$('#marquee');m.hidden=false;Object.assign(m.style,{left:minX*c.z+c.x+'px',top:minY*c.z+c.y+'px',width:(maxX-minX)*c.z+'px',height:(maxY-minY)*c.z+'px'});selected=new Set(visibleObjects().filter(o=>inMarquee(o,minX,minY,maxX,maxY)).map(o=>o.id));selectionUI()}});
-function endGesture(e){if(!gesture)return;gesture=null;desk.classList.remove('panning');$('#marquee').hidden=true;$$('.dragging').forEach(el=>{el.classList.remove('dragging');el.style.setProperty('--tilt','0deg')});save();drawMap();edges()}
+function endGesture(e){if(!gesture)return;const {kind,moved}=gesture;gesture=null;desk.classList.remove('panning');$('#marquee').hidden=true;$$('.dragging').forEach(el=>{el.classList.remove('dragging');el.style.setProperty('--tilt','0deg')});if(moved&&(kind==='drag'||kind==='resize')){for(const el of world.querySelectorAll('.workbench-equal-frame')){const object=state.objects.find(o=>o.id===el.dataset.id);if(object)fitWorkbenchPhotoFrame(object,el)}renderConnections()}save();drawMap();edges()}
 desk.addEventListener('pointerup',endGesture);desk.addEventListener('pointercancel',endGesture);window.addEventListener('blur',()=>{space=false;desk.classList.remove('space');endGesture()});
 setInterval(()=>{if(gesture?.kind==='drag'&&performance.now()-gesture.last>40)$$('.dragging').forEach(e=>e.style.setProperty('--tilt','0deg'))},32);
 desk.addEventListener('dblclick',e=>{let el=e.target.closest('.object');if(el)openObject(el.dataset.id)});

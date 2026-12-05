@@ -384,11 +384,10 @@
   --ps-layer-step: 5px;
   --ps-hover-step: 0px;
   --ps-layer-shift: calc(var(--ps-layer-step) + var(--ps-hover-step));
-  /* Reserve the rear layer's full offset so the entire stack is centered. */
+  /* Share the stack clearance between both sides so the front photo is centered. */
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   padding-top: 4px;
-  padding-right: calc(2 * var(--ps-layer-shift));
-  transition: padding-right var(--workbench-ornament-motion);
+  padding-inline: var(--ps-layer-shift);
 }
 .object:is(:hover,:focus-visible) > .workbench-card--ps > .workbench-media {
   --ps-hover-step: 3px;
@@ -485,7 +484,8 @@
   width: calc(100% - 2 * var(--histogram-inset));
   /* The histogram peaks at the midpoint of the centered photo. */
   height: calc(var(--grade-media-height) / 2 + 6px);
-  opacity: .88;
+  --histogram-strength: .88;
+  opacity: calc(var(--histogram-strength) * var(--node-detail-opacity, 1) * var(--node-media-opacity, 1));
   pointer-events: none;
   transition: opacity var(--workbench-ornament-motion);
 }
@@ -504,8 +504,6 @@
 .workbench-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .workbench-label > svg { width: 14px; height: 14px; flex: none; stroke-width: 1.25; color: var(--muted); }
 #paletteGhost .workbench-card .workbench-label > .ps-title-name { color: var(--ink); }
-#world[data-workbench-view="overview"] .workbench-card--ps > .workbench-media { margin: 24px 8px 0; }
-#world[data-workbench-view="overview"] .workbench-card--ps > .workbench-media { --ps-layer-step: 7px; }
 @container workbench-card (width < 205px) {
   .workbench-card--ps > .workbench-media { margin-block-start: 17px; }
   .workbench-card--ps > .workbench-media { --ps-layer-step: 4px; }
@@ -544,7 +542,7 @@
 .collage-print--top { inset: 8% 13% 44% 69%; rotate: 4deg; }
 .collage-print--right { inset: 58% 5% 13% 62%; rotate: -3deg; }
 .collage-print--main {
-  inset: 24% 29% 14% 18%;
+  inset: 19% 23.5%;
   rotate: 2deg;
   background: var(--workbench-layer-far);
 }
@@ -572,6 +570,10 @@
   border-block-start: 1px solid var(--line);
 }
 .workbench-card--collage > .workbench-media { margin: 0; }
+.workbench-card--collage > .workbench-media:has(.workbench-photo > img) {
+  /* Use the existing space between the preview and the footer for the full print. */
+  margin-block-end: -4px;
+}
 #world .object.image .workbench-card--ps > .workbench-media,
 #paletteGhost .workbench-card--ps > .workbench-media {
   margin: 0;
@@ -591,12 +593,119 @@
   transition-duration: 0s;
 }
 @media (hover: hover) and (pointer: fine) {
-  .workbench-card--grade > [data-node-histogram] { opacity: .75; }
-  .object:hover:not(.dragging) > .workbench-card--grade > [data-node-histogram],
+  .workbench-card--grade > [data-node-histogram] { --histogram-strength: .75; }
+  .object:hover:not(.dragging) > .workbench-card--grade > [data-node-histogram] { --histogram-strength: 1; }
   .object:hover:not(.dragging) > .workbench-card--collage .workbench-label > svg { opacity: 1; }
+}
+
+/* Crossfade interior layers in place, using the existing camera's zoom value. */
+.workbench-card {
+  --node-detail-opacity: var(--workbench-detail-opacity, 1);
+  --node-media-opacity: var(--workbench-media-opacity, 1);
+}
+.workbench-card > .workbench-media,
+.workbench-card > .ps-title {
+  opacity: var(--node-media-opacity);
+}
+.workbench-card :is(.ps-status,.ps-empty > span,.workbench-layer,.collage-contact-hint) {
+  opacity: var(--node-detail-opacity);
+}
+.workbench-card :is(.collage-print--left,.collage-print--top,.collage-print--right) {
+  opacity: calc(.6 + .4 * var(--node-detail-opacity));
+}
+.workbench-identity {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--ink);
+  font-size: clamp(16px, calc(9 * var(--screen-pixel, 1px)), 60px);
+  line-height: 1.15;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: calc(1 - var(--node-media-opacity));
+}
+.workbench-identity > svg {
+  width: 1.08em;
+  height: 1.08em;
+  stroke-width: 1.4;
+}
+#world:is([data-workbench-view="preview"],[data-workbench-view="overview"]) .object.image > .inner.ps-node.workbench-card:not(.workbench-card--grade) {
+  padding: 10px;
+  gap: 6px;
+}
+#world:is([data-workbench-view="preview"],[data-workbench-view="overview"]) .workbench-card--grade {
+  --grade-card-inset: 10px;
+}
+#world:is([data-workbench-view="preview"],[data-workbench-view="overview"]) .workbench-card > .ps-title { display: flex; }
+#world[data-workbench-view="preview"] .workbench-card .ps-status { display: block; }
+#world[data-workbench-view="overview"] .object.image > .inner.ps-node.workbench-card { overflow: visible; }
+@container workbench-card (width < 120px) {
+  .workbench-identity { flex-direction: row; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #world[data-workbench-view="detail"] .workbench-card { --node-detail-opacity: 1; }
+  #world[data-workbench-view="preview"] .workbench-card,
+  #world[data-workbench-view="overview"] .workbench-card { --node-detail-opacity: 0; }
+  #world:not([data-workbench-view="overview"]) .workbench-card { --node-media-opacity: 1; }
+  #world[data-workbench-view="overview"] .workbench-card { --node-media-opacity: 0; }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .object:hover:not(.dragging) > .workbench-card--collage .collage-print--left { translate: -4px -2px; }
   .object:hover:not(.dragging) > .workbench-card--collage .collage-print--top { translate: 4px -3px; }
   .object:hover:not(.dragging) > .workbench-card--collage .collage-print--right { translate: 4px 2px; }
+}
+
+/* Fit the displayed photo to the same four-sided mat on each workbench. */
+#world .object.image.workbench-equal-frame > .inner.ps-node.workbench-card {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 8px;
+  gap: 14px;
+}
+#world .object.image.workbench-equal-frame > .workbench-card > .workbench-media {
+  margin: 0;
+  padding: 0;
+  transition: none;
+}
+#world .object.image.workbench-equal-frame > .workbench-card > .ps-title {
+  align-self: stretch;
+  flex: 0 0 22px;
+  margin: 0;
+}
+#world .object.image.workbench-equal-frame > .workbench-card--grade > [data-node-histogram] {
+  inset-block-end: 32px;
+}
+
+#world .object.image.workbench-equal-frame > .inner.ps-node.workbench-card--ps {
+  padding-block-start: calc(14px + var(--ps-frame-top));
+  padding-inline-end: calc(14px + var(--ps-frame-right));
+}
+#world .object.image.workbench-equal-frame > .workbench-card--ps > .workbench-media {
+  --ps-hover-step: 0px;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  #world[data-workbench-view="detail"] .object.image.ps-frame-can-expand::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+    pointer-events: none;
+    opacity: 0;
+    transition: inset 225ms cubic-bezier(.2,.65,.28,1), opacity 225ms cubic-bezier(.2,.65,.28,1);
+  }
+  #world[data-workbench-view="detail"] .object.image.ps-frame-can-expand:hover:not(.dragging)::before {
+    inset: -6px -6px 0 0;
+    opacity: 1;
+  }
+  #world[data-workbench-view="detail"] .object.image.ps-frame-can-expand:hover:not(.dragging) > .workbench-card--ps > .workbench-media {
+    --ps-hover-step: 3px;
+  }
 }

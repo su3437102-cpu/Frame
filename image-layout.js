@@ -4,10 +4,14 @@ function fitDecodedImage(img){
  if(!card||!img.naturalWidth||!img.naturalHeight)return false;
  const object=state.objects.find(item=>item.id===card.dataset.id);
  if(!object)return false;
- const framed=hasWorkbenchFrame(object)&&img.matches('.workbench-photo > img');
- if(!framed&&img.getAttribute('src')!==object.src)return false;
  const ratio=img.naturalHeight/img.naturalWidth;
- const {w,h}=framed?workbenchFrameSize(object,object.w,ratio):{
+ if(isCanvasWorkbench(object)){
+  if(!img.matches('.workbench-photo > img'))return false;
+  workbenchPhotoRatios.set(object,ratio);
+  return fitWorkbenchPhotoFrame(object,card);
+ }
+ if(img.getAttribute('src')!==object.src)return false;
+ const {w,h}={
   w:object.w,
   h:object.variant==='ai'?Math.max(1,object.w-24)*ratio+80:object.w*ratio
  };
@@ -17,23 +21,29 @@ function fitDecodedImage(img){
  card.style.height=h+'px';
  return changed;
 }
-document.addEventListener('load',e=>{if(e.target instanceof HTMLImageElement&&fitDecodedImage(e.target)){renderConnections();drawMap();save()}},true);
+document.addEventListener('load',e=>{
+ if(!(e.target instanceof HTMLImageElement)||!fitDecodedImage(e.target))return;
+ renderConnections();drawMap();
+ if(!e.target.closest('.workbench-card'))save();
+},true);
 const imageLayoutBaseRender=render;
 render=function(){
- let resized=false;
- // Lift saved undersized frames before drawing so connections and hit boxes agree.
  for(const object of visibleObjects()){
-  if(!hasWorkbenchFrame(object)||(object.w>=workbenchFrameMinimum.w&&object.h>=workbenchFrameMinimum.h))continue;
-  Object.assign(object,workbenchFrameSize(object,object.w));
-  resized=true;
+  workbenchPhotoRatios.delete(object);
+  workbenchDisplayHeights.delete(object);
+  workbenchDisplayWidths.delete(object);
+  workbenchDisplayTopOffsets.delete(object);
  }
  imageLayoutBaseRender();
  let decoded=false;
+ let changedPhoto=false;
  for(const img of world.querySelectorAll('.object.image img')){
-  if(img.complete)decoded=fitDecodedImage(img)||decoded;
+  if(!img.complete||!fitDecodedImage(img))continue;
+  decoded=true;
+  if(!img.closest('.workbench-card'))changedPhoto=true;
  }
  if(decoded){renderConnections();drawMap()}
- if(resized||decoded)save();
+ if(changedPhoto)save();
 };
 render();
 // Fit the preview and its controls together, rather than sizing the image to 70vh alone.

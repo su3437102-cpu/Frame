@@ -4,6 +4,10 @@ const baseRender=render;
 render=function(){baseRender();installHandles()};
 const baseCamera=renderCamera;
 function connectorScale(zoom){return Math.max(.45,Math.min(1,Math.sqrt(zoom)))}
+function zoomFade(zoom, start, end){
+ const progress=Math.max(0,Math.min(1,(zoom-start)/(end-start)));
+ return progress*progress*(3-2*progress);
+}
 renderCamera=function(){
  baseCamera();
  const zoom=state.camera.z;
@@ -12,6 +16,8 @@ renderCamera=function(){
  world.style.setProperty('--connector-scale',connectorScale(zoom));
  const workbenchView=zoom<.38?'overview':zoom<.7?'preview':'detail';
  if(world.dataset.workbenchView!==workbenchView)world.dataset.workbenchView=workbenchView;
+ world.style.setProperty('--workbench-detail-opacity',zoomFade(zoom,.60,.77));
+ world.style.setProperty('--workbench-media-opacity',zoomFade(zoom,.30,.46));
  renderConnections();
 };
 const connectableCard='.object:not(.zone):not(.line)';
@@ -29,7 +35,11 @@ function installHandles(){
 function connectionShape(object){
  if(!object)return null;
  const angle=(object.r||0)*Math.PI/180;
- if(object.type!=='board')return {x:object.x+object.w/2,y:object.y+object.h/2,halfWidth:object.w/2,halfHeight:object.h/2,radius:0,angle};
+ if(object.type!=='board'){
+  const height=canvasObjectHeight(object);
+  const width=canvasObjectWidth(object);
+  return {x:object.x+width/2,y:canvasObjectTop(object)+height/2,halfWidth:width/2,halfHeight:height/2,radius:0,angle};
+ }
  const card=canvasBoardCard(object.id),symbol=card?.querySelector('.board-symbol');
  if(!symbol)return null;
  const rect=symbol.getBoundingClientRect();
