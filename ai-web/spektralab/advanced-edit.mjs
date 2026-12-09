@@ -79,10 +79,11 @@ export function mountAdvancedEdit({ glowPanel, maskPanel, stage, getSource, getV
       ${button('夜灯辉光', 'sparkles', 'preset-night-glow', 'aria-pressed="false"')}</div>
     <div id="glow-controls"></div>`;
   maskPanel.innerHTML = `
-    <div class="advanced-heading"><h2>局部蒙版</h2>${button('叠加预览', 'eye', 'mask-overlay', 'data-quiet aria-pressed="true"')}</div>
+    <div class="advanced-heading"><h2>局部蒙版</h2></div>
     ${button('框选主体', 'frame', 'create-box-mask', 'data-wide aria-pressed="false"')}
-    <div class="advanced-actions">${button('全图 AI 主体', 'sparkles', 'create-subject-mask')}
+    <div class="advanced-actions mask-secondary-actions">${button('全图 AI 主体', 'sparkles', 'create-subject-mask')}
       ${button('新建画笔', 'brush', 'create-brush-mask')}</div>
+    ${button('叠加预览', 'eye', 'mask-overlay', 'data-quiet aria-pressed="true"')}
     <p class="advanced-note" id="mask-box-guide" role="status"></p>
     <div id="mask-list"></div>
     <p class="advanced-note" id="mask-empty">生成蒙版后，可用画笔补选和擦除、保留主体颜色，或单独调色。</p>

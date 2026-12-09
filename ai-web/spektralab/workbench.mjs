@@ -3,7 +3,7 @@ import {listPhotos,savePhoto} from './workspace-store.mjs';
 import {browserPhotoType,decodeProject,encodeProject,maxPhotoBytes,photoType,rgbaTiff} from './frame-tools.mjs';
 import {installCurveEditor} from '../colorboard/color-controls.mjs';
 import {mountAdvancedEdit} from './advanced-edit.mjs';
-import {mountTemplateShelf} from './template-shelf.mjs';
+import {mountColorKeepControls,mountTemplateShelf} from './template-shelf.mjs';
 import {normalizeColorKeep} from './color-keep.mjs';
 
 const $ = id => document.getElementById(id);
@@ -120,7 +120,7 @@ function channelControls(title, options, sliders) {
   $('edit').append(group);
 }
 const curvePanel = node('details','');
-curvePanel.append(node('summary','RGB 曲线'));
+curvePanel.append(node('summary','曲线 · 色彩'));
 const curveTools = node('div','',{className:'curve-tools'});
 const curveChannels = node('div','',{ariaLabel:'曲线通道'});
 for (const [index,key] of channels.entries()) {
@@ -313,11 +313,11 @@ const advanced = mountAdvancedEdit({
     else if (photo && catalog) {photo.recipe=snapshotRecipe();persist(photo);}
   }
 });
-const templateShelf = mountTemplateShelf({
-  root:$('templates'),hasPhoto:()=>Boolean(photo),getTemplate:()=>template,
+const refreshColorKeep = mountColorKeepControls({
+  root:curvePanel,hasPhoto:()=>Boolean(photo),
   colorPick:{
     read:()=>({active:colorKeep,trial:keepTrial,picking,message:pickMessage}),
-    start:()=>setPicking(!picking),
+    start:event=>setPicking(!picking,event.detail===0),
     apply:()=>{if (!keepTrial) return; colorKeep=keepTrial;keepTrial=null;setPicking(false);schedule({edit:true});},
     cancel:cancelColorPick,
     remove:()=>{colorKeep=null;setPicking(false);schedule({edit:true});},
@@ -325,10 +325,14 @@ const templateShelf = mountTemplateShelf({
       const current=keepTrial ?? colorKeep;
       if (!current) return;
       keepTrial={...current,range};
-      templateShelf.refreshPicker();
+      refreshColorKeep();
       schedule();
     }
-  },
+  }
+});
+curvePanel.insertBefore(curvePanel.querySelector('.color-keep-panel'),curveTools);
+const templateShelf = mountTemplateShelf({
+  root:$('templates'),hasPhoto:()=>Boolean(photo),getTemplate:()=>template,
   applyTemplate:result=>{if (photo) {template=result;schedule({edit:true});}},
   applyGlow:settings=>{
     if (!photo) return;
@@ -336,16 +340,35 @@ const templateShelf = mountTemplateShelf({
     showMode('glow');
     schedule({edit:true});
   },
-  showMask:()=>{cancelColorPick();showMode('mask');$('create-box-mask').click();},setStatus:status
+  showColorKeep:()=>{
+    showMode('edit');
+    curvePanel.open=true;
+    revealAction(curvePanel.querySelector('[data-template-pick]'));
+  },
+  showMask:()=>{cancelColorPick();showMode('mask');revealAction($('create-box-mask'));},setStatus:status
 });
-function setPicking(enabled) {
+function revealAction(button) {
+  button.focus({preventScroll:true});
+  button.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+const pickMarker=node('span','',{className:'color-pick-marker',hidden:true,ariaHidden:'true'});
+stage.append(pickMarker);
+let keyboardPoint={x:.5,y:.5};
+function setPicking(enabled,keyboard=false) {
   picking=enabled;
-  pickMessage=enabled ? '在照片上点击要保留的颜色。' : '';
+  pickMessage=enabled ? '点击照片取色，或用方向键移动取样点、回车确认。' : '';
   stage.classList.toggle('picking-color',enabled);
-  templateShelf.refreshPicker();
+  pickMarker.hidden=true;
+  refreshColorKeep();
   if (enabled) {
     if (mode==='mask' || mode==='gallery') showMode('edit');
     if (matchMedia('(max-width:720px)').matches) stage.scrollIntoView({block:'start'});
+    if (keyboard) {
+      keyboardPoint={x:.5,y:.5};
+      stage.tabIndex=-1;
+      stage.focus({preventScroll:true});
+      positionPickMarker();
+    }
   }
 }
 function cancelColorPick() {
@@ -369,12 +392,38 @@ function cancelColorPick() {
 stage.addEventListener('click',event=>{
   if (!picking || !photo) return;
   const visual=event.target.closest('#preview,#original');
-  if (!visual) return;
+  if (visual) pickAt(visual,event.clientX,event.clientY);
+});
+function positionPickMarker() {
+  const visual=preview.hidden ? original : preview;
+  const rect=visual.getBoundingClientRect();
+  const x=rect.left+rect.width*keyboardPoint.x,y=rect.top+rect.height*keyboardPoint.y;
+  Object.assign(pickMarker.style,{left:x+'px',top:y+'px'});
+  pickMarker.hidden=!rect.width;
+  return {visual,x,y};
+}
+stage.addEventListener('keydown',event=>{
+  if (!picking || event.target!==stage) return;
+  const direction={ArrowLeft:[-.025,0],ArrowRight:[.025,0],ArrowUp:[0,-.025],ArrowDown:[0,.025]}[event.key];
+  if (!direction && event.key!=='Enter') return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (direction) {
+    keyboardPoint.x=Math.max(.005,Math.min(.995,keyboardPoint.x+direction[0]));
+    keyboardPoint.y=Math.max(.005,Math.min(.995,keyboardPoint.y+direction[1]));
+  }
+  const {visual,x,y}=positionPickMarker();
+  if (event.key==='Enter') {
+    pickAt(visual,x,y);
+    if (!picking) revealAction(curvePanel.querySelector('[data-template-pick]'));
+  }
+});
+function pickAt(visual,clientX,clientY) {
   const [width,height]=dimensions(visual);
   if (!width || !height) return;
   const rect=visual.getBoundingClientRect();
   const matrix=new DOMMatrixReadOnly(getComputedStyle(visual).transform);
-  const dx=event.clientX-rect.left-rect.width/2,dy=event.clientY-rect.top-rect.height/2;
+  const dx=clientX-rect.left-rect.width/2,dy=clientY-rect.top-rect.height/2;
   const px=(matrix.a*dx+matrix.b*dy)/visual.offsetWidth+.5;
   const py=(matrix.c*dx+matrix.d*dy)/visual.offsetHeight+.5;
   if (px<0 || px>=1 || py<0 || py>=1) return;
@@ -392,16 +441,16 @@ stage.addEventListener('click',event=>{
   const next=sample[3] && normalizeColorKeep({rgb:Array.from(sample.slice(0,3)),range:(keepTrial ?? colorKeep)?.range ?? 45});
   if (!next) {
     pickMessage='这里接近灰阶或透明，请再选一个有颜色的位置。';
-    templateShelf.refreshPicker();
+    refreshColorKeep();
     return;
   }
   keepTrial=next;
   setPicking(false);
   schedule();
-});
+}
 function setTemplatesVisible(visible) {
   templatesVisible = visible;
-  if (!visible) {templateShelf.clearPreview();cancelColorPick();}
+  if (!visible) templateShelf.clearPreview();
   pressed($('templates-tab'),visible);
   $('photo-summary').hidden = visible;
   $('templates').hidden = !visible;
@@ -456,6 +505,7 @@ function restoreRecipe(recipe = {}) {
   automatic = recipe.automatic && typeof recipe.automatic === 'object' ? recipe.automatic : {};
   template = recipe.template?.lut && typeof recipe.template.name === 'string' ? recipe.template : null;
   colorKeep = normalizeColorKeep(recipe.colorKeep);
+  refreshColorKeep();
   advanced.load(recipe.advanced);
   updater.forEach(refresh => refresh());
   curveEditor.draw();
@@ -812,6 +862,7 @@ function select(item, enter = false, {restore=false}={}) {
   pending = null;
   sequence++;
   photo = item;
+  refreshColorKeep();
   const current=$('current-photo');
   current.hidden=false;
   current.textContent=item.name;
@@ -1026,6 +1077,7 @@ window.addEventListener('keydown',event => {
   if (event.key==='Escape' && (picking || keepTrial)) {
     event.preventDefault();
     cancelColorPick();
+    if (event.target===stage) revealAction(curvePanel.querySelector('[data-template-pick]'));
     return;
   }
   if (event.defaultPrevented || event.target.closest?.('input,select,textarea,[contenteditable]') || $('export-panel').open) return;

@@ -4,29 +4,14 @@ import {extractReferenceLook,lookToLut} from '../colorboard/look-extractor.mjs';
 import {createLookTemplate,decodeLookTemplate,encodeLookTemplate,readLookLibrary,writeLookLibrary} from '../colorboard/look-library.mjs';
 import {FEISHU_LOOKS} from '../colorboard/luts/feishu/catalog.mjs';
 
-export function mountTemplateShelf({root,hasPhoto,getTemplate,applyTemplate,applyGlow,showMask,colorPick,setStatus}) {
+export function mountTemplateShelf({root,hasPhoto,getTemplate,applyTemplate,applyGlow,showMask,showColorKeep,setStatus}) {
   root.innerHTML = `
     <div class="template-actions" aria-label="调色模板来源">
       <button type="button" data-template-view="presets" aria-pressed="true">内置预设</button>
       <button type="button" data-template-view="personal" aria-pressed="false">我的模板</button>
     </div>
-    <section class="color-keep-panel" aria-labelledby="interactive-templates">
-      <h2 id="interactive-templates">交互模板</h2>
-      <strong>吸色留色</strong>
-      <div class="template-actions">
-        <button type="button" data-template-pick>吸取颜色</button>
-        <span class="color-keep-sample" data-template-sample hidden></span>
-      </div>
-      <p class="template-note" data-template-pick-status aria-live="polite">保留取样色及相近色，其余转为灰阶。</p>
-      <label class="control" data-template-range-row hidden><span>留色范围</span>
-        <input type="range" min="0" max="100" value="45" aria-label="留色范围"><output>45%</output>
-      </label>
-      <div class="template-actions">
-        <button type="button" class="primary" data-template-keep hidden>应用留色</button>
-        <button type="button" data-template-stop hidden>取消留色预览</button>
-        <button type="button" data-template-remove-keep hidden>撤销留色</button>
-      </div>
-    </section>
+    <h2 class="template-group-title">交互模板</h2>
+    <div class="template-grid template-interactive" aria-label="交互模板"></div>
     <h2 class="template-group-title">纯调色</h2>
     <div class="template-actions template-apply-row">
       <button type="button" class="primary" data-template-apply disabled>套用模板</button>
@@ -61,25 +46,15 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,applyTemplate,appl
   const nameDialog = find('dialog');
   const strengthRow = attribute('strength-row');
   const strength = strengthRow.querySelector('input');
-  const pickRange = attribute('range-row').querySelector('input');
   let view = 'presets', selected = null, preview = null, nextReference, revision = 0;
   let personal = [];
   try {personal = readLookLibrary();} catch (error) {attribute('current').textContent = error.message;}
 
-  function refresh() {
-    const active = getTemplate();
-    const used = selected && (preview || selected.glow);
-    const onPhoto = hasPhoto();
-    for (const button of root.querySelectorAll('[data-template-view]')) {
-      button.setAttribute('aria-pressed',String(button.dataset.templateView===view));
-    }
-    const grid = find('.template-grid');
-    const available = view==='presets' ? [...presets.values()] : [...personal,...transient.values()];
-    grid.replaceChildren(...available.filter(look=>!look.subjectColor).map(look=>{
+  function cardFor(look,action,toggle=false) {
       const button=document.createElement('button');
       button.type='button';
-      button.disabled=!onPhoto;
-      button.setAttribute('aria-pressed',String(selected?.id===look.id));
+      button.disabled=!hasPhoto();
+      if (toggle) button.setAttribute('aria-pressed',String(selected?.id===look.id));
       button.title=look.description || look.name;
       if (look.thumbnail || look.cover) {
         const photo = document.createElement('img');
@@ -97,9 +72,27 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,applyTemplate,appl
         label.textContent=look.category;
         button.append(label);
       }
-      button.onclick=()=>void choose(look);
+      button.onclick=action;
       return button;
-    }));
+  }
+
+  function refresh() {
+    const active = getTemplate();
+    const used = selected && (preview || selected.glow);
+    const onPhoto = hasPhoto();
+    for (const button of root.querySelectorAll('[data-template-view]')) {
+      button.setAttribute('aria-pressed',String(button.dataset.templateView===view));
+    }
+    const grid = find('.template-grid:not(.template-interactive)');
+    const available = view==='presets' ? [...presets.values()] : [...personal,...transient.values()];
+    grid.replaceChildren(...available.filter(look=>!look.subjectColor).map(look=>cardFor(look,()=>void choose(look),true)));
+    const interactive=find('.template-interactive');
+    if (!interactive.childElementCount) {
+      const sample={name:'吸色留色',category:'保留照片中的一种颜色',cover:new URL('./color-keep-example.jpg',import.meta.url).href};
+      const subject=[...presets.values()].find(look=>look.subjectColor);
+      interactive.append(cardFor(sample,showColorKeep),cardFor(subject,showMask));
+    }
+    for(const button of interactive.children) button.disabled=!onPhoto;
     find('[role=status]').textContent=selected
       ? '已选择 '+selected.name+(selected.description ? ' · '+selected.description : '')
       : view==='personal' && !personal.length && !transient.size
@@ -115,41 +108,7 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,applyTemplate,appl
     strengthRow.hidden=!(preview || active) || !onPhoto;
     strength.value=preview?.strength ?? active?.strength ?? 100;
     strengthRow.querySelector('output').value=strength.value+'%';
-    refreshPicker();
   }
-
-  const subject = document.createElement('button');
-  subject.type='button';
-  subject.textContent='主体留色 · 选取主体';
-  subject.onclick=()=>{clearPreview();showMask();};
-  attribute('pick').parentElement.append(subject);
-
-  function refreshPicker() {
-    const {active,trial,picking,message}=colorPick.read();
-    const current=trial ?? active;
-    attribute('pick').disabled=!hasPhoto();
-    subject.disabled=!hasPhoto();
-    attribute('pick').textContent=current ? '重新吸色' : '吸取颜色';
-    attribute('pick').setAttribute('aria-pressed',String(picking));
-    attribute('sample').hidden=!current;
-    if (current) {
-      const hex='#'+current.rgb.map(channel=>channel.toString(16).padStart(2,'0')).join('').toUpperCase();
-      attribute('sample').style.setProperty('--sample',hex);
-      attribute('sample').textContent=hex;
-      pickRange.value=current.range;
-      pickRange.nextElementSibling.value=Math.round(current.range)+'%';
-    }
-    attribute('pick-status').textContent=message || (trial ? '正在预览，应用后保存到当前照片。' : active ? '已应用到当前照片。' : '保留取样色及相近色，其余转为灰阶。');
-    attribute('range-row').hidden=!current;
-    attribute('keep').hidden=!trial;
-    attribute('stop').hidden=!picking&&!trial;
-    attribute('remove-keep').hidden=!active||Boolean(trial)||picking;
-  }
-  attribute('pick').onclick=()=>{clearPreview();colorPick.start();};
-  attribute('keep').onclick=colorPick.apply;
-  attribute('stop').onclick=colorPick.cancel;
-  attribute('remove-keep').onclick=colorPick.remove;
-  pickRange.oninput=()=>colorPick.range(pickRange.valueAsNumber);
 
   function clearPreview() {
     revision++;
@@ -253,5 +212,62 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,applyTemplate,appl
     } catch (error) {setStatus(error.message);}
   };
   refresh();
-  return {refresh,refreshPicker,clearPreview};
+  return {refresh,clearPreview};
+}
+
+export function mountColorKeepControls({root,hasPhoto,colorPick}) {
+  root.insertAdjacentHTML('beforeend', `
+    <section class="color-keep-panel" aria-labelledby="color-keep-heading">
+      <h3 id="color-keep-heading">吸色留色</h3>
+      <div class="template-actions">
+        <button type="button" data-template-pick>拾取颜色</button>
+      </div>
+      <div class="color-keep-readout" data-template-readout hidden>
+        <span class="color-keep-sample" data-template-sample></span>
+        <span data-template-hue></span>
+      </div>
+      <p class="template-note" data-template-pick-status aria-live="polite">保留取样色及相近色，其余转为灰阶。</p>
+      <label class="control" data-template-range-row hidden><span>留色范围</span>
+        <input type="range" min="0" max="100" value="45" aria-label="留色范围"><output>45%</output>
+      </label>
+      <div class="template-actions">
+        <button type="button" class="primary" data-template-keep hidden>应用留色</button>
+        <button type="button" data-template-stop hidden>取消留色预览</button>
+        <button type="button" data-template-remove-keep hidden>关闭留色</button>
+      </div>
+    </section>
+  `);
+  const attribute=name=>root.querySelector('[data-template-'+name+']');
+  const pickRange=attribute('range-row').querySelector('input');
+  function refreshPicker() {
+    const {active,trial,picking,message}=colorPick.read();
+    const current=trial ?? active;
+    attribute('pick').disabled=!hasPhoto();
+    attribute('pick').textContent=current ? '重新吸色' : '拾取颜色';
+    attribute('pick').setAttribute('aria-pressed',String(picking));
+    attribute('readout').hidden=!current;
+    if (current) {
+      const hex='#'+current.rgb.map(channel=>channel.toString(16).padStart(2,'0')).join('').toUpperCase();
+      attribute('sample').style.setProperty('--sample',hex);
+      attribute('sample').textContent=hex;
+      const [r,g,b]=current.rgb, high=Math.max(r,g,b), span=high-Math.min(r,g,b);
+      const hue=high===r ? (g-b)/span : high===g ? 2+(b-r)/span : 4+(r-g)/span;
+      attribute('hue').textContent='色相 '+(Math.round((hue*60+360)%360)%360)+'°';
+      pickRange.value=current.range;
+      pickRange.nextElementSibling.value=Math.round(current.range)+'%';
+    }
+    attribute('pick-status').textContent=message || (trial ? '正在预览，应用后保存到当前照片。' : active ? '已应用到当前照片。' : '保留取样色及相近色，其余转为灰阶。');
+    attribute('range-row').hidden=!current;
+    attribute('keep').hidden=!trial;
+    attribute('stop').hidden=!picking&&!trial;
+    attribute('remove-keep').hidden=!active||Boolean(trial)||picking;
+  }
+  attribute('pick').onclick=colorPick.start;
+  attribute('keep').onclick=colorPick.apply;
+  attribute('stop').onclick=colorPick.cancel;
+  attribute('remove-keep').onclick=colorPick.remove;
+  pickRange.oninput=()=>colorPick.range(pickRange.valueAsNumber);
+
+  refreshPicker();
+  return refreshPicker;
 }

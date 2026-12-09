@@ -70,6 +70,13 @@
   width: 100%;
   border-color: var(--line);
 }
+#create-box-mask:not(:disabled), #create-box-mask:not(:disabled):hover {
+  background: var(--accent);
+  color: var(--spektralab-on-accent);
+  min-height: 34px;
+}
+.mask-secondary-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.mask-secondary-actions .advanced-button {white-space:normal}
 
 .advanced-edit .advanced-button[aria-pressed="true"] {
   color: var(--accent);
