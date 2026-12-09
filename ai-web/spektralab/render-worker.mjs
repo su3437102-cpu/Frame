@@ -5,6 +5,7 @@ import {fromBase64, packLut, unpackLut} from '../colorboard/framelab-project.mjs
 import {renderGrade} from '../colorboard/grade-engine.mjs';
 import {applyGlow} from '../colorboard/glow-engine.mjs';
 import {browserPhotoType, geometryCanvas} from './frame-tools.mjs';
+import {keepChosenColor} from './color-keep.mjs';
 
 const pixelLimit = 24_000_000;
 const stableBases = new Map();
@@ -178,6 +179,9 @@ async function render(job) {
   }
   const maskExport = outputMode === 'mask' || outputMode === 'cutout';
   let rgba = outputMode === 'mask' ? null : finishColor(base, grade, finishing ?? {});
+  const pickSource = kind === 'preview' && finishing?.colorKeep
+    ? geometryCanvas({...base,rgba},appearance,{preserveAlpha:!useFilm}).getContext('2d') : null;
+  if (rgba && finishing?.colorKeep) rgba = keepChosenColor(rgba,finishing.colorKeep);
   if (maskExport) rgba = maskOutput(base,rgba,finishing?.exportMask,outputMode);
   const geometry = maskExport && appearance ? {...appearance,border:'none',imprint:''} : appearance;
   let canvas = geometryCanvas({...base,rgba},geometry,{preserveAlpha:!useFilm || maskExport});
@@ -192,13 +196,14 @@ async function render(job) {
     }
   }
   const out = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
-  return {...base,rgba:out.data,width:out.width,height:out.height};
+  const pickPixels = pickSource?.getImageData(0,0,canvas.width,canvas.height).data;
+  return {...base,rgba:out.data,width:out.width,height:out.height,pickPixels};
 }
 
 self.onmessage = async ({data}) => {
   try {
     const frame = await render(data);
-    self.postMessage({id:data.id, frame}, frame.rgba ? [frame.rgba.buffer] : []);
+    self.postMessage({id:data.id, frame}, [frame.rgba,frame.pickPixels].filter(Boolean).map(pixels=>pixels.buffer));
   } catch (error) {
     self.postMessage({id:data.id, error:error.message || String(error)});
   }

@@ -4,12 +4,30 @@ import {extractReferenceLook,lookToLut} from '../colorboard/look-extractor.mjs';
 import {createLookTemplate,decodeLookTemplate,encodeLookTemplate,readLookLibrary,writeLookLibrary} from '../colorboard/look-library.mjs';
 import {FEISHU_LOOKS} from '../colorboard/luts/feishu/catalog.mjs';
 
-export function mountTemplateShelf({root,hasPhoto,getTemplate,onPreview,applyTemplate,applyGlow,showMask,setStatus}) {
+export function mountTemplateShelf({root,hasPhoto,getTemplate,applyTemplate,applyGlow,showMask,colorPick,setStatus}) {
   root.innerHTML = `
     <div class="template-actions" aria-label="调色模板来源">
       <button type="button" data-template-view="presets" aria-pressed="true">内置预设</button>
       <button type="button" data-template-view="personal" aria-pressed="false">我的模板</button>
     </div>
+    <section class="color-keep-panel" aria-labelledby="interactive-templates">
+      <h2 id="interactive-templates">交互模板</h2>
+      <strong>吸色留色</strong>
+      <div class="template-actions">
+        <button type="button" data-template-pick>吸取颜色</button>
+        <span class="color-keep-sample" data-template-sample hidden></span>
+      </div>
+      <p class="template-note" data-template-pick-status aria-live="polite">保留取样色及相近色，其余转为灰阶。</p>
+      <label class="control" data-template-range-row hidden><span>留色范围</span>
+        <input type="range" min="0" max="100" value="45" aria-label="留色范围"><output>45%</output>
+      </label>
+      <div class="template-actions">
+        <button type="button" class="primary" data-template-keep hidden>应用留色</button>
+        <button type="button" data-template-stop hidden>取消留色预览</button>
+        <button type="button" data-template-remove-keep hidden>撤销留色</button>
+      </div>
+    </section>
+    <h2 class="template-group-title">纯调色</h2>
     <div class="template-actions template-apply-row">
       <button type="button" class="primary" data-template-apply disabled>套用模板</button>
       <button type="button" data-template-cancel hidden>取消预览</button>
@@ -43,19 +61,21 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,onPreview,applyTem
   const nameDialog = find('dialog');
   const strengthRow = attribute('strength-row');
   const strength = strengthRow.querySelector('input');
+  const pickRange = attribute('range-row').querySelector('input');
   let view = 'presets', selected = null, preview = null, nextReference, revision = 0;
   let personal = [];
   try {personal = readLookLibrary();} catch (error) {attribute('current').textContent = error.message;}
 
   function refresh() {
     const active = getTemplate();
-    const used = selected && (preview || selected.glow || selected.subjectColor);
+    const used = selected && (preview || selected.glow);
     const onPhoto = hasPhoto();
     for (const button of root.querySelectorAll('[data-template-view]')) {
       button.setAttribute('aria-pressed',String(button.dataset.templateView===view));
     }
     const grid = find('.template-grid');
-    grid.replaceChildren(...(view==='presets' ? [...presets.values()] : [...personal,...transient.values()]).map(look=>{
+    const available = view==='presets' ? [...presets.values()] : [...personal,...transient.values()];
+    grid.replaceChildren(...available.filter(look=>!look.subjectColor).map(look=>{
       const button=document.createElement('button');
       button.type='button';
       button.disabled=!onPhoto;
@@ -84,9 +104,8 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,onPreview,applyTem
       ? '已选择 '+selected.name+(selected.description ? ' · '+selected.description : '')
       : view==='personal' && !personal.length && !transient.size
         ? '可从参考照片提色，或导入已有模板。'
-        : '选择模板查看预览，再点「套用模板」。';
+        : '选择模板，再点「套用模板」生效。';
     attribute('apply').disabled=!used || !onPhoto;
-    attribute('apply').textContent=selected?.subjectColor ? '打开局部蒙版' : '套用模板';
     attribute('cancel').hidden=!selected;
     attribute('clear').hidden=!active;
     attribute('current').hidden=!active;
@@ -96,11 +115,44 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,onPreview,applyTem
     strengthRow.hidden=!(preview || active) || !onPhoto;
     strength.value=preview?.strength ?? active?.strength ?? 100;
     strengthRow.querySelector('output').value=strength.value+'%';
+    refreshPicker();
   }
+
+  const subject = document.createElement('button');
+  subject.type='button';
+  subject.textContent='主体留色 · 选取主体';
+  subject.onclick=()=>{clearPreview();showMask();};
+  attribute('pick').parentElement.append(subject);
+
+  function refreshPicker() {
+    const {active,trial,picking,message}=colorPick.read();
+    const current=trial ?? active;
+    attribute('pick').disabled=!hasPhoto();
+    subject.disabled=!hasPhoto();
+    attribute('pick').textContent=current ? '重新吸色' : '吸取颜色';
+    attribute('pick').setAttribute('aria-pressed',String(picking));
+    attribute('sample').hidden=!current;
+    if (current) {
+      const hex='#'+current.rgb.map(channel=>channel.toString(16).padStart(2,'0')).join('').toUpperCase();
+      attribute('sample').style.setProperty('--sample',hex);
+      attribute('sample').textContent=hex;
+      pickRange.value=current.range;
+      pickRange.nextElementSibling.value=Math.round(current.range)+'%';
+    }
+    attribute('pick-status').textContent=message || (trial ? '正在预览，应用后保存到当前照片。' : active ? '已应用到当前照片。' : '保留取样色及相近色，其余转为灰阶。');
+    attribute('range-row').hidden=!current;
+    attribute('keep').hidden=!trial;
+    attribute('stop').hidden=!picking&&!trial;
+    attribute('remove-keep').hidden=!active||Boolean(trial)||picking;
+  }
+  attribute('pick').onclick=()=>{clearPreview();colorPick.start();};
+  attribute('keep').onclick=colorPick.apply;
+  attribute('stop').onclick=colorPick.cancel;
+  attribute('remove-keep').onclick=colorPick.remove;
+  pickRange.oninput=()=>colorPick.range(pickRange.valueAsNumber);
 
   function clearPreview() {
     revision++;
-    if (preview) onPreview(null);
     preview=selected=null;
     refresh();
   }
@@ -109,13 +161,12 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,onPreview,applyTem
     clearPreview();
     selected = look;
     refresh();
-    if (look.glow || look.subjectColor) return;
+    if (look.glow) return;
     const run = ++revision;
     try {
       const lut=look.lut ?? packLut(look.url ? parseCube(await (await fetch(look.url)).text()) : lookToLut(look.recipe));
       if (run !== revision) return;
       preview={id:look.id,name:look.name,lut,strength:look.strength ?? 100};
-      onPreview(preview);
       refresh();
     } catch (error) {
       if (run===revision) setStatus(error.message || '无法读取调色模板。');
@@ -129,14 +180,13 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,onPreview,applyTem
   attribute('clear').onclick=()=>{clearPreview();applyTemplate(null);refresh();};
   attribute('apply').onclick=()=>{
     if (selected?.glow) applyGlow(selected.glow);
-    else if (selected?.subjectColor) showMask();
     else if (preview) applyTemplate(preview);
     clearPreview();
   };
   strength.oninput=()=>{
     const value=strength.valueAsNumber;
     strengthRow.querySelector('output').value=value+'%';
-    if (preview) {preview={...preview,strength:value};onPreview(preview);}
+    if (preview) preview={...preview,strength:value};
     else if (getTemplate()) applyTemplate({...getTemplate(),strength:value});
   };
   attribute('extract').onclick=()=>attribute('photo').click();
@@ -203,5 +253,5 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,onPreview,applyTem
     } catch (error) {setStatus(error.message);}
   };
   refresh();
-  return {refresh,clearPreview};
+  return {refresh,refreshPicker,clearPreview};
 }

@@ -4,6 +4,7 @@ import {browserPhotoType,decodeProject,encodeProject,maxPhotoBytes,photoType,rgb
 import {installCurveEditor} from '../colorboard/color-controls.mjs';
 import {mountAdvancedEdit} from './advanced-edit.mjs';
 import {mountTemplateShelf} from './template-shelf.mjs';
+import {normalizeColorKeep} from './color-keep.mjs';
 
 const $ = id => document.getElementById(id);
 const photos = [];
@@ -13,7 +14,8 @@ const stockOrder = new Intl.Collator('zh-CN', {numeric:true});
 let catalog, film, paper, photo, worker, current, pending, sequence = 0, timer;
 let comparison = null, scale = 'fit', viewTurn = 0, busy = false, channel = null;
 let referenceUrl, developmentStarted = false, previewFresh = false, previewTimerPending = false;
-let digitalStarted = false, automatic = {}, template = null, templateTrial = null;
+let digitalStarted = false, automatic = {}, template = null;
+let colorKeep = null, keepTrial = null, picking = false, pickMessage = '', pickPixels = null;
 let mode = 'develop', descending = true, copiedSettings, libraryUnavailable = false;
 let modeBeforeGallery = 'develop', templatesVisible = false, canvasSession = false, boundPhoto, savingCanvas = false;
 const values = {};
@@ -313,19 +315,18 @@ const advanced = mountAdvancedEdit({
 });
 const templateShelf = mountTemplateShelf({
   root:$('templates'),hasPhoto:()=>Boolean(photo),getTemplate:()=>template,
-  onPreview:result=>{
-    templateTrial=result;
-    if (!photo) return;
-    if (result || developmentStarted || digitalStarted) schedule();
-    else {
-      clearTimeout(timer);
-      pending=null;
-      sequence++;
-      previewTimerPending=previewFresh=false;
-      preview.dataset.ready='';
-      comparison=null;
-      original.onload();
-      describeOriginal();
+  colorPick:{
+    read:()=>({active:colorKeep,trial:keepTrial,picking,message:pickMessage}),
+    start:()=>setPicking(!picking),
+    apply:()=>{if (!keepTrial) return; colorKeep=keepTrial;keepTrial=null;setPicking(false);schedule({edit:true});},
+    cancel:cancelColorPick,
+    remove:()=>{colorKeep=null;setPicking(false);schedule({edit:true});},
+    range:range=>{
+      const current=keepTrial ?? colorKeep;
+      if (!current) return;
+      keepTrial={...current,range};
+      templateShelf.refreshPicker();
+      schedule();
     }
   },
   applyTemplate:result=>{if (photo) {template=result;schedule({edit:true});}},
@@ -335,11 +336,72 @@ const templateShelf = mountTemplateShelf({
     showMode('glow');
     schedule({edit:true});
   },
-  showMask:()=>showMode('mask'),setStatus:status
+  showMask:()=>{cancelColorPick();showMode('mask');$('create-box-mask').click();},setStatus:status
+});
+function setPicking(enabled) {
+  picking=enabled;
+  pickMessage=enabled ? '在照片上点击要保留的颜色。' : '';
+  stage.classList.toggle('picking-color',enabled);
+  templateShelf.refreshPicker();
+  if (enabled) {
+    if (mode==='mask' || mode==='gallery') showMode('edit');
+    if (matchMedia('(max-width:720px)').matches) stage.scrollIntoView({block:'start'});
+  }
+}
+function cancelColorPick() {
+  const hadTrial=Boolean(keepTrial);
+  keepTrial=null;
+  setPicking(false);
+  if (!hadTrial || !photo) return;
+  if (developmentStarted || digitalStarted) schedule();
+  else {
+    clearTimeout(timer);
+    pending=null;
+    sequence++;
+    previewTimerPending=previewFresh=false;
+    preview.dataset.ready='';
+    comparison=null;
+    syncPreview();
+    original.onload();
+    describeOriginal();
+  }
+}
+stage.addEventListener('click',event=>{
+  if (!picking || !photo) return;
+  const visual=event.target.closest('#preview,#original');
+  if (!visual) return;
+  const [width,height]=dimensions(visual);
+  if (!width || !height) return;
+  const rect=visual.getBoundingClientRect();
+  const matrix=new DOMMatrixReadOnly(getComputedStyle(visual).transform);
+  const dx=event.clientX-rect.left-rect.width/2,dy=event.clientY-rect.top-rect.height/2;
+  const px=(matrix.a*dx+matrix.b*dy)/visual.offsetWidth+.5;
+  const py=(matrix.c*dx+matrix.d*dy)/visual.offsetHeight+.5;
+  if (px<0 || px>=1 || py<0 || py>=1) return;
+  const x=Math.floor(px*width),y=Math.floor(py*height);
+  let sample;
+  if (visual===preview && pickPixels) sample=pickPixels.subarray((y*width+x)*4,(y*width+x)*4+4);
+  else if (visual===preview) sample=preview.getContext('2d').getImageData(x,y,1,1).data;
+  else {
+    const pixel=document.createElement('canvas');
+    pixel.width=pixel.height=1;
+    const ctx=pixel.getContext('2d');
+    ctx.drawImage(visual,x,y,1,1,0,0,1,1);
+    sample=ctx.getImageData(0,0,1,1).data;
+  }
+  const next=sample[3] && normalizeColorKeep({rgb:Array.from(sample.slice(0,3)),range:(keepTrial ?? colorKeep)?.range ?? 45});
+  if (!next) {
+    pickMessage='这里接近灰阶或透明，请再选一个有颜色的位置。';
+    templateShelf.refreshPicker();
+    return;
+  }
+  keepTrial=next;
+  setPicking(false);
+  schedule();
 });
 function setTemplatesVisible(visible) {
   templatesVisible = visible;
-  if (!visible) templateShelf.clearPreview();
+  if (!visible) {templateShelf.clearPreview();cancelColorPick();}
   pressed($('templates-tab'),visible);
   $('photo-summary').hidden = visible;
   $('templates').hidden = !visible;
@@ -356,7 +418,7 @@ const defaults = {...values};
 function snapshotRecipe() {
   return {version:2,film:film.id,paper:paper?.id,scan:$('direct').checked,filmEnabled:developmentStarted,digitalStarted,
     values:{...values},curves:structuredClone(curves),hsl:structuredClone(hsl),appearance:{...appearance},
-    advanced:advanced.snapshot(),automatic,template};
+    advanced:advanced.snapshot(),automatic,template,colorKeep};
 }
 function restoreRecipe(recipe = {}) {
   const findStock = id => catalog.profiles.find(item => item.id === id);
@@ -393,6 +455,7 @@ function restoreRecipe(recipe = {}) {
   };
   automatic = recipe.automatic && typeof recipe.automatic === 'object' ? recipe.automatic : {};
   template = recipe.template?.lut && typeof recipe.template.name === 'string' ? recipe.template : null;
+  colorKeep = normalizeColorKeep(recipe.colorKeep);
   advanced.load(recipe.advanced);
   updater.forEach(refresh => refresh());
   curveEditor.draw();
@@ -436,9 +499,10 @@ function settings(kind) {
   if (Object.values(hsl).some(values => Object.values(values).some(Boolean))) grade.hsl = structuredClone(hsl);
   const finish = advanced.snapshot();
   const analyzed = currentAutomatic();
-  const activeTemplate = kind === 'preview' ? templateTrial ?? template : template;
+  const activeTemplate = template;
   const finishing = {baseLut:analyzed?.lut,baseLutStrength:analyzed?.strength,
     lut:activeTemplate?.lut,lutStrength:activeTemplate?.strength,layers:finish.layers,
+    colorKeep:kind === 'preview' ? keepTrial ?? colorKeep : colorKeep,
     glow:finish.glow.enabled ? finish.glow : null,
     colorMask:finish.layers.find(layer=>layer.id===finish.colorLayerId && layer.visible),
     exportMask:finish.layers.find(layer=>layer.id===finish.selectedId)};
@@ -508,7 +572,7 @@ function schedule({edit=false}={}) {
   persist(photo);
   layoutViewport();
   if (current?.kind === 'original' && current.id === sequence) {refreshActions();return;}
-  if (!developmentStarted && !digitalStarted && !templateTrial) {syncAutoGrade();return;}
+  if (!developmentStarted && !digitalStarted && !keepTrial) {syncAutoGrade();return;}
   clearTimeout(timer);
   pending = null;
   sequence++;
@@ -574,6 +638,7 @@ function runNext() {
   refreshActions();
 }
 function paint(frame) {
+  pickPixels=frame.pickPixels ?? null;
   preview.dataset.ready = 'yes';
   previewFresh = true;
   preview.width = frame.width;
@@ -727,9 +792,9 @@ function refreshActions() {
   }
   $('zoom-in').disabled ||= scale === 4;
   $('zoom-out').disabled ||= scale === .025;
-  $('download').disabled = !previewFresh || waiting || Boolean(templateTrial);
+  $('download').disabled = !previewFresh || waiting || Boolean(keepTrial);
   $('publish').disabled = $('download').disabled;
-  $('save-to-canvas').disabled = !photo || !catalog || waiting || Boolean(templateTrial);
+  $('save-to-canvas').disabled = !photo || !catalog || waiting || Boolean(keepTrial);
   $('menu-export').disabled = $('download').disabled;
   for (const id of ['save-project','copy-settings','reset-settings','crop-button']) $(id).disabled=!photo || !catalog;
   $('paste-settings').disabled=!photo || !catalog || !copiedSettings;
@@ -739,6 +804,8 @@ function refreshActions() {
   syncAutoGrade();
 }
 function select(item, enter = false, {restore=false}={}) {
+  keepTrial=colorKeep=pickPixels=null;
+  setPicking(false);
   templateShelf.clearPreview();
   clearTimeout(timer);
   previewTimerPending = false;
@@ -956,6 +1023,11 @@ document.addEventListener('click',event => {
   }
 });
 window.addEventListener('keydown',event => {
+  if (event.key==='Escape' && (picking || keepTrial)) {
+    event.preventDefault();
+    cancelColorPick();
+    return;
+  }
   if (event.defaultPrevented || event.target.closest?.('input,select,textarea,[contenteditable]') || $('export-panel').open) return;
   const key=event.key.toLowerCase();
   const modifier=event.ctrlKey || event.metaKey;
