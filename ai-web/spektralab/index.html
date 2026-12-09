@@ -65,17 +65,19 @@
         <canvas id="histogram" width="300" height="90" aria-label="RGB 直方图"></canvas>
         <div class="zoom" aria-label="预览缩放"><button data-scale="fit" aria-pressed="true">适合</button><button data-scale="1" aria-pressed="false">100%</button><button data-scale="2" aria-pressed="false">200%</button></div>
       </section>
-      <section class="automatic-grade" aria-labelledby="auto-grade-title">
-        <div class="automatic-grade-heading">
-          <strong id="auto-grade-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2-2.1 6.3L4 10l5.9 1.7L12 18l2.1-6.3L20 10l-5.9-1.7L12 2Zm-8 13v6m-3-3h6m13-15v4m-2-2h4"/></svg>AI 自动调色</strong>
-          <button id="run-ai" class="primary" type="button" disabled>自动调色</button>
-        </div>
-        <p id="ai-caption" role="status">分析影调与基础偏色</p>
-        <label class="automatic-grade-strength"><span>AI 强度</span><output id="ai-strength-value">100%</output>
-          <input id="ai-strength" type="range" min="0" max="100" value="100" aria-label="AI 强度" disabled>
-        </label>
-      </section>
-      <div id="color-keep-tools"></div>
+      <div id="edit" class="tools" hidden>
+        <section class="automatic-grade" aria-labelledby="auto-grade-title">
+          <div class="automatic-grade-heading">
+            <strong id="auto-grade-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2-2.1 6.3L4 10l5.9 1.7L12 18l2.1-6.3L20 10l-5.9-1.7L12 2Zm-8 13v6m-3-3h6m13-15v4m-2-2h4"/></svg>AI 自动调色</strong>
+            <button id="run-ai" class="primary" type="button" disabled>自动调色</button>
+          </div>
+          <p id="ai-caption" role="status">分析影调与基础偏色</p>
+          <label class="automatic-grade-strength"><span>AI 强度</span><output id="ai-strength-value">100%</output>
+            <input id="ai-strength" type="range" min="0" max="100" value="100" aria-label="AI 强度" disabled>
+          </label>
+        </section>
+        <div id="color-keep-tools"></div>
+      </div>
       <div id="develop" class="tools">
         <details open>
           <summary>冲洗预设</summary>
@@ -111,7 +113,6 @@
           <label class="select-row">角落 <select id="corner"><option value="right">右下</option><option value="left">左下</option></select></label>
         </details>
       </div>
-      <div id="edit" class="tools" hidden></div>
       <div id="glow" class="tools" hidden></div>
       <div id="mask" class="tools" hidden></div>
       <button id="rail-divider" class="divider" aria-label="调整左栏宽度" title="拖动调整左栏宽度"></button>
