@@ -120,7 +120,7 @@ function channelControls(title, options, sliders) {
   $('edit').append(group);
 }
 const curvePanel = node('details','');
-curvePanel.append(node('summary','曲线 · 色彩'));
+curvePanel.append(node('summary','RGB 曲线'));
 const curveTools = node('div','',{className:'curve-tools'});
 const curveChannels = node('div','',{ariaLabel:'曲线通道'});
 for (const [index,key] of channels.entries()) {
@@ -313,8 +313,9 @@ const advanced = mountAdvancedEdit({
     else if (photo && catalog) {photo.recipe=snapshotRecipe();persist(photo);}
   }
 });
+const colorKeepTools=$('color-keep-tools');
 const refreshColorKeep = mountColorKeepControls({
-  root:curvePanel,hasPhoto:()=>Boolean(photo),
+  root:colorKeepTools,hasPhoto:()=>Boolean(photo),
   colorPick:{
     read:()=>({active:colorKeep,trial:keepTrial,picking,message:pickMessage}),
     start:event=>setPicking(!picking,event.detail===0),
@@ -330,7 +331,7 @@ const refreshColorKeep = mountColorKeepControls({
     }
   }
 });
-curvePanel.insertBefore(curvePanel.querySelector('.color-keep-panel'),curveTools);
+const pickColorButton=colorKeepTools.querySelector('[data-template-pick]');
 const templateShelf = mountTemplateShelf({
   root:$('templates'),hasPhoto:()=>Boolean(photo),getTemplate:()=>template,
   applyTemplate:result=>{if (photo) {template=result;schedule({edit:true});}},
@@ -340,13 +341,15 @@ const templateShelf = mountTemplateShelf({
     showMode('glow');
     schedule({edit:true});
   },
-  showColorKeep:()=>{
-    showMode('edit');
-    curvePanel.open=true;
-    revealAction(curvePanel.querySelector('[data-template-pick]'));
-  },
-  showMask:()=>{cancelColorPick();showMode('mask');revealAction($('create-box-mask'));},setStatus:status
+  showColorKeep:()=>revealEditingAction('edit',pickColorButton),
+  showMask:()=>revealEditingAction('mask',$('create-box-mask')),setStatus:status
 });
+function revealEditingAction(next,button) {
+  if (picking && next==='mask') setPicking(false);
+  if (workspace.classList.contains('hide-rail')) $('toggle-left').click();
+  if (mode!==next) showMode(next);
+  revealAction(button);
+}
 function revealAction(button) {
   button.focus({preventScroll:true});
   button.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -415,7 +418,7 @@ stage.addEventListener('keydown',event=>{
   const {visual,x,y}=positionPickMarker();
   if (event.key==='Enter') {
     pickAt(visual,x,y);
-    if (!picking) revealAction(curvePanel.querySelector('[data-template-pick]'));
+    if (!picking) revealAction(pickColorButton);
   }
 });
 function pickAt(visual,clientX,clientY) {
@@ -1077,7 +1080,7 @@ window.addEventListener('keydown',event => {
   if (event.key==='Escape' && (picking || keepTrial)) {
     event.preventDefault();
     cancelColorPick();
-    if (event.target===stage) revealAction(curvePanel.querySelector('[data-template-pick]'));
+    if (event.target===stage) revealAction(pickColorButton);
     return;
   }
   if (event.defaultPrevented || event.target.closest?.('input,select,textarea,[contenteditable]') || $('export-panel').open) return;

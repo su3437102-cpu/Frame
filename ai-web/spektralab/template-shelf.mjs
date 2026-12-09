@@ -257,6 +257,7 @@ export function mountColorKeepControls({root,hasPhoto,colorPick}) {
       pickRange.nextElementSibling.value=Math.round(current.range)+'%';
     }
     attribute('pick-status').textContent=message || (trial ? '正在预览，应用后保存到当前照片。' : active ? '已应用到当前照片。' : '保留取样色及相近色，其余转为灰阶。');
+    attribute('pick-status').hidden=!picking&&!current&&!message;
     attribute('range-row').hidden=!current;
     attribute('keep').hidden=!trial;
     attribute('stop').hidden=!picking&&!trial;
