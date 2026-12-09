@@ -220,7 +220,7 @@ export function mountColorKeepControls({root,hasPhoto,colorPick}) {
     <section class="color-keep-panel" aria-labelledby="color-keep-heading">
       <h3 id="color-keep-heading">吸色留色</h3>
       <div class="template-actions">
-        <button type="button" data-template-pick>拾取颜色</button>
+        <button type="button" class="primary" data-template-pick>拾取颜色</button>
       </div>
       <div class="color-keep-readout" data-template-readout hidden>
         <span class="color-keep-sample" data-template-sample></span>

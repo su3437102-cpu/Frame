@@ -159,13 +159,12 @@ summary {cursor:pointer;font-weight:650;padding:5px 0}
 .color-keep-panel {display:grid;gap:6px;padding:9px;border:1px solid var(--line);border-radius:var(--spektralab-radius);background:var(--surface)}
 .color-keep-panel h3 {margin:0;font-size:14px}
 .color-keep-panel [data-template-pick] {width:100%;min-height:36px;font-weight:650}
-.color-keep-panel [data-template-pick]:not(:disabled) {background:#d7c7f6;color:#251b38}
-.color-keep-panel [data-template-pick][aria-pressed="true"] {outline:2px solid var(--ink);outline-offset:-3px}
+.color-keep-panel [data-template-pick][aria-pressed="true"]:not(:disabled) {box-shadow:inset 0 0 0 2px var(--spektralab-on-accent)}
 .color-keep-sample {display:inline-flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
 .color-keep-readout {display:flex;align-items:center;gap:10px;color:var(--muted)}
 .color-keep-sample::before {content:"";width:14px;height:14px;border-radius:3px;border:1px solid var(--muted);background:var(--sample)}
 .picking-color :is(#preview,#original) {cursor:crosshair}
-.color-pick-marker {position:fixed;z-index:8;width:15px;height:15px;translate:-50% -50%;border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px black;pointer-events:none}
+.color-pick-marker {position:fixed;z-index:8;width:15px;height:15px;translate:-50% -50%;border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 0 1px var(--spektralab-on-accent);pointer-events:none}
 .template-grid small {color:var(--muted)}
 .template-dialog {color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:7px;width:min(400px,calc(100vw - 24px))}
 .template-dialog::backdrop {background:#000a}
