@@ -341,6 +341,7 @@ function setTemplatesVisible(visible) {
   templatesVisible = visible;
   if (!visible) templateShelf.clearPreview();
   pressed($('templates-tab'),visible);
+  $('photo-summary').hidden = visible;
   $('templates').hidden = !visible;
   $('photos').hidden = visible;
   $('photos-empty').hidden = visible || photos.length>0;
@@ -744,6 +745,10 @@ function select(item, enter = false, {restore=false}={}) {
   pending = null;
   sequence++;
   photo = item;
+  const current=$('current-photo');
+  current.hidden=false;
+  current.textContent=item.name;
+  current.title=item.name;
   presetMenu.value = '';
   refreshPreset();
   preview.dataset.ready = '';

@@ -181,10 +181,13 @@
     </section>
     <aside class="photos" aria-label="照片浏览器">
       <button id="browser-divider" class="divider" aria-label="调整浏览器宽度" title="拖动调整照片浏览器宽度"></button>
-      <div class="photo-count">
-        <span id="count">0 张照片</span>
+      <div class="photo-count" aria-label="右栏视图">
         <button id="templates-tab" type="button" aria-pressed="false">调色模板</button>
         <button id="gallery-tab" type="button" aria-pressed="false">图库</button>
+      </div>
+      <div id="photo-summary" class="photo-summary">
+        <span id="count">0 张照片</span>
+        <span id="current-photo" hidden></span>
       </div>
       <p id="photos-empty">没有照片。打开文件或文件夹，或在图库中添加照片。</p>
       <div id="photos"></div>

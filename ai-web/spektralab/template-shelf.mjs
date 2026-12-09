@@ -10,13 +10,12 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,onPreview,applyTem
       <button type="button" data-template-view="presets" aria-pressed="true">内置预设</button>
       <button type="button" data-template-view="personal" aria-pressed="false">我的模板</button>
     </div>
-    <div class="template-grid"></div>
-    <p class="template-note" role="status"></p>
-    <div class="template-actions">
+    <div class="template-actions template-apply-row">
       <button type="button" class="primary" data-template-apply disabled>套用模板</button>
       <button type="button" data-template-cancel hidden>取消预览</button>
       <button type="button" data-template-clear hidden>移除模板</button>
     </div>
+    <p class="template-note" role="status"></p>
     <p class="template-note" data-template-current hidden></p>
     <div class="template-actions">
       <button type="button" data-template-extract>从参考图提色</button>
@@ -27,6 +26,7 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,onPreview,applyTem
     <label class="control" data-template-strength-row hidden><span>模板强度</span>
       <input type="range" min="0" max="100" value="100" aria-label="模板强度"><output>100%</output>
     </label>
+    <div class="template-grid" aria-label="可选模板"></div>
     <input type="file" data-template-photo accept="image/*" hidden>
     <input type="file" data-template-file accept=".json,.cube,application/json" hidden>
     <dialog class="template-dialog">
@@ -60,13 +60,16 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,onPreview,applyTem
       button.type='button';
       button.disabled=!onPhoto;
       button.setAttribute('aria-pressed',String(selected?.id===look.id));
+      button.title=look.description || look.name;
       if (look.thumbnail || look.cover) {
         const photo = document.createElement('img');
         photo.src = look.thumbnail || look.cover;
         photo.alt = '';
+        photo.loading = 'lazy';
         button.append(photo);
       }
       const title=document.createElement('span');
+      title.className='template-name';
       title.textContent=look.name;
       button.append(title);
       if (look.category) {
@@ -77,8 +80,11 @@ export function mountTemplateShelf({root,hasPhoto,getTemplate,onPreview,applyTem
       button.onclick=()=>void choose(look);
       return button;
     }));
-    find('[role=status]').textContent=selected?.description ??
-      (view==='personal' && !personal.length && !transient.size ? '可从参考照片提色，或导入已有模板。' : '');
+    find('[role=status]').textContent=selected
+      ? '已选择 '+selected.name+(selected.description ? ' · '+selected.description : '')
+      : view==='personal' && !personal.length && !transient.size
+        ? '可从参考照片提色，或导入已有模板。'
+        : '选择模板查看预览，再点「套用模板」。';
     attribute('apply').disabled=!used || !onPhoto;
     attribute('apply').textContent=selected?.subjectColor ? '打开局部蒙版' : '套用模板';
     attribute('cancel').hidden=!selected;
