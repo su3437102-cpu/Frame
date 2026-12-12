@@ -54,6 +54,15 @@ export async function mountAtelier(container, {source, project, theme, signal, o
   const cutoutPanel = el('cutouts');
   const cutoutStatus = el('cutout-load-status');
   const cutoutRetry = el('cutout-retry-load');
+  const journalExamples = el('journal').querySelector('.journal-examples');
+  el('template-choices').append(journalExamples.querySelector('ul'));
+  journalExamples.remove();
+  for (const image of el('template-choices').querySelectorAll('img[data-src]')) {
+    image.src = image.dataset.src;
+    image.removeAttribute('data-src');
+  }
+  el('template-choices').querySelector('ul').setAttribute('aria-label', '模板');
+  el('template-choices').querySelector('ul').removeAttribute('aria-labelledby');
   const studio = mountStudio({
     root, revealStudio:() => { outlet.scrollTop = 0; },
     assetRoot:assets, source, project, onSave, signal, loadJournalFonts,
@@ -135,12 +144,7 @@ export async function mountAtelier(container, {source, project, theme, signal, o
     });
     return gallery;
   }
-  function openJournalPreviews() {
-    for (const image of el('journal').querySelectorAll('img[data-src]')) {
-      image.src = image.dataset.src;
-      image.removeAttribute('data-src');
-    }
-  }
+  el('tab-compose').addEventListener('click', openGallery, {signal});
 
   root.addEventListener('click', event => {
     const openMenu = menus.querySelector('details[open]');
@@ -159,8 +163,12 @@ export async function mountAtelier(container, {source, project, theme, signal, o
     if (!target) return;
     event.preventDefault();
     if (openMenu) openMenu.open = false;
-    if (target.id === 'templates') void openGallery();
-    if (target.id === 'journal') openJournalPreviews();
+    if (target.id === 'templates') {
+      el('tab-compose').click();
+      outlet.scrollTop = 0;
+      el('template-title').focus();
+      return;
+    }
     target.scrollIntoView({block:'start'});
     target.querySelector('h2').focus({preventScroll:true});
   }, {signal});
@@ -174,13 +182,9 @@ export async function mountAtelier(container, {source, project, theme, signal, o
       if (entry.target.id === 'templates') {
         observer.unobserve(entry.target);
         void openGallery();
-      } else if (entry.intersectionRatio >= .2) {
-        observer.unobserve(entry.target);
-        openJournalPreviews();
       }
     }
   }, {root:outlet, threshold:[0, .2]});
-  observer.observe(el('journal').querySelector('.journal-examples'));
   observer.observe(el('templates'));
   signal.addEventListener('abort', () => observer.disconnect(), {once:true});
   return studio;

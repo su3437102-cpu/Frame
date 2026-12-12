@@ -18,7 +18,7 @@ export function atelierMarkup(assetRoot) {
         <button type="button" data-atelier-command="view">预览作品</button>
       </div></details>
       <details name="collage-workbench-menu"><summary>模板</summary><div class="spektralab-menu">
-        <a href="#journal">野外手记</a><a href="#templates">构图模板</a>
+        <a href="#templates">模板</a>
       </div></details>
     </nav>
     <h1 id="studio-title" class="spektralab-title">抠图拼图工作台</h1>
@@ -86,13 +86,18 @@ export function atelierMarkup(assetRoot) {
         </div>
         <aside class="inspector" id="collage-inspector" aria-label="拼贴设置">
           <div class="inspector-tabs" role="tablist" aria-label="编辑面板">
-            <button id="tab-compose" role="tab" aria-selected="false" aria-controls="panel-compose" tabindex="-1" type="button">构图</button>
+            <button id="tab-compose" role="tab" aria-selected="false" aria-controls="panel-compose" tabindex="-1" type="button">模板</button>
             <button id="tab-layers" role="tab" aria-selected="true" aria-controls="panel-layers" class="selected" type="button">编辑</button>
             <button id="tab-regions" role="tab" aria-selected="false" aria-controls="panel-regions" tabindex="-1" type="button">九宫格编辑</button>
           </div>
           <div class="inspector-content">
             <div class="inspector-panel" id="panel-compose" role="tabpanel" aria-labelledby="tab-compose" hidden>
-              <h2>艺术手法</h2>
+              <section id="template-shelf" aria-labelledby="template-title">
+                <h2 id="template-title" tabindex="-1">模板</h2>
+                <div id="template-choices"></div>
+                <button id="apply-picked-template" class="button primary" type="button" disabled>套用模板</button>
+              </section>
+              <h2>构图</h2>
               <div id="styles" class="style-grid" aria-label="艺术手法"></div>
               <p class="style-note" id="style-note"></p>
               <label class="range-label" for="variation">构图变化 <output id="variation-value" for="variation">38%</output></label>
@@ -154,6 +159,7 @@ export function atelierMarkup(assetRoot) {
                 </div>
                 </details>
                 <label class="color-row" id="text-row" hidden>文字内容<textarea rows="2" id="layer-text" maxlength="72"></textarea></label>
+                <label class="color-row" id="font-row" hidden>字体<select id="layer-font"></select></label>
                 <label class="color-row" id="color-row" hidden>纸片颜色<input type="color" id="layer-color"></label>
                 <label class="color-row" id="tone-row">图片色调<select id="tone"><option value="original">原色</option><option value="mono">黑白</option><option value="warm">暖褐</option></select></label>
                 <label class="color-row" id="journal-pattern-row" hidden>印纹样式
@@ -194,10 +200,9 @@ export function atelierMarkup(assetRoot) {
       <button id="cutout-retry-load" type="button" class="button compact outline" hidden>重试加载</button>
       <div id="cutout-content"></div>
     </section>
-    <nav class="template-jumps" aria-label="模板快速定位"><a href="#journal">野外手记</a><a href="#templates">构图模板</a></nav>
     <section id="journal" class="editorial journal-section" aria-labelledby="journal-title">
       <div class="section-intro journal-intro">
-        <div><h2 id="journal-title" tabindex="-1">野外手记</h2></div>
+        <div><h2 id="journal-title" tabindex="-1">手记排版选项</h2></div>
         <p>上传照片，自动排成 3∶4 野外手记。主景、双语批注和印纹都可以在画布里调整。</p>
       </div>
       <div class="journal-board">
@@ -247,9 +252,9 @@ export function atelierMarkup(assetRoot) {
         <li><strong>淡纹留白</strong><p>用浅色网格、点阵或线条把照片与批注连在一起。</p></li>
       </ul>
     </section>
-    <section id="templates" class="editorial template-library" aria-labelledby="template-title">
+    <section id="templates" class="editorial template-library" aria-labelledby="template-tools-title">
       <div class="section-intro">
-        <div><h2 id="template-title" tabindex="-1">构图模板</h2></div>
+        <div><h2 id="template-tools-title" tabindex="-1">构图工具</h2></div>
         <p>选择模板开始构图。想换一张图时，在画布里选中对应图层，再点「替换图片」。</p>
       </div>
       <div id="template-groups" class="template-groups"><p class="status" role="status">正在准备构图模板…</p></div>

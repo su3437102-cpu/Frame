@@ -47,7 +47,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
   let scheduled = false;
   let stageDragDepth = 0;
   let sequence = 0;
-  let templateGallery;
+  let pickedTemplate;
   let pendingReplacement = null;
   let lastJournalPhotos = [];
   let journalBusy = false;
@@ -225,7 +225,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
     revealStudio();
   }
 
-  function applyDesign(id, remix = false, templateExample = false) {
+  function applyDesign(id, remix = false, assetIds = state.uploads) {
     if (!ready) return;
     if (id === JournalArt.design.id) {
       regenerateJournal();
@@ -243,10 +243,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
           : layer);
         return;
       }
-      const materials = state.uploads.map(assetId => images.get(assetId));
+      const materials = assetIds.map(assetId => images.get(assetId)).filter(Boolean);
       const templateInputs = design.group === 'film'
-        ? [images.get(currentLayer()?.asset) ?? materials[0]].filter(Boolean)
-        : templateExample ? [] : materials;
+        ? [materials.find(asset => asset.id === currentLayer()?.asset) ?? materials[0]].filter(Boolean)
+        : materials;
       let layers = buildDesign(design, templateInputs, remix ? seed : 3049, design.group ? 0 : state.variation);
       if (remix && !materials.length) layers = Collage.vary(layers, id, seed, state.variation);
       state = {
@@ -437,7 +437,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
     $('color-row').hidden = !current.color;
     $('text-row').hidden = current.kind !== 'type';
     if (current.color) $('layer-color').value = current.color;
-    if (current.kind === 'type') $('layer-text').value = current.text;
+    $('font-row').hidden = current.kind !== 'type';
+    if (current.kind === 'type') {
+      $('layer-text').value = current.text;
+      $('layer-font').value = JournalArt.fonts.some(font => font.id === current.font) ? current.font : '';
+    }
     if (current.kind === 'mark') {
       const options = current.markGroup === 'edge' ? JournalMarks.edge : JournalMarks.fill;
       const select = $('journal-pattern');
@@ -515,7 +519,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
     if (!currentLayer()) selectedId = null;
     $('work-title').textContent = state.montage ? '规则拼贴' : state.example || state.journal || design.group === 'film' ? design.title : '我的拼贴';
     $('work-subtitle').textContent = state.example ? (design.group ? '可编辑模板' : '工作室示例') : w + ' × ' + h + ' px';
-    templateGallery?.setActive(state.style);
     $('style-note').textContent = design.action;
     $('variation').value = state.variation;
     $('variation-value').value = String(state.variation) + '%';
@@ -778,7 +781,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
 
   function syncJournalControls() {
     const ids = journalSources();
-    const active = state.journal?.profile;
     const hero = $('journal-hero');
     const selection = hero.value;
     if (hero.dataset.sources !== ids.join(',')) {
@@ -788,9 +790,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
       hero.value = ids.includes(selection) ? selection : 'auto';
     }
     $('journal-regenerate').disabled = journalBusy;
-    root.querySelectorAll('[data-journal-layout]').forEach(action => {
-      action.setAttribute('aria-pressed', String(action.dataset.journalLayout === active));
-    });
   }
 
   function setJournalStatus(text) {
@@ -984,8 +983,16 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
     }
   }
 
-  function hasJournalType(layers) {
-    return layers.some(layer => layer.kind === 'type');
+  async function loadArtworkFonts(layers) {
+    const textLayers = layers.filter(layer => layer.kind === 'type');
+    if (!textLayers.length) return;
+    const requests = textLayers.flatMap(layer => {
+      const font = JournalArt.fonts.find(item => item.id === layer.font);
+      return font?.siteFace && document.fonts
+        ? [document.fonts.load(`${font.weight} 16px "${font.siteFace}"`, layer.text)]
+        : [];
+    });
+    await Promise.allSettled([loadJournalFonts(), ...requests]);
   }
 
   function arrangeLayer(step) {
@@ -1502,7 +1509,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
     const suffix = region === undefined ? '' : '-选区' + region;
     try {
       const picture = document.createElement('canvas');
-      if (hasJournalType(scene.layers)) await loadJournalFonts();
+      await loadArtworkFonts(scene.layers);
       await loadAssets(scene.layers.map(layer => layer.asset));
       signal.throwIfAborted();
       const [width, height] = Renderer.dimensions(scene);
@@ -1536,15 +1543,37 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
     }
   }
 
+  function pickTemplate(id, journal = false) {
+    pickedTemplate = {id, journal};
+    for (const button of root.querySelectorAll('#template-choices button')) {
+      button.setAttribute('aria-pressed', String((button.dataset.templateId || button.dataset.journalLayout) === id));
+    }
+    $('apply-picked-template').disabled = false;
+  }
+
+  $('apply-picked-template').addEventListener('click', async () => {
+    const choice = pickedTemplate;
+    if (!choice) return;
+    if (!ready) await loaded;
+    if (signal.aborted || pickedTemplate !== choice) return;
+    const ids = state.uploads.filter(id => images.get(id)?.uploaded);
+    if (!ids.length || (choice.journal && ids.length < 2)) {
+      notice(choice.journal ? '请先导入至少两张照片。' : '请先导入一张照片。');
+      return;
+    }
+    if (choice.journal) {
+      $('journal-layout').value = choice.id;
+      $('journal-hero').value = 'auto';
+      applyJournal(ids.slice(0, 5), {preserve:true});
+    } else {
+      applyDesign(choice.id, false, ids);
+      showTab('layers');
+    }
+  });
+
   function mountTemplates(TemplateGallery) {
-    templateGallery = TemplateGallery.create({
-      groups: CollageTemplates.groups, designs: CollageTemplates.designs,
-      async onApply(id) {
-        if (!ready) await loaded;
-        applyDesign(id, false, true);
-        showTab('layers');
-        showStudio();
-      }
+    TemplateGallery.create({
+      designs: CollageTemplates.designs, onPick:pickTemplate
     });
     const montageForm = $('montage-rules');
     for (const [key,choices] of Object.entries(MontageArt.choices)) {
@@ -1552,7 +1581,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
     }
     setMontageControls(state.montage || (styleById.get(state.style).group === 'montage'
       ? {...MontageArt.defaults, theme:state.style, shape:state.style} : MontageArt.defaults));
-    templateGallery.setActive(state.style);
     syncMontageMaterials();
     montageForm.addEventListener('submit',async event => {
       event.preventDefault();
@@ -1593,7 +1621,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
     try {
       if (project) {
         await restoreProject(project);
-        if (hasJournalType(state.layers)) await loadJournalFonts();
+        await loadArtworkFonts(state.layers);
       }
       else if (source?.blob) {
         const asset = await prepareMaterial({id:'framelab-input', name:source.name || '画布照片', kind:'source', blob:source.blob});
@@ -1735,13 +1763,25 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
   });
 
   $('journal-pick').addEventListener('click', () => $('journal-files').click());
+  $('layer-font').append(new Option('系统默认', ''),
+    ...JournalArt.fonts.map(font => new Option(font.name, font.id)));
+  $('layer-font').addEventListener('change', async event => {
+    const layer = currentLayer();
+    if (layer?.kind !== 'type') return;
+    const font = event.target.value;
+    await loadArtworkFonts([{...layer, font}]);
+    if (!signal.aborted && currentLayer() === layer && $('layer-font').value === font) {
+      edit(() => updateLayer(layer, 'font', font));
+    }
+  });
   $('journal-files').addEventListener('change', event => {
     loadJournalFiles(event.target.files);
     event.target.value = '';
   });
   $('journal-regenerate').addEventListener('click', regenerateJournal);
   root.querySelectorAll('[data-journal-layout]').forEach(button => {
-    button.addEventListener('click', () => loadJournalExample(button.dataset.journalLayout));
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => pickTemplate(button.dataset.journalLayout, true));
   });
   function journalHasFiles(event) {
     return Array.from(event.dataTransfer?.types || []).includes('Files');
@@ -1819,6 +1859,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
   $('download').addEventListener('click', downloadWork);
   $('view').addEventListener('click', async () => {
     if (!ready) return;
+    await loadArtworkFonts(state.layers);
     await loadAssets(state.layers.map(layer => layer.asset));
     if (signal.aborted) return;
     Renderer.paint($('preview-canvas'), state, images);
@@ -1923,7 +1964,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
       const snapshot = JSON.stringify(state);
       const {layers, ...draft} = JSON.parse(snapshot);
       const used = [...new Set([...draft.uploads, ...layers.map(layer => layer.asset)])];
-      if (hasJournalType(layers)) await loadJournalFonts();
+      await loadArtworkFonts(layers);
       await loadAssets(used);
       signal.throwIfAborted();
       const materials = await Promise.all(used.map(id => images.get(id)).filter(asset => asset?.uploaded).map(serializeMaterial));

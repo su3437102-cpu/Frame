@@ -18,12 +18,17 @@ export const JournalArt = (() => {
   };
 
   const fonts = [
-    {id:'zh-brush', family:'"Template Brush", KaiTi, STKaiti, "Noto Serif CJK SC", serif', weight:400, size:1.00},
-    {id:'zh-ink', family:'KaiTi, STKaiti, "Noto Serif CJK SC", serif', weight:500, size:.78, italic:true},
-    {id:'zh-song', family:'"Songti SC", SimSun, "Noto Serif CJK SC", serif', weight:650, size:.83},
-    {id:'en-hand', family:'"Journal Hand", "Segoe Print", cursive', weight:600, size:1.02},
-    {id:'en-serif', family:'Georgia, "Times New Roman", serif', weight:500, size:.79, italic:true},
-    {id:'en-mono', family:'"Noto Sans Mono", Consolas, monospace', weight:500, size:.73}
+    {id:'frame-sans-sc', name:'FrameLab 简体黑体', siteFace:'FrameLab Sans SC UI', family:'"FrameLab Sans SC UI", "Microsoft YaHei", sans-serif', weight:600, size:.8},
+    {id:'harmony-sc', name:'HarmonyOS 简体黑体', siteFace:'HarmonyOS Sans SC', family:'"HarmonyOS Sans SC", "Microsoft YaHei", sans-serif', weight:900, size:.8},
+    {id:'harmony-tc', name:'HarmonyOS 繁体黑体', siteFace:'HarmonyOS Sans TC', family:'"HarmonyOS Sans TC", "Microsoft JhengHei", sans-serif', weight:700, size:.8},
+    {id:'zh-brush', name:'毛笔体', family:'"Template Brush", KaiTi, STKaiti, "Noto Serif CJK SC", serif', weight:400, size:1.00},
+    {id:'zh-ink', name:'楷体', family:'KaiTi, STKaiti, "Noto Serif CJK SC", serif', weight:500, size:.78, italic:true},
+    {id:'zh-song', name:'宋体', family:'"Songti SC", SimSun, "Noto Serif CJK SC", serif', weight:650, size:.83},
+    {id:'frame-geist', name:'Geist 无衬线', siteFace:'FrameLab Geist', family:'"FrameLab Geist", system-ui, sans-serif', weight:500, size:.8},
+    {id:'frame-hedvig', name:'Hedvig 衬线', siteFace:'FrameLab Hedvig', family:'"FrameLab Hedvig", Georgia, serif', weight:400, size:.8},
+    {id:'en-hand', name:'英文手写', family:'"Journal Hand", "Segoe Print", cursive', weight:600, size:1.02},
+    {id:'en-serif', name:'英文衬线', family:'Georgia, "Times New Roman", serif', weight:500, size:.79, italic:true},
+    {id:'en-mono', name:'英文等宽', family:'"Noto Sans Mono", Consolas, monospace', weight:500, size:.73}
   ];
 
   const labels = {banner:'上图下记', column:'纵向主景', drift:'错落散页'};
