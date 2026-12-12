@@ -18,7 +18,7 @@ function loadJournalFonts() {
   return journalFonts;
 }
 
-export async function mountAtelier(container, {source, project, theme, signal, onClose, onGrade, onSave, linkedSource}) {
+export async function mountAtelier(container, {source, inputs, project, theme, signal, onClose, onGrade, onSave, linkedSource}) {
   const root = await mountWorkbenchDom(container, atelierMarkup(assets),
     ['studio', 'templates', 'journal', 'transform-ui', 'framelab'], theme, signal);
   const outlet = root.querySelector('.atelier');
@@ -65,7 +65,7 @@ export async function mountAtelier(container, {source, project, theme, signal, o
   el('template-choices').querySelector('ul').removeAttribute('aria-labelledby');
   const studio = mountStudio({
     root, revealStudio:() => { outlet.scrollTop = 0; },
-    assetRoot:assets, source, project, onSave, signal, loadJournalFonts,
+    assetRoot:assets, source, inputs, project, onSave, signal, loadJournalFonts,
     onPhotoChange:() => cutouts?.refreshLinked()
   });
 

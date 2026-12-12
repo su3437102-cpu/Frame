@@ -203,7 +203,9 @@ function connectWorkbenchInput(fromId,toId){
  if(!isCanvasWorkbench(to)){toast('请选择一个下游工作台');return false}
  if(from?.type!=='image'){toast('请选择照片或工作台作为输入');return false}
  const edges=state.connections||[];
- if(edges.findLast(edge=>edge.to===toId)?.from===fromId)return true;
+ if(to.variant==='collage'
+  ? edges.some(edge=>edge.to===toId&&edge.from===fromId)
+  : edges.findLast(edge=>edge.to===toId)?.from===fromId)return true;
  const outgoing=new Map();
  for(const edge of edges){
   if(!outgoing.has(edge.from))outgoing.set(edge.from,[]);
@@ -218,7 +220,7 @@ function connectWorkbenchInput(fromId,toId){
   stack.push(...(outgoing.get(id)||[]));
  }
  checkpoint();
- state.connections=edges.filter(edge=>edge.to!==toId);
+ state.connections=to.variant==='collage'?[...edges]:edges.filter(edge=>edge.to!==toId);
  state.connections.push({id:crypto.randomUUID(),from:fromId,to:toId,bend:0,kind:to.variant+'-input'});
  update();
  return true;

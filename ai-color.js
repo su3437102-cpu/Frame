@@ -126,10 +126,10 @@ function openAI(id, mode) {
   const graph = createWorkbenchGraph();
   const input = graph.input(node);
   const source = graph.source(node);
-  if (input && !source) return toast('请先将上游工作台的成品保存到画布');
+  if (input && !source && node.variant !== 'collage') return toast('请先将上游工作台的成品保存到画布');
   const sameInput = (node.aiInput || '') === source;
   const project = sameInput && !['basic', 'spektra'].includes(node.aiEditor) ? node.colorBoardEdit || null : null;
-  const collageProject = sameInput ? node.collageEdit || null : null;
+  const collageProject = sameInput || node.variant === 'collage' ? node.collageEdit || null : null;
   const savedPhoto = graph.output(node);
   const legacyPreview = !project && node.aiEditor !== 'collage' ? savedPhoto : '';
 
@@ -146,6 +146,7 @@ function openAI(id, mode) {
   const initial = {source, name:input ? objectName(input) : '', theme:state.theme, project, legacyPreview};
   const session = {
     modal, container, collage, status, node, inputId:input?.id, source, savedPhoto, initial, collageProject,
+    collageSources:node.variant === 'collage' ? graph.sources(node) : null,
     controller:new AbortController()
   };
   colorBoardSession = session;
@@ -225,14 +226,19 @@ async function showPhotoWorkbench(session, mode) {
   }, 20000);
   try {
     if (mode === 'collage') {
-      const [{mountAtelier}, source] = await Promise.all([
+      const [{mountAtelier}, source, inputs] = await Promise.all([
         import('./ai-web/colorboard/atelier/mount.mjs'),
-        session.collageProject ? null : workbenchPhoto(session)
+        session.collageProject || session.collageSources?.length ? null : workbenchPhoto(session),
+        session.collageSources && Promise.all(session.collageSources.filter(item => item.source).map(async item => {
+          const response = await fetch(colorBoardSource(item.source), {signal});
+          if (!response.ok) throw new Error('无法读取连接的照片');
+          return {id:'framelab-link-' + item.node.id, name:objectName(item.node), blob:await response.blob()};
+        }))
       ]);
       signal.throwIfAborted();
       session.collage.hidden = false;
       session.atelier = await mountAtelier(session.collage, {
-        source, project:session.collageProject, theme:session.initial.theme, signal,
+        source, inputs, project:session.collageProject, theme:session.initial.theme, signal,
         onClose:() => { if (confirmWorkbenchClose(session)) closeColorBoard(session); },
         onGrade:session.editor ? () => void showPhotoWorkbench(session,'advanced') : null,
         linkedSource:(session.source || session.savedPhoto || session.editor?.hasPhoto())
@@ -311,8 +317,12 @@ function aiBlobDataURL(blob) {
 
 function ensureColorBoardInput(session) {
   const graph = createWorkbenchGraph();
+  const currentInputs = session.collageSources && graph.sources(session.node);
+  const changed = currentInputs && (currentInputs.length !== session.collageSources.length ||
+    currentInputs.some((item, index) => item.node.id !== session.collageSources[index].node.id ||
+      item.source !== session.collageSources[index].source));
   if (colorBoardSession !== session || !state.objects.includes(session.node) ||
-    graph.input(session.node)?.id !== session.inputId || graph.source(session.node) !== session.source) {
+    (currentInputs ? changed : graph.input(session.node)?.id !== session.inputId || graph.source(session.node) !== session.source)) {
     throw new Error('连接的照片已改变，请重新打开工作台');
   }
 }
@@ -347,6 +357,9 @@ async function saveColorBoard(session, {preview, project, width, height}, mode =
       src, [mode === 'collage' ? 'collageEdit' : 'colorBoardEdit']:edit, aiEditor:mode, aiInput:session.source,
       h: Math.max(80, (session.node.w - 24) * aspect + 80),
     });
+    if (mode === 'collage' && session.collageSources) {
+      session.node.collageInputs = session.collageSources.map(item => item.node.id);
+    }
     update();
     setTimeout(() => closeColorBoard(session), 0);
     toast(mode === 'collage' ? '拼贴已保存到画布' : '调色已保存到画布');

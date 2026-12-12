@@ -12,7 +12,7 @@ import { canvasBlob, serializeMaterial, deserializeMaterial } from './project-ma
 
 const MAX_EXPORT_PIXELS = 26_000_000;
 
-export function mountStudio({root, revealStudio, assetRoot, signal, source, project, onSave, loadJournalFonts, onPhotoChange}) {
+export function mountStudio({root, revealStudio, assetRoot, signal, source, inputs, project, onSave, loadJournalFonts, onPhotoChange}) {
   const $ = id => root.getElementById(id);
   const stage = $('stage');
   const canvas = $('canvas');
@@ -856,7 +856,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
   }
 
   function regenerateJournal() {
-    const sources = journalSources();
+    const sources = inputs ? state.uploads : journalSources();
+    if (inputs && (sources.length < 2 || sources.length > 5)) {
+      setJournalStatus(sources.length < 2 ? '还需要照片。手记至少需要两张。' : '手记自动排版支持 2–5 张照片。');
+      return;
+    }
     if (!sources.length) {
       loadJournalExample($('journal-layout').value === 'auto' ? 'banner' : $('journal-layout').value);
       return;
@@ -1580,7 +1584,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
     if (choice.journal) {
       $('journal-layout').value = choice.id;
       $('journal-hero').value = 'auto';
-      applyJournal(ids.slice(0, 5), {preserve:true});
+      if (ids.length > 5) {
+        notice('手记模板支持 2–5 张照片。请减少素材盘照片，或在编辑区手动排版。');
+        return;
+      }
+      applyJournal(ids, {preserve:true});
     } else {
       applyDesign(choice.id, false, ids);
       showTab('layers');
@@ -1639,15 +1647,32 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
         await restoreProject(project);
         await loadArtworkFonts(state.layers);
       }
-      else if (source?.blob) {
-        const asset = await prepareMaterial({id:'framelab-input', name:source.name || '画布照片', kind:'source', blob:source.blob});
+      if (inputs) {
+        const linked = await Promise.all(inputs.map(async input => {
+          const previous = images.get(input.id);
+          images.delete(input.id);
+          try {
+            const asset = await prepareMaterial({...input, kind:'source'});
+            if (previous?.uploaded) URL.revokeObjectURL(previous.src);
+            return asset;
+          } catch (error) {
+            if (previous) images.set(input.id, previous);
+            throw error;
+          }
+        }));
+        const manual = state.uploads.filter(id => !id.startsWith('framelab-link-') && id !== 'framelab-input');
+        state.uploads = [...linked.map(asset => asset.id), ...manual];
+      }
+      const first = inputs?.[0] || (source?.blob ? {id:'framelab-input', ...source} : null);
+      if (!project && first) {
+        const asset = await prepareMaterial({...first, name:first.name || '画布照片', kind:'source'});
         const ratio = asset.image.naturalWidth / asset.image.naturalHeight;
         const distance = ([, [w, h]]) => Math.abs(Math.log(ratio * h / w));
         state.aspect = Object.entries(Renderer.sizes).sort((a, b) => distance(a) - distance(b))[0][0];
         const [width, height] = Renderer.sizes[state.aspect];
         const scale = Math.min(width / 1200, height / 800);
         state.layers = [Collage.photo(asset, 600, 400, width / scale, height / scale, {fit:'contain', mask:'rect'})];
-        state.uploads = [asset.id];
+        if (!inputs) state.uploads = [asset.id];
         state.example = false;
         state.flat = true;
         state.bg = '#f2f1ed';

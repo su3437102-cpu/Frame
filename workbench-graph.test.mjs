@@ -12,6 +12,19 @@ const ps = {type:'image', id:'ps', variant:'ps', src:'input-preview'};
 const collage = {type:'image', id:'collage', variant:'collage', src:'composed', aiInput:'ps-png', collageEdit:'collage-project'};
 const edge = (from, to) => ({from:from.id, to:to.id});
 
+test('collage sources retain first connection order and saved output after unlink', () => {
+  const other = {...photo, id:'other', src:'other-photo'};
+  const third = {...photo, id:'third', src:'third-photo'};
+  const saved = {...collage, collageInputs:[photo.id,other.id,third.id]};
+  const objects = [photo,other,third,saved];
+  const edges = [edge(photo,saved),edge(other,saved),edge(third,saved),edge(other,saved)];
+  const graph = createGraph({objects, connections:edges});
+  assert.deepEqual(Array.from(graph.sources(saved), item => item.node.id), ['photo','other','third']);
+  const unlinked = createGraph({objects, connections:edges.filter(item => item.from !== other.id)});
+  assert.deepEqual(Array.from(unlinked.sources(saved), item => item.node.id), ['photo','third']);
+  assert.equal(unlinked.output(saved), 'composed');
+});
+
 test('all stages resolve published results through a branching chain', () => {
   const nextGrade = {type:'image', id:'next-grade', variant:'ai'};
   const nextPS = {type:'image', id:'next-ps', variant:'ps'};
