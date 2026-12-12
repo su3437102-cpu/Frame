@@ -15,20 +15,22 @@ export function createTemplateGallery(root, assetRoot) {
     return image;
   }
 
-  function create({groups, designs, onPick}) {
+  function create({designs, onPick}) {
     const gallery = root.getElementById('template-groups');
     const shelf = root.querySelector('#template-choices ul');
     for (const design of designs) {
       const item = element('li', '');
       const button = element('button', 'journal-example');
       button.type = 'button';
-      button.dataset.templateId = design.id;
-      button.dataset.templateGroup = design.group === 'film' ? 'film' : 'art';
+      const journal = design.group === 'journal';
+      if (journal) button.dataset.journalLayout = design.id;
+      else button.dataset.templateId = design.id;
+      button.dataset.templateGroup = journal ? 'journal' : design.group === 'film' ? 'film' : 'art';
       button.setAttribute('aria-pressed', 'false');
       const frame = element('span', 'journal-image-mat');
       frame.append(preview(assetRoot + 'study-' + design.id + '.webp', ''));
       button.append(frame, element('span', 'journal-example-title', design.name));
-      button.addEventListener('click', () => onPick(design.id));
+      button.addEventListener('click', () => onPick(design.id, journal));
       item.append(button);
       shelf.append(item);
     }

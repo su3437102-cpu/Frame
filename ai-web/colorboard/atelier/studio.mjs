@@ -3,6 +3,7 @@ import { MontageArt } from './montage.mjs';
 import { CollageTemplates } from './templates.mjs';
 import { Renderer } from './renderer.mjs';
 import { JournalArt } from './journal.mjs';
+import { lilyTemplates, buildLilyTemplate } from './lily-templates.mjs';
 import { JournalMarks } from './journal-marks.mjs';
 import { LayerTransform } from './layer-transform.mjs';
 import { BrushArt } from './brush.mjs';
@@ -12,11 +13,11 @@ import { canvasBlob, serializeMaterial, deserializeMaterial } from './project-ma
 
 const MAX_EXPORT_PIXELS = 26_000_000;
 
-export function mountStudio({root, revealStudio, assetRoot, signal, source, inputs, project, onSave, loadJournalFonts, onPhotoChange}) {
+export function mountStudio({root, revealStudio, assetRoot, signal, source, inputs, project, onSave, loadJournalFonts, onPhotoChange, onTemplates}) {
   const $ = id => root.getElementById(id);
   const stage = $('stage');
   const canvas = $('canvas');
-  const designs = [...Collage.designs, ...CollageTemplates.byId.values(), JournalArt.design];
+  const designs = [...Collage.designs, ...CollageTemplates.byId.values(), JournalArt.design, ...lilyTemplates];
   const library = [...Collage.library, ...CollageTemplates.library, ...JournalArt.library];
   const styleById = new Map(designs.map(design => [design.id, design]));
   const images = new Map();
@@ -134,6 +135,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   function showTab(tab, focus = false) {
     activeTab = tab;
+    if (tab === 'compose') void onTemplates();
     for (const name of inspectorTabs) {
       const active = tab === name;
       const button = $('tab-' + name);
@@ -195,6 +197,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function buildDesign(design, materials, seed, amount) {
+    if (design.group === 'journal') return buildLilyTemplate(design, materials);
     if (design.group) {
       return CollageTemplates.layout(design.id, materials.length ? materials : null, seed, amount);
     }
@@ -516,7 +519,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const design = styleById.get(state.style);
     const [w, h] = Renderer.dimensions(state);
     if (!currentLayer()) selectedId = null;
-    $('work-title').textContent = state.montage ? '规则拼贴' : state.example || state.journal || design.group === 'film' ? design.title : '我的拼贴';
+    $('work-title').textContent = state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
     $('work-subtitle').textContent = state.example ? (design.group ? '可编辑模板' : '工作室示例') : w + ' × ' + h + ' px';
     $('style-note').textContent = design.action;
     $('variation').value = state.variation;
@@ -1550,6 +1553,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     for (const button of root.querySelectorAll('#template-choices button')) {
       button.setAttribute('aria-pressed', String((button.dataset.templateId || button.dataset.journalLayout) === id));
     }
+    const guide = $('template-guide');
+    const recipe = journal && styleById.get(id);
+    guide.hidden = !recipe;
+    guide.textContent = recipe ? recipe.rule + ' ' + recipe.slots.length + ' 个照片位，按素材盘顺序填图。' : '';
     $('apply-picked-template').disabled = false;
   }
 
@@ -1568,6 +1575,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       pickedTemplate = undefined;
       selectedCard?.setAttribute('aria-pressed', 'false');
       $('apply-picked-template').disabled = true;
+      $('template-guide').hidden = true;
     }
   });
 
@@ -1577,18 +1585,25 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (!ready) await loaded;
     if (signal.aborted || pickedTemplate !== choice) return;
     const ids = state.uploads.filter(id => images.get(id)?.uploaded);
-    if (!ids.length || (choice.journal && ids.length < 2)) {
-      notice(choice.journal ? '请先导入至少两张照片。' : '请先导入一张照片。');
+    if (!ids.length) {
+      notice('请先导入或连入一张照片。');
       return;
     }
     if (choice.journal) {
-      $('journal-layout').value = choice.id;
-      $('journal-hero').value = 'auto';
-      if (ids.length > 5) {
-        notice('手记模板支持 2–5 张照片。请减少素材盘照片，或在编辑区手动排版。');
-        return;
-      }
-      applyJournal(ids, {preserve:true});
+      const recipe = styleById.get(choice.id);
+      const layers = buildLilyTemplate(recipe, ids.map(id => images.get(id)));
+      await loadArtworkFonts(layers);
+      if (signal.aborted || pickedTemplate !== choice) return;
+      const empty = Math.max(0, recipe.slots.length-ids.length);
+      const extra = Math.max(0, ids.length-recipe.slots.length);
+      edit(() => {
+        state = {...state, style:recipe.id, aspect:recipe.aspect, regionCount:1, bg:recipe.background,
+          flat:true, layers, example:false, journal:null, montage:null};
+        selectedId = null;
+        showTab('layers');
+      }, empty ? '已套用。选中空照片位可替换图片。'
+        : extra ? '已套用。其余照片保留在素材盘。' : '已套用' + recipe.name + '。');
+      showStudio();
     } else {
       applyDesign(choice.id, false, ids);
       showTab('layers');
@@ -1597,7 +1612,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   function mountTemplates(TemplateGallery) {
     TemplateGallery.create({
-      designs: CollageTemplates.designs, onPick:pickTemplate
+      designs: [...lilyTemplates, ...CollageTemplates.designs], onPick:pickTemplate
     });
     const montageForm = $('montage-rules');
     for (const [key,choices] of Object.entries(MontageArt.choices)) {
@@ -1820,10 +1835,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     event.target.value = '';
   });
   $('journal-regenerate').addEventListener('click', regenerateJournal);
-  root.querySelectorAll('[data-journal-layout]').forEach(button => {
-    button.setAttribute('aria-pressed', 'false');
-    button.addEventListener('click', () => pickTemplate(button.dataset.journalLayout, true));
-  });
   function journalHasFiles(event) {
     return Array.from(event.dataTransfer?.types || []).includes('Files');
   }

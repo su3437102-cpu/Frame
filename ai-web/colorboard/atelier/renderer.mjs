@@ -118,7 +118,13 @@ export const Renderer = (() => {
     if (!image) return;
     const [dw, dh] = photoDimensions(image, layer, w, h);
     if (!dw || !dh) return;
-    ctx.filter = tones[layer.tone] || 'none';
+    const tone = tones[layer.tone] || 'none';
+    const blur = Number.isFinite(layer.blur) ? Math.min(12, Math.max(0,layer.blur)) : 0;
+    if (blur) {
+      const transform = ctx.getTransform();
+      const radius = blur * Math.hypot(transform.a, transform.b);
+      ctx.filter = (tone === 'none' ? '' : tone + ' ') + 'blur(' + radius + 'px)';
+    } else ctx.filter = tone;
     const [dx, dy] = photoOffset(layer, dw, dh, w, h);
     ctx.drawImage(image, dx - dw / 2, dy - dh / 2, dw, dh);
     ctx.filter = 'none';
@@ -324,7 +330,19 @@ export const Renderer = (() => {
       ctx.stroke(cutPath(layer.mask, w * 1.024, h * 1.024));
     } else {
       ctx.clip(path);
-      if (layer.kind === 'photo') drawPhoto(ctx, images.get(layer.asset)?.image, layer, w, h);
+      if (layer.kind === 'photo') {
+        const image = images.get(layer.asset)?.image;
+        if (image || !layer.placeholder) drawPhoto(ctx, image, layer, w, h);
+        else {
+          ctx.fillStyle = '#444b41';
+          ctx.fillRect(-w/2,-h/2,w,h);
+          ctx.fillStyle = '#f4f1e7';
+          ctx.font = '600 ' + Math.min(20,h*.14) + 'px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(layer.slot,0,0,w*.82);
+        }
+      }
       if (layer.kind === 'type') drawType(ctx, layer, w, h);
       if (layer.kind === 'mark') {
         if (layer.markGroup === 'fill' && ['halftone','contours','code','coordinates','grid'].includes(layer.pattern)) {

@@ -9,7 +9,9 @@ function loadJournalFonts() {
   if (!globalThis.FontFace) return Promise.resolve();
   journalFonts ??= Promise.allSettled([
     ['Template Brush', 'template-brush.woff2', '400'],
-    ['Journal Hand', 'journal-hand.woff2', '600']
+    ['Journal Hand', 'journal-hand.woff2', '600'],
+    ['Courier Prime', 'courier-prime-bold.ttf', '700'],
+    ['Caveat', 'caveat-variable.ttf', '400 700']
   ].map(async ([family, file, weight]) => {
     const font = new FontFace(family, 'url("' + assets + file + '")', {weight});
     await font.load();
@@ -48,25 +50,18 @@ export async function mountAtelier(container, {source, inputs, project, theme, s
   }, {signal});
 
   let cutouts;
+  let gallery;
   let cutoutLoading;
   let cutoutStyle;
   const cutoutToggle = el('atelier-cutout');
   const cutoutPanel = el('cutouts');
   const cutoutStatus = el('cutout-load-status');
   const cutoutRetry = el('cutout-retry-load');
-  const journalExamples = el('journal').querySelector('.journal-examples');
-  el('template-choices').append(journalExamples.querySelector('ul'));
-  journalExamples.remove();
-  for (const image of el('template-choices').querySelectorAll('img[data-src]')) {
-    image.src = image.dataset.src;
-    image.removeAttribute('data-src');
-  }
-  el('template-choices').querySelector('ul').setAttribute('aria-label', '模板');
-  el('template-choices').querySelector('ul').removeAttribute('aria-labelledby');
   const studio = mountStudio({
     root, revealStudio:() => { outlet.scrollTop = 0; },
     assetRoot:assets, source, inputs, project, onSave, signal, loadJournalFonts,
-    onPhotoChange:() => cutouts?.refreshLinked()
+    onPhotoChange:() => cutouts?.refreshLinked(),
+    onTemplates:openGallery
   });
 
   function hideCutout() {
@@ -134,17 +129,15 @@ export async function mountAtelier(container, {source, inputs, project, theme, s
     event.stopPropagation();
     closeCutout();
   }, {signal});
-  let gallery;
   function openGallery() {
     gallery ??= import('./template-gallery.mjs').then(({createTemplateGallery}) => {
       if (!signal.aborted) studio.mountTemplates(createTemplateGallery(root, assets));
     }).catch(() => {
       gallery = undefined;
-      el('template-groups').textContent = '模板暂未载入，可点击「构图模板」重试。';
+      el('template-groups').textContent = '模板暂未载入，可重新打开「模板」重试。';
     });
     return gallery;
   }
-  el('tab-compose').addEventListener('click', openGallery, {signal});
 
   root.addEventListener('click', event => {
     const openMenu = menus.querySelector('details[open]');

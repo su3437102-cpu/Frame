@@ -100,7 +100,8 @@ export function atelierMarkup(assetRoot) {
                   <button type="button" class="button compact outline" data-filter="art" aria-pressed="false">艺术拼贴</button>
                   <button type="button" class="button compact outline" data-filter="film" aria-pressed="false">胶片边框</button>
                 </div>
-                <div id="template-choices" data-filter="all"></div>
+                <div id="template-choices" data-filter="all"><ul aria-label="模板"></ul></div>
+                <p id="template-guide" class="style-note" role="status" hidden></p>
                 <button id="apply-picked-template" class="button primary" type="button" disabled>套用模板</button>
               </section>
             </div>
@@ -235,14 +236,6 @@ export function atelierMarkup(assetRoot) {
           </div>
           <button type="button" class="button outline journal-regenerate" id="journal-regenerate"><svg aria-hidden="true"><use href="#i-shuffle"/></svg>再排一版</button>
           <p id="journal-status" role="status" aria-live="polite">可先点选样例查看排版效果。</p>
-        </div>
-        <div class="journal-examples">
-          <h3 id="journal-example-title">版式样例</h3>
-          <ul aria-labelledby="journal-example-title">
-            <li><button type="button" class="journal-example" data-journal-layout="banner"><span class="journal-image-mat"><img data-src="${assetRoot}study-journal-banner.webp" loading="lazy" decoding="async" alt=""></span><span class="journal-example-title">上图下记</span></button></li>
-            <li><button type="button" class="journal-example" data-journal-layout="column"><span class="journal-image-mat"><img data-src="${assetRoot}study-journal-column.webp" loading="lazy" decoding="async" alt=""></span><span class="journal-example-title">纵向主景</span></button></li>
-            <li><button type="button" class="journal-example" data-journal-layout="drift"><span class="journal-image-mat"><img data-src="${assetRoot}study-journal-drift.webp" loading="lazy" decoding="async" alt=""></span><span class="journal-example-title">错落散页</span></button></li>
-          </ul>
         </div>
       </div>
       <ul class="journal-rules" aria-label="手记构图要点">

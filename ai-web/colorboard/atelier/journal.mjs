@@ -26,6 +26,8 @@ export const JournalArt = (() => {
     {id:'zh-song', name:'宋体', family:'"Songti SC", SimSun, "Noto Serif CJK SC", serif', weight:650, size:.83},
     {id:'frame-geist', name:'Geist 无衬线', siteFace:'FrameLab Geist', family:'"FrameLab Geist", system-ui, sans-serif', weight:500, size:.8},
     {id:'frame-hedvig', name:'Hedvig 衬线', siteFace:'FrameLab Hedvig', family:'"FrameLab Hedvig", Georgia, serif', weight:400, size:.8},
+    {id:'courier-prime', name:'Courier Prime 打字机', family:'"Courier Prime", "Courier New", monospace', weight:700, size:.84},
+    {id:'caveat', name:'Caveat 手写', family:'Caveat, "Segoe Print", cursive', weight:500, size:1.04},
     {id:'en-hand', name:'英文手写', family:'"Journal Hand", "Segoe Print", cursive', weight:600, size:1.02},
     {id:'en-serif', name:'英文衬线', family:'Georgia, "Times New Roman", serif', weight:500, size:.79, italic:true},
     {id:'en-mono', name:'英文等宽', family:'"Noto Sans Mono", Consolas, monospace', weight:500, size:.73}
