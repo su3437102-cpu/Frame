@@ -1549,6 +1549,24 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
     $('apply-picked-template').disabled = false;
   }
 
+  const templateFilters = $('template-filters');
+  templateFilters.addEventListener('click', event => {
+    const button = event.target.closest('button[data-filter]');
+    if (!button) return;
+    const filter = button.dataset.filter;
+    $('template-choices').dataset.filter = filter;
+    for (const option of templateFilters.querySelectorAll('button')) {
+      option.setAttribute('aria-pressed', String(option === button));
+    }
+    const selectedCard = $('template-choices').querySelector('[aria-pressed="true"]');
+    const selectedGroup = selectedCard?.dataset.templateGroup || 'journal';
+    if (pickedTemplate && filter !== 'all' && selectedGroup !== filter) {
+      pickedTemplate = undefined;
+      selectedCard?.setAttribute('aria-pressed', 'false');
+      $('apply-picked-template').disabled = true;
+    }
+  });
+
   $('apply-picked-template').addEventListener('click', async () => {
     const choice = pickedTemplate;
     if (!choice) return;

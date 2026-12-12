@@ -23,6 +23,7 @@ export function createTemplateGallery(root, assetRoot) {
       const button = element('button', 'journal-example');
       button.type = 'button';
       button.dataset.templateId = design.id;
+      button.dataset.templateGroup = design.group === 'film' ? 'film' : 'art';
       button.setAttribute('aria-pressed', 'false');
       const frame = element('span', 'journal-image-mat');
       frame.append(preview(assetRoot + 'study-' + design.id + '.webp', ''));

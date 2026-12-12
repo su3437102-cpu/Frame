@@ -94,7 +94,13 @@ export function atelierMarkup(assetRoot) {
             <div class="inspector-panel" id="panel-compose" role="tabpanel" aria-labelledby="tab-compose" hidden>
               <section id="template-shelf" aria-labelledby="template-title">
                 <h2 id="template-title" tabindex="-1">模板</h2>
-                <div id="template-choices"></div>
+                <div id="template-filters" role="group" aria-label="模板分类">
+                  <button type="button" class="button compact outline" data-filter="all" aria-pressed="true">全部</button>
+                  <button type="button" class="button compact outline" data-filter="journal" aria-pressed="false">摄影手记</button>
+                  <button type="button" class="button compact outline" data-filter="art" aria-pressed="false">艺术拼贴</button>
+                  <button type="button" class="button compact outline" data-filter="film" aria-pressed="false">胶片边框</button>
+                </div>
+                <div id="template-choices" data-filter="all"></div>
                 <button id="apply-picked-template" class="button primary" type="button" disabled>套用模板</button>
               </section>
             </div>
