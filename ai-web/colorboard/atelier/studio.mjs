@@ -134,7 +134,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
 
   function showTab(tab, focus = false) {
     activeTab = tab;
-    if (tab === 'compose') mountStyles();
     for (const name of inspectorTabs) {
       const active = tab === name;
       const button = $('tab-' + name);
@@ -618,8 +617,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
       const tryIt = makeButton('试试这个手法', 'text-button', () => {
         applyDesign(design.id);
         showTab('compose');
-        root.getElementById('studio').scrollIntoView();
-        root.querySelector('.style-card[data-id="' + design.id + '"]').focus({preventScroll: true});
+        root.querySelector('.style-card[data-id="' + design.id + '"]').focus();
       });
       row.append(ruleHeading, idea, steps, tryIt);
       $('rules').append(row);
@@ -1646,7 +1644,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, proj
     ready = true;
     savedState = JSON.stringify(state);
     render();
-    if (activeTab === 'compose') mountStyles();
+    mountStyles();
     if (problem) notice(problem);
     else if (results.some(item => item.status === 'rejected')) notice('有素材暂时加载失败，可重试打开这项素材。');
     else notice('');

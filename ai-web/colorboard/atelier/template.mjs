@@ -97,12 +97,6 @@ export function atelierMarkup(assetRoot) {
                 <div id="template-choices"></div>
                 <button id="apply-picked-template" class="button primary" type="button" disabled>套用模板</button>
               </section>
-              <h2>构图</h2>
-              <div id="styles" class="style-grid" aria-label="艺术手法"></div>
-              <p class="style-note" id="style-note"></p>
-              <label class="range-label" for="variation">构图变化 <output id="variation-value" for="variation">38%</output></label>
-              <input type="range" id="variation" min="0" max="100" value="38">
-              <button type="button" id="remix" class="button outline remix"><svg><use href="#i-shuffle"/></svg> 重组构图</button>
             </div>
             <div class="inspector-panel region-panel" id="panel-regions" role="tabpanel" aria-labelledby="tab-regions" hidden>
               <label class="region-count" for="region-count">选区数量
@@ -252,35 +246,6 @@ export function atelierMarkup(assetRoot) {
         <li><strong>淡纹留白</strong><p>用浅色网格、点阵或线条把照片与批注连在一起。</p></li>
       </ul>
     </section>
-    <section id="templates" class="editorial template-library" aria-labelledby="template-tools-title">
-      <div class="section-intro">
-        <div><h2 id="template-tools-title" tabindex="-1">构图工具</h2></div>
-        <p>选择模板开始构图。想换一张图时，在画布里选中对应图层，再点「替换图片」。</p>
-      </div>
-      <div id="template-groups" class="template-groups"><p class="status" role="status">正在准备构图模板…</p></div>
-      <template id="montage-composer-template">
-        <form id="montage-rules" class="montage-rules" aria-labelledby="montage-title">
-          <header>
-            <h4 id="montage-title">按规则生成</h4>
-            <p>先选同题材的主体和整体造型，再选剪影、细节与点缀色。</p>
-          </header>
-          <div class="montage-options">
-            <label>主体素材<select name="theme"></select></label>
-            <label>整体造型<select name="shape"></select></label>
-            <label>跨界元素一<select name="first"></select></label>
-            <label>跨界元素二<select name="second"></select></label>
-            <label>点线面与纹理<select name="detail"></select></label>
-            <label>配色<select name="palette"></select></label>
-          </div>
-          <div class="montage-input">
-            <label><input type="checkbox" name="uploads" disabled> 用素材盘里的上传图片做主体</label>
-            <span id="montage-materials" role="status"></span>
-            <button type="button" class="text-button" id="montage-cutouts" aria-controls="cutouts">AI 抠图</button>
-          </div>
-          <button class="button primary" type="submit">生成可编辑拼贴</button>
-        </form>
-      </template>
-    </section>
     <details class="atelier-reference"><summary>灵感图鉴与构图手册</summary>
     <section id="archive" class="editorial" aria-labelledby="archive-title">
       <div class="section-intro">
@@ -309,6 +274,40 @@ export function atelierMarkup(assetRoot) {
       </div>
     </section>
     </details>
+    <section id="templates" class="editorial template-library" aria-labelledby="template-tools-title">
+      <div class="section-intro">
+        <div><h2 id="template-tools-title" tabindex="-1">构图工具</h2></div>
+        <p>选择模板开始构图。想换一张图时，在画布里选中对应图层，再点「替换图片」。</p>
+      </div>
+      <div id="template-groups" class="template-groups"><p class="status" role="status">正在准备构图模板…</p></div>
+      <div id="styles" class="style-grid" aria-label="艺术手法"></div>
+      <p class="style-note" id="style-note"></p>
+      <label class="range-label" for="variation">构图变化 <output id="variation-value" for="variation">38%</output></label>
+      <input type="range" id="variation" min="0" max="100" value="38">
+      <button type="button" id="remix" class="button outline remix"><svg><use href="#i-shuffle"/></svg> 重组构图</button>
+      <template id="montage-composer-template">
+        <form id="montage-rules" class="montage-rules" aria-labelledby="montage-title">
+          <header>
+            <h4 id="montage-title">按规则生成</h4>
+            <p>先选同题材的主体和整体造型，再选剪影、细节与点缀色。</p>
+          </header>
+          <div class="montage-options">
+            <label>主体素材<select name="theme"></select></label>
+            <label>整体造型<select name="shape"></select></label>
+            <label>跨界元素一<select name="first"></select></label>
+            <label>跨界元素二<select name="second"></select></label>
+            <label>点线面与纹理<select name="detail"></select></label>
+            <label>配色<select name="palette"></select></label>
+          </div>
+          <div class="montage-input">
+            <label><input type="checkbox" name="uploads" disabled> 用素材盘里的上传图片做主体</label>
+            <span id="montage-materials" role="status"></span>
+            <button type="button" class="text-button" id="montage-cutouts" aria-controls="cutouts">AI 抠图</button>
+          </div>
+          <button class="button primary" type="submit">生成可编辑拼贴</button>
+        </form>
+      </template>
+    </section>
   </main>
 
   <dialog id="export-dialog">
