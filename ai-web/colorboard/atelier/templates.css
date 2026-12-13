@@ -329,3 +329,9 @@
 .journal-smart-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .journal-smart-actions button { min-height: 44px; }
 .journal-smart-cutout { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+
+#template-photo-credits {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

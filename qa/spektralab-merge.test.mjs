@@ -47,17 +47,19 @@ test('SpektraLab derives a reference template and applies it in the same workben
     await expect(shelf.getByRole('button',{name:'我的模板'})).toHaveAttribute('aria-pressed','true');
     await expect(template).toHaveAttribute('aria-pressed','true');
     await expect(apply).toBeEnabled();
-    await expect(preview).toBeVisible();
-    const firstPreview = await preview.evaluate(centrallySample);
-    await expect(download).toBeDisabled();
+    await expect(preview).toBeHidden();
+    await expect(original).toBeVisible();
+    await expect(apply).toBeEnabled();
 
     await shelf.getByRole('button',{name:'取消预览',exact:true}).click();
     await expect(preview).toBeHidden();
     await expect(original).toBeVisible();
     await expect(apply).toBeDisabled();
     await template.click();
-    await expect(preview).toBeVisible();
+    await expect(preview).toBeHidden();
     await apply.click();
+    await expect(preview).toBeVisible();
+    const firstPreview = await preview.evaluate(centrallySample);
     await expect(shelf.getByText('已套用 参考图浏览器测试',{exact:true})).toBeVisible();
     await expect(download).toBeEnabled();
     expect(await preview.evaluate(centrallySample)).toEqual(firstPreview);
@@ -103,6 +105,7 @@ test('SpektraLab keeps digital automatic grade strength separate from film mode'
     const strength = page.getByRole('slider',{name:'AI 强度'});
     const caption = page.locator('#ai-caption');
     const download = page.getByRole('button',{name:'导出',exact:true});
+    await page.locator('#edit-tab').click();
     await auto.click();
     await expect(caption).toContainText('中性区通道差');
     await expect(strength).toHaveValue('100');

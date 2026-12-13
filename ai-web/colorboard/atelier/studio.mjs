@@ -1,3 +1,4 @@
+import {compositions,validStudy} from './composition.mjs';
 import { Collage } from './artwork.mjs';
 import { MontageArt } from './montage.mjs';
 import { CollageTemplates } from './templates.mjs';
@@ -6,6 +7,7 @@ import { JournalArt } from './journal.mjs';
 import { lilyTemplates, buildLilyTemplate } from './lily-templates.mjs';
 import { analyzeJournalPhoto, journalPlans, validatePlan } from './journal-planner.mjs';
 import { createCutoutEngine } from './extract.mjs';
+import { lilyPhotoLibrary, lilySamples } from './lily-photo-pack.mjs';
 import { JournalMarks } from './journal-marks.mjs';
 import { LayerTransform } from './layer-transform.mjs';
 import { BrushArt } from './brush.mjs';
@@ -21,7 +23,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   const canvas = $('canvas');
   const smartDesign = {id:'journal-smart', title:'摄影手记 · 智能拼贴', group:'journal', action:'编辑照片图层'};
   const designs = [...Collage.designs, ...CollageTemplates.byId.values(), JournalArt.design, ...lilyTemplates, smartDesign];
-  const library = [...Collage.library, ...CollageTemplates.library, ...JournalArt.library];
+  $('template-photo-credits').href = assetRoot + 'lily-real/SOURCES.txt';
+  const library = [...Collage.library, ...CollageTemplates.library, ...JournalArt.library, ...lilyPhotoLibrary.filter(a=>!a.privateSample)];
   const styleById = new Map(designs.map(design => [design.id, design]));
   const images = new Map();
   const history = [];
@@ -326,7 +329,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     upload.title = '添加图片素材';
     upload.append(svg('plus'));
     list.append(upload);
-    const template = state.journal || CollageTemplates.byId.get(state.style);
+    const template = state.journal || CollageTemplates.byId.get(state.style) || lilySamples.has(state.style);
     const sampleMaterials = template
       ? [...new Set(state.layers.map(layer => layer.asset))].map(id => images.get(id)).filter(asset => asset && !asset.uploaded)
       : Collage.library.map(asset => images.get(asset.id));
@@ -1564,6 +1567,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   let smartDraft;
 
   function smartScene(plan) {
+    if(plan.art) return {style:smartDesign.id,aspect:'journal',regionCount:1,bg:'#20251c',flat:true,layers:plan.art,journal:null,montage:null,example:false,journalPlan:plan};
     const box = ([x,y,w,h])=>[(x+w/2)/.75,(y+h/2)/1.5,w/.75,h/.75];
     const mounts = plan.layers.map(({rect:[x,y,w,h]})=>
       Collage.paper('相纸','#faf7ed',...box([x-4,y-4,w+8,h+8])));
@@ -1574,11 +1578,45 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       journal:null,montage:null,example:false,journalPlan:plan};
   }
 
+  // Probe the same rotated paths used for pointer selection, including cutout alpha.
+  // Text and translucent washes are not opaque occluders.
+  function sourcesVisible(plan, photos, repair=false) {
+    if (!validStudy(plan,photos)) return false;
+    const ctx=document.createElement('canvas').getContext('2d');
+    const scene={aspect:'journal',layers:plan.art.filter(l=>l.kind!=='text' && l.opacity>=75)};
+    const [w,h]=Renderer.sizes.journal;
+    const visible=l=>{
+      const box=Renderer.placement(l,w,h);
+      const c=Math.cos(box.angle),s=Math.sin(box.angle);
+      let hits=0;
+      for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+        const u=i*box.contentW/8,v=j*box.contentH/8;
+        const x=box.x+u*c-v*s,y=box.y+u*s+v*c;
+        if(x>=0 && y>=0 && x<w && y<h && Renderer.hitTest(ctx,scene,x,y,images)===l && ++hits>=3)return true;
+      }
+      return false;
+    };
+    const seen=p=>scene.layers.some(l=>l.asset===p.id && visible(l));
+    if(repair)for(const p of photos.filter(p=>!seen(p))){
+      // Move only a fully hidden small inset, along its own rotated paper.
+      const l=scene.layers.find(l=>l.asset===p.id && l.w<w*.22 && l.h<h*.22);
+      if(!l)continue;
+      const {x,y,rotation}=l, angle=rotation*Math.PI/180;
+      for(const [a,b] of [[-1,0],[1,0],[0,-1],[-1,-1],[1,-1],[0,-2],[-2,0],[2,0]]){
+        l.x=x+1.1*(a*l.w*Math.cos(angle)-b*l.h*Math.sin(angle));
+        l.y=y+.55*(a*l.w*Math.sin(angle)+b*l.h*Math.cos(angle));
+        if(visible(l)&&validStudy(plan,photos)&&photos.every(seen))break;
+        l.x=x;l.y=y;
+      }
+    }
+    return photos.every(seen);
+  }
+
   function showSmart() {
     const {plans,index} = smartDraft;
     smartDraft.scene = smartScene(plans[index]);
     Renderer.paint(smartPreview,smartDraft.scene,images,{ratio:.3});
-    smartPreview.hidden = false;
+    smartPreview.dataset.rule = plans[index].rule; smartPreview.hidden = false;
     smartNext.disabled = plans.length<2;
     smartApply.disabled = false;
     const message = plans.length===1 ? '当前照片只有一种合格排版。' : '预览 '+(index+1)+' / '+plans.length;
@@ -1596,12 +1634,15 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (!ready) await loaded;
     if (signal.aborted) return;
     const assets = smartSources();
-    if (assets.length<2 || assets.length>5) return clearSmart('请选择含有 2–5 张照片的素材盘。');
+    if (assets.length<1 || assets.length>7) return clearSmart('请选择含有 1–7 张照片的素材盘。');
     const tryCutout = smartCutout.checked;
     smartGenerate.disabled = smartCutout.disabled = true;
     clearSmart(tryCutout?'正在本机提取主体…':'正在排版…');
     try {
       const photoInfo = assets.map(analyzeJournalPhoto);
+      photoInfo.forEach((p,i)=>{
+        if(p.alphaFraction>.02 && !assets[i].alpha)assets[i].alpha=alphaPreview(assets[i].image);
+      });
       let subject;
       if (tryCutout) {
         const controller = new AbortController();
@@ -1626,6 +1667,21 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       }
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
       const plans = journalPlans(photoInfo,seed,{subject});
+      if(!tryCutout){
+        const options=compositions(photoInfo,seed);
+        for(const plan of options) {
+          plan.art=plan.art.filter(layer=>{
+            if(!layer.asset || images.has(layer.asset))return true;
+            if(layer.mask==='circle'){layer.asset=assets[0].id;return true}
+            return false;
+          });
+        }
+        const ids=options.flatMap(p=>p.art.map(l=>l.asset)).filter(id=>id&&!images.get(id)?.image);
+        await loadAssets([...new Set(ids)]);
+        await loadArtworkFonts(options.flatMap(p=>p.art));
+        if(signal.aborted || assets.length!==smartSources().length || smartSources().some((p,i)=>assets[i]!==p)) return clearSmart('照片已变更');
+        plans.push(...options.filter(p=>p.art.every(l=>!l.asset||images.get(l.asset)?.image) && sourcesVisible(p,photoInfo,true)));
+      }
       if (!plans.length) return clearSmart('这组照片暂时无法生成完整排版。');
       const index = plans.findIndex(plan=>plan.foreground);
       smartDraft = {assets,photoInfo,plans,index:Math.max(0,index),fallback:tryCutout && index<0};
@@ -1645,7 +1701,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const current = smartSources();
     const {assets,photoInfo,scene} = smartDraft;
     if (assets.length!==current.length || assets.some((asset,i)=>asset!==current[i]) ||
-        !validatePlan(scene.journalPlan,photoInfo)) return clearSmart('照片已变更，请重新生成预览。');
+        !(scene.journalPlan.art ? sourcesVisible : validatePlan)(scene.journalPlan,photoInfo)) return clearSmart('照片已变更，请重新生成预览。');
     edit(()=>{
       state = {...state,...structuredClone(scene)};
       selectedId = null;
@@ -1653,6 +1709,27 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     },'已套用智能拼贴。');
     showStudio();
   });
+
+  const localSamples = lilyPhotoLibrary.filter(a=>a.privateSample);
+  const packReady = ()=>localSamples.every(a=>images.get(a.id)?.image);
+  $('journal-import').onclick=()=>$('journal-pack').click();
+  $('journal-pack').onchange=async event=>{
+    const file=event.target.files[0];
+    event.target.value='';
+    if(!file)return;
+    try{
+      if(file.size>16000000) throw Error();
+      const data=JSON.parse(await file.text());
+      const records=localSamples.map(asset=>{
+        const raw=atob(data[asset.file.split('/').pop()]);
+        if(!raw.startsWith('RIFF')||raw.slice(8,12)!=='WEBP')throw Error();
+        return {...asset,blob:new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:'image/webp'})};
+      });
+      await Promise.all(records.map(prepareMaterial));
+      if(pickedTemplate?.journal)pickTemplate(pickedTemplate.id,true);
+      notice('样片已就绪，套用后可替换照片。');
+    }catch{notice('无法读取样片包，请选择完整的 .journal 文件。')}
+  };
 
   function pickTemplate(id, journal = false) {
     pickedTemplate = {id, journal};
@@ -1662,7 +1739,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const guide = $('template-guide');
     const recipe = journal && styleById.get(id);
     guide.hidden = !recipe;
-    guide.textContent = recipe ? recipe.rule + ' ' + recipe.slots.length + ' 个照片位，按素材盘顺序填图。' : '';
+    $('template-guide-text').textContent = recipe
+      ? recipe.rule + (packReady()?' 样片已载入。':' 按导入顺序填图，缺图保留空位。') : '';
     $('apply-picked-template').disabled = false;
   }
 
@@ -1691,26 +1769,41 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (!ready) await loaded;
     if (signal.aborted || pickedTemplate !== choice) return;
     const ids = state.uploads.filter(id => images.get(id)?.uploaded);
-    if (!ids.length) {
-      notice('请先导入或连入一张照片。');
-      return;
-    }
     if (choice.journal) {
       const recipe = styleById.get(choice.id);
-      const layers = buildLilyTemplate(recipe, ids.map(id => images.get(id)));
+      const sample = !ids.length && packReady();
+      const photos = sample ? lilySamples.get(choice.id) : ids.map(id => images.get(id));
+      const layers = buildLilyTemplate(recipe, photos, {sample});
+      for(const layer of layers) {
+        if(layer.asset && !images.has(layer.asset)){
+          layer.asset=ids[0]||'';
+          layer.placeholder=true;
+        }
+      }
+      const assets = await loadAssets(layers.map(layer => layer.asset));
+      if (signal.aborted || pickedTemplate !== choice) return;
+      if (assets.some(result => result.status === 'rejected')) {
+        notice('部分模板照片未能载入，请重试。');
+        return;
+      }
       await loadArtworkFonts(layers);
       if (signal.aborted || pickedTemplate !== choice) return;
-      const empty = Math.max(0, recipe.slots.length-ids.length);
+      const empty = !sample && ids.length < recipe.slots.length;
       const extra = Math.max(0, ids.length-recipe.slots.length);
       edit(() => {
         state = {...state, style:recipe.id, aspect:recipe.aspect, regionCount:1, bg:recipe.background,
           flat:true, layers, example:false, journal:null, montage:null};
         selectedId = null;
         showTab('layers');
-      }, empty ? '已套用。选中空照片位可替换图片。'
+      }, sample ? '已套用样片。可在图层中替换任意照片。'
+        : empty ? '已套用。选中空照片位可替换图片。'
         : extra ? '已套用。其余照片保留在素材盘。' : '已套用' + recipe.name + '。');
       showStudio();
     } else {
+      if (!ids.length) {
+        notice('请先导入或连入一张照片。');
+        return;
+      }
       applyDesign(choice.id, false, ids);
       showTab('layers');
     }

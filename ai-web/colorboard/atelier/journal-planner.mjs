@@ -33,17 +33,18 @@ export function analyzeJournalPhoto(asset) {
   const ctx = canvas.getContext('2d', {willReadFrequently:true});
   ctx.drawImage(image,0,0,32,32);
   const pixels = ctx.getImageData(0,0,32,32).data;
-  let light = 0, detail = 0;
+  let light = 0, detail = 0, transparent=0;
   const signature = new Array(16).fill(0);
   for (let i=0;i<pixels.length;i+=4) {
     const value = .2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];
+    if(pixels[i+3]<32) transparent++;
     light += value;
     const offset = i/4;
     signature[Math.floor(offset/256)*4+Math.floor((offset%32)/8)] += value/64;
     if (i%128) detail += Math.abs(pixels[i]-pixels[i-4]);
   }
   return {id:asset.id, aspect:image.naturalWidth/image.naturalHeight || image.width/image.height,
-    light:light/1024, detail:detail/1024, signature};
+    alphaFraction:transparent/1024,light:light/1024, detail:detail/1024, signature};
 }
 
 function fit(photo, [x,y,w,h], role, z) {
@@ -113,9 +114,14 @@ function random(seed, key) {
 
 export function journalPlans(photos, seed, {library=references, pack=rules, subject}={}) {
   validateRules(library,pack);
-  if (photos.length<2 || photos.length>5 || new Set(photos.map(p=>p.id)).size!==photos.length ||
+  if (photos.length<1 || photos.length>7 || new Set(photos.map(p=>p.id)).size!==photos.length ||
       photos.some(p=>typeof p.id!=='string' || !Number.isFinite(p.aspect) || p.aspect<=0) ||
       !Number.isSafeInteger(seed)) return [];
+  if(photos.length===1 || photos.length>5){
+    const layers=photos.length===1?[fit(photos[0],[64,64,772,1072],'lead',0)]:arrange(photos,'lead');
+    const plan={schema:1,analyzer:1,references:library.version,rules:pack.version,seed,rule:'full',layers,score:1};
+    return validatePlan(plan,photos)?[plan]:[];
+  }
   const ordered = [...photos].sort((a,b)=>(b.detail||0)-(a.detail||0));
   const similar = photos.length===2 && photos.every(photo=>photo.signature?.length===16) &&
     photos[0].signature.reduce((sum,value,i)=>sum+Math.abs(value-photos[1].signature[i]),0)/16 < 8;

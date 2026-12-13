@@ -9,7 +9,11 @@ export function canvasBlob(canvas, type, quality) {
   }, type, quality));
 }
 
-export async function serializeMaterial({id, name, kind, image}) {
+export async function serializeMaterial({id, name, kind, image, blob:source}) {
+  // Keep small WebP images lossless across saves.
+  if (Math.max(image.naturalWidth,image.naturalHeight)<=2048 && source?.type==='image/webp' && source.size<=materialLimit) {
+    return {id,name,kind,mime:source.type,data:toBase64(new Uint8Array(await source.arrayBuffer()))};
+  }
   const canvas = document.createElement('canvas');
   const draw = maxSide => {
     const ratio = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));

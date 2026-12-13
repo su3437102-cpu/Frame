@@ -102,7 +102,7 @@ export function atelierMarkup(assetRoot) {
                 </div>
                 <details class="journal-smart">
                   <summary>摄影手记 · 智能拼贴</summary>
-                  <p class="style-note" id="journal-smart-status" role="status">导入或连入 2–5 张照片，即可预览排版。</p>
+                  <p class="style-note" id="journal-smart-status" role="status">导入或连入 1–7 张照片，即可预览排版。</p>
                   <label class="journal-smart-cutout"><input type="checkbox" id="journal-smart-cutout"> 尝试提取主体</label>
                   <canvas id="journal-smart-preview" aria-label="智能拼贴预览" hidden></canvas>
                   <div class="journal-smart-actions">
@@ -112,7 +112,11 @@ export function atelierMarkup(assetRoot) {
                   </div>
                 </details>
                 <div id="template-choices" data-filter="all"><ul aria-label="模板"></ul></div>
-                <p id="template-guide" class="style-note" role="status" hidden></p>
+                <p id="template-guide" class="style-note" hidden><span id="template-guide-text" role="status"></span>
+                  <button class="button outline" type="button" id="journal-import">载入本机样片包</button>
+                  <input type="file" id="journal-pack" accept=".journal" hidden>
+                  <a id="template-photo-credits" target="_blank" rel="noopener">素材来源</a>
+                </p>
                 <button id="apply-picked-template" class="button primary" type="button" disabled>套用模板</button>
               </section>
             </div>

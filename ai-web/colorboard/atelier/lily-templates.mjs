@@ -1,6 +1,7 @@
 import { Collage } from './artwork.mjs';
 import { lilyEditorial } from './lily-editorial.mjs';
 import { lilyGraphic } from './lily-graphic.mjs';
+import { lilyMediaById } from './lily-photo-pack.mjs';
 
 export const lilyTemplates = [...lilyEditorial, ...lilyGraphic].map(recipe => ({
   ...recipe, group:'journal', aspect:'journal', background:'#20251c', title:recipe.name, action:recipe.rule
@@ -10,12 +11,17 @@ function box(x, y, width, height) {
   return [(x + width / 2) / .75, (y + height / 2) / 1.5, width / .75, height / .75];
 }
 
-export function buildLilyTemplate(recipe, photos) {
+export function buildLilyTemplate(recipe, photos, {sample = false} = {}) {
   function photo(index, name, x, y, width, height, props = {}) {
     const asset = photos[index] || {id:'', name};
     return Collage.photo(asset, ...box(x,y,width,height), {
       fit:'cover', slot:name, name, placeholder:true, ...props
     });
+  }
+
+  function prop(id, name, x, y, width, height, props = {}) {
+    const asset = lilyMediaById.get(id);
+    return Collage.photo(asset, ...box(x,y,width,height), {fit:'cover', name, ...props});
   }
 
   function paper(name, color, x, y, width, height, props = {}) {
@@ -32,5 +38,5 @@ export function buildLilyTemplate(recipe, photos) {
     return paper(name,color,(x1+x2-length)/2,(y1+y2-width)/2,length,width,{rotation});
   }
 
-  return recipe.build({photo,paper,text,line});
+  return recipe.build({photo,prop,paper,text,line,sample});
 }
