@@ -201,7 +201,11 @@ export function atelierMarkup(assetRoot) {
             <p id="layer-empty" hidden>导入照片或抠图后，素材会出现在图层中。</p>
           </section>
           <section class="materials" aria-labelledby="material-browser-title">
-            <div class="atelier-pane-heading"><h2 id="material-browser-title">素材盘</h2></div>
+            <div class="atelier-pane-heading"><h2 id="material-browser-title">素材盘</h2>
+              <select id="material-group" aria-label="素材分类">
+                <option value="all">全部素材</option><option value="mine">我的照片</option>
+                <option value="props">抠图道具</option><option value="paper">纸张纹理</option><option value="full">完整照片</option>
+              </select></div>
             <div class="material-list" id="material-list" aria-label="当前可用素材"></div>
             <div class="material-actions">
               <button type="button" class="button compact outline" id="atelier-cutout" aria-expanded="false" aria-controls="cutouts"><svg aria-hidden="true"><use href="#i-cut"/></svg>AI 抠图</button>

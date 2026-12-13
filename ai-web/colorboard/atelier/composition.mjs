@@ -2,10 +2,11 @@ import {studies,anchors,transparentRoles} from './studies.mjs';
 import {editorialParts} from './lily-editorial.mjs';
 import {graphicParts} from './lily-graphic.mjs';
 import {buildLilyTemplate} from './lily-templates.mjs';
-import {lilyPhotoLibrary} from './lily-photo-pack.mjs';
+import {lilyPhotoLibrary,lilyMediaById} from './lily-photo-pack.mjs';
 
 const parts = new Map(Object.entries({...editorialParts,...graphicParts}));
-const props = new Set(lilyPhotoLibrary.map(p=>p.id));
+import {additions} from './journal-stock.mjs';
+const props = new Set([...lilyPhotoLibrary,...additions].map(p=>p.id));
 export function validStudy(plan,photos){
  const ids = new Set(photos.map(p=>p.id));
  if(!plan?.art?.length || !plan.art.every(l=>[l.x,l.y,l.w,l.h,l.rotation].every(Number.isFinite)
@@ -17,8 +18,8 @@ export function compositions(photos,seed,pack=studies){
  const out=[];
  for(const r of pack.records){
   if(!r.enabled || r.count!==photos.length || !r.parts.every(k=>parts.has(k)) ||
-   !r.roles.every(i=>Number.isInteger(i)&&i>=0&&i<photos.length)) continue;
-  const assigned=r.roles.map(i=>photos[i]);
+   !r.roles.every(i=>lilyMediaById.has(i)||(Number.isInteger(i)&&i>=0&&i<photos.length))) continue;
+  const assigned=r.roles.map(i=>lilyMediaById.get(i)??photos[i]);
   if(r.parts.some(k=>assigned[transparentRoles[k]]?.alphaFraction<.02))continue;
   const art=buildLilyTemplate({build:tools=>r.parts.reduce((layers,k)=>{
     const block=parts.get(k)(tools);

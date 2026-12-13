@@ -335,3 +335,18 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+.atelier #material-group {
+  width: auto; max-width: 60%; min-height: 30px; padding-inline: 6px;
+  font: inherit; font-size: 12px; color: inherit; background: var(--white);
+  border: 1px solid var(--line); border-radius: 5px;
+}
+.atelier .stock-title { grid-column: 1/-1; color: var(--muted); font-size: 11px; font-weight: 500; padding-block: 6px 1px; }
+.atelier #material-list .stock-item img { object-fit: contain; width:100%; height:100%; }
+.atelier #material-list .stock-item { min-height:44px; background: var(--soft); }
+.atelier #material-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media(pointer:coarse){.atelier #material-group{min-height:44px}}
+.atelier .materials .atelier-pane-heading { justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.atelier .materials .atelier-pane-heading h2 { white-space: nowrap; }
+.atelier #material-list { grid-auto-rows: max-content; }
+.atelier #material-list .stock-item { height: 54px; aspect-ratio: auto; }

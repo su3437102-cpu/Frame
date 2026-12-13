@@ -37,3 +37,13 @@ disc-photo — Ocrho, https://commons.wikimedia.org/wiki/File:DVD-Video_bottom-s
 vinyl-photo — Evan-Amos, https://commons.wikimedia.org/wiki/File:12in-Vinyl-LP-Record-Angle.jpg
 fern-bright — Joselodos, https://commons.wikimedia.org/wiki/File:Leaves_of_a_green_fern.jpg
 paper-ivory, paper-olive, paper-charcoal, paper-torn — Epicpanda65, https://commons.wikimedia.org/wiki/File:Crumpled_Paper.png
+
+常驻素材盘 · 以下来源同时保留原片和本地提取的透明图层，未生成或重绘主体。
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+white-lily-cc0.jpg / petals.png — THE GOKUL，分离白花并修整透明边缘。https://commons.wikimedia.org/wiki/File:White_lily_flower_view.jpg
+white-dress-meadow-1280.jpg — Larm Rmah，历史 CC0。https://commons.wikimedia.org/wiki/File:Woman_in_a_white_dress_in_a_meadow_(Unsplash).jpg
+night-fern.jpg / night-fern.png — Shyamal，分离蕨叶。https://commons.wikimedia.org/wiki/File:Fern_lighting.jpg
+forest-trail-960.jpg — Lieman Suleimanova。https://commons.wikimedia.org/wiki/File:Morning_Light_Along_a_Forest_Trail.jpg
+notepad-source.jpg / notepad-source.png — Родионъ，公有领域，分离笔记本。https://commons.wikimedia.org/wiki/File:Notepad_on_the_clear_page.JPG
+cd-source.jpg / cd-source.png — DeepSkyBlue，分离盘面，衍生作品沿用 CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/ https://commons.wikimedia.org/wiki/File:CompactDisc.jpg
+earbud-left-cutout.webp / earbud-right-cutout.webp — QWERT2364，单独分离两只耳塞并旋转调色。Copyrighted free use https://commons.wikimedia.org/wiki/File:IpodHeadphones.jpg
