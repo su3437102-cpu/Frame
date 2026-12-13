@@ -5,6 +5,7 @@ import { Renderer } from './renderer.mjs';
 import { JournalArt } from './journal.mjs';
 import { lilyTemplates, buildLilyTemplate } from './lily-templates.mjs';
 import { analyzeJournalPhoto, journalPlans, validatePlan } from './journal-planner.mjs';
+import { createCutoutEngine } from './extract.mjs';
 import { JournalMarks } from './journal-marks.mjs';
 import { LayerTransform } from './layer-transform.mjs';
 import { BrushArt } from './brush.mjs';
@@ -416,6 +417,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('layer-controls').hidden = !current;
     $('layer-controls-empty').hidden = Boolean(current);
     $('layer-replace').hidden = current?.kind !== 'photo';
+    const editableMatte = current?.journalMatte && images.get(current.asset)?.kind === 'cutout';
+    $('journal-mask-row').hidden = !editableMatte;
+    if (editableMatte) $('journal-mask-edge').value = current.alphaEdge || 0;
     $('journal-pattern-row').hidden = current?.kind !== 'mark';
     $('text-path-row').hidden = current?.kind !== 'type';
     if (pathDrawing && (current?.kind !== 'type' || current.hidden)) toggleTextPath(false);
@@ -1554,6 +1558,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   const smartApply = $('journal-smart-apply');
   const smartNext = $('journal-smart-next');
   const smartStatus = $('journal-smart-status');
+  const smartGenerate = $('journal-smart-generate');
+  const smartCutout = $('journal-smart-cutout');
   const smartSources = () => state.uploads.map(id=>images.get(id)).filter(asset=>asset?.uploaded && asset.image);
   let smartDraft;
 
@@ -1562,6 +1568,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const mounts = plan.layers.map(({rect:[x,y,w,h]})=>
       Collage.paper('相纸','#faf7ed',...box([x-4,y-4,w+8,h+8])));
     const photos = plan.layers.map(layer=>Collage.photo(images.get(layer.sourceId),...box(layer.rect),{fit:'contain'}));
+    if (plan.foreground) photos.push(Collage.photo(images.get(plan.foreground.ref),...box(plan.foreground.rect),
+      {journalMatte:true,alphaEdge:0}));
     return {style:smartDesign.id,aspect:'journal',regionCount:1,bg:'#e4ddcf',flat:true,layers:[...mounts,...photos],
       journal:null,montage:null,example:false,journalPlan:plan};
   }
@@ -1573,7 +1581,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     smartPreview.hidden = false;
     smartNext.disabled = plans.length<2;
     smartApply.disabled = false;
-    smartStatus.textContent = plans.length===1 ? '当前照片只有一种合格排版。' : '预览 '+(index+1)+' / '+plans.length;
+    const message = plans.length===1 ? '当前照片只有一种合格排版。' : '预览 '+(index+1)+' / '+plans.length;
+    smartStatus.textContent = smartDraft.fallback ? '主体提取未通过，已按完整照片重新排版。 '+message
+      : plans[index].foreground ? '已添加独立主体图层。 '+message : message;
   }
 
   function clearSmart(message) {
@@ -1582,19 +1592,48 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     smartStatus.textContent = message;
   }
 
-  $('journal-smart-generate').addEventListener('click',async ()=>{
+  smartGenerate.addEventListener('click',async ()=>{
     if (!ready) await loaded;
     if (signal.aborted) return;
     const assets = smartSources();
     if (assets.length<2 || assets.length>5) return clearSmart('请选择含有 2–5 张照片的素材盘。');
+    const tryCutout = smartCutout.checked;
+    smartGenerate.disabled = smartCutout.disabled = true;
+    clearSmart(tryCutout?'正在本机提取主体…':'正在排版…');
     try {
       const photoInfo = assets.map(analyzeJournalPhoto);
-      const plans = journalPlans(photoInfo,crypto.getRandomValues(new Uint32Array(1))[0]);
+      let subject;
+      if (tryCutout) {
+        const controller = new AbortController();
+        try {
+          const engine = createCutoutEngine(AbortSignal.any([signal,controller.signal]));
+          for (const source of assets) {
+            try {
+              const [piece] = await engine.extract(source.image,{strict:true});
+              const ref = nextMaterialId('journal-matte-');
+              await prepareMaterial({id:ref,name:'主体 · '+source.name,kind:'cutout',blob:piece.blob});
+              subject = {id:source.id,ref,aspect:piece.width/piece.height};
+              break;
+            } catch {
+              signal.throwIfAborted();
+            }
+          }
+        } finally { controller.abort(); }
+      }
+      signal.throwIfAborted();
+      if (smartSources().some((asset,i)=>asset!==assets[i]) || smartSources().length!==assets.length) {
+        return clearSmart('照片已变更，请重新生成预览。');
+      }
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+      const plans = journalPlans(photoInfo,seed,{subject});
       if (!plans.length) return clearSmart('这组照片暂时无法生成完整排版。');
-      smartDraft = {assets,photoInfo,plans,index:0};
+      const index = plans.findIndex(plan=>plan.foreground);
+      smartDraft = {assets,photoInfo,plans,index:Math.max(0,index),fallback:tryCutout && index<0};
       showSmart();
     } catch {
-      clearSmart('照片分析失败，请重新生成。');
+      if (!signal.aborted) clearSmart('照片分析失败，请重新生成。');
+    } finally {
+      smartGenerate.disabled = smartCutout.disabled = false;
     }
   });
   smartNext.addEventListener('click',()=>{
@@ -1819,6 +1858,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (layer) edit(() => { updateLayer(layer, 'hidden', !layer.hidden); });
   });
   $('layer-replace').addEventListener('click', pickReplacement);
+  $('journal-mask-edge').addEventListener('change',event=>{
+    const layer = currentLayer();
+    if (!layer?.journalMatte || images.get(layer.asset)?.kind!=='cutout') return;
+    edit(()=>updateLayer(layer,'alphaEdge',event.target.valueAsNumber),'已调整蒙版边缘。');
+  });
   $('layer-image-input').addEventListener('change', replaceLayer);
   function pasteLayer(source) {
     if (!source) return;

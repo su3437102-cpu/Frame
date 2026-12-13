@@ -103,6 +103,7 @@ export function atelierMarkup(assetRoot) {
                 <details class="journal-smart">
                   <summary>摄影手记 · 智能拼贴</summary>
                   <p class="style-note" id="journal-smart-status" role="status">导入或连入 2–5 张照片，即可预览排版。</p>
+                  <label class="journal-smart-cutout"><input type="checkbox" id="journal-smart-cutout"> 尝试提取主体</label>
                   <canvas id="journal-smart-preview" aria-label="智能拼贴预览" hidden></canvas>
                   <div class="journal-smart-actions">
                     <button id="journal-smart-generate" type="button" class="button outline">生成预览</button>
@@ -181,6 +182,9 @@ export function atelierMarkup(assetRoot) {
                   <button type="button" id="text-path-clear" class="text-button" hidden>恢复直排</button>
                 </div>
                 <button id="layer-replace" class="button outline compact layer-replace" type="button" hidden><svg aria-hidden="true"><use href="#i-image"/></svg>替换图片</button>
+                <label id="journal-mask-row" class="color-row" hidden>收紧蒙版边缘
+                  <input id="journal-mask-edge" type="range" min="0" max="125" value="0">
+                </label>
                 <input id="layer-image-input" type="file" accept="image/*" hidden>
               </div>
             </div>

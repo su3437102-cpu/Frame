@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {journalPlans, validatePlan, validateRules} from '../ai-web/colorboard/atelier/journal-planner.mjs';
 import {references, rules} from '../ai-web/colorboard/atelier/journal-rules.mjs';
+import {strongJournalMask} from '../ai-web/colorboard/atelier/extract.mjs';
 
 const inputs = ratios=>ratios.map((aspect,index)=>({id:'p'+index,aspect,detail:index*2}));
 
@@ -38,4 +39,17 @@ test('unsafe JSON and plans dropping photos fail closed',()=>{
     assert(!validatePlan({...valid,layers:[{...valid.layers[0],...change},valid.layers[1]]},photos));
   }
   assert(!validatePlan({...valid,layers:valid.layers.slice(1)},photos));
+});
+
+test('foreground fixture reserves its own bounds and failure generates intact photo plans',()=>{
+  const photos=inputs([1.5,.8]);
+  const [base] = journalPlans(photos,22);
+  const subject={id:'p1',ref:'fixture-alpha',aspect:.8};
+  const foreground=journalPlans(photos,22,{subject}).find(plan=>plan.foreground);
+  assert(foreground && validatePlan(foreground,photos));
+  assert(!validatePlan({...foreground,foreground:{...foreground.foreground,rotation:24}},photos));
+  assert(!validatePlan({...foreground,foreground:{...foreground.foreground,rect:foreground.layers[0].rect}},photos));
+  assert(!base.foreground && base.layers.length===2 && validatePlan(base,photos));
+  assert(!strongJournalMask(new Float32Array(200).fill(.5)));
+  assert(strongJournalMask(new Float32Array(200).fill(.95,0,75)));
 });

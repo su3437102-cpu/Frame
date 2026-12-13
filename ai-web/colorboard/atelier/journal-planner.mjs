@@ -1,7 +1,7 @@
 import {references, rules} from './journal-rules.mjs';
 
 const width = 900, height = 1200;
-const primitives = ['lead','axis','stagger'];
+const primitives = ['lead','axis','stagger','foreground'];
 const allowed = ['id','source','enabled','primitive','min','max','weight','orientation'];
 
 export function validateRules(library, pack) {
@@ -66,10 +66,19 @@ export function validatePlan(plan, photos) {
     used.add(layer.sourceId);
     order.add(layer.z);
   }
-  return plan.layers.every((a,index)=>plan.layers.slice(index+1).every(b=>{
+  const disjoint=(a,b)=>{
     const [x,y,w,h]=a.rect, [u,v,s,t]=b.rect;
     return x+w<=u+.001 || u+s<=x+.001 || y+h<=v+.001 || v+t<=y+.001;
-  }));
+  };
+  if (plan.foreground) {
+    const {sourceId,ref,rect,rotation,z}=plan.foreground;
+    if (!ids.has(sourceId) || typeof ref!=='string' || !ref || rotation!==0 || !Number.isInteger(z) ||
+        z<=Math.max(...order) || rect?.length!==4 || !rect.every(Number.isFinite)) return false;
+    const [x,y,w,h]=rect;
+    if (x<0 || y<0 || w<=0 || h<=0 || x+w>width || y+h>height ||
+        !plan.layers.every(layer=>disjoint(layer,plan.foreground))) return false;
+  }
+  return plan.layers.every((a,index)=>plan.layers.slice(index+1).every(b=>disjoint(a,b)));
 }
 
 function arrange(photos, primitive) {
@@ -102,7 +111,7 @@ function random(seed, key) {
   return ((value ^ value>>>16)>>>0)/4294967296;
 }
 
-export function journalPlans(photos, seed, {library=references, pack=rules}={}) {
+export function journalPlans(photos, seed, {library=references, pack=rules, subject}={}) {
   validateRules(library,pack);
   if (photos.length<2 || photos.length>5 || new Set(photos.map(p=>p.id)).size!==photos.length ||
       photos.some(p=>typeof p.id!=='string' || !Number.isFinite(p.aspect) || p.aspect<=0) ||
@@ -113,17 +122,21 @@ export function journalPlans(photos, seed, {library=references, pack=rules}={}) 
   const enabled = new Set(library.records.filter(record=>record.enabled).map(record=>record.id));
   const seen = new Set();
   return pack.items.filter(rule=>rule.enabled && enabled.has(rule.source) && photos.length>=rule.min &&
-      photos.length<=rule.max && (!rule.orientation || photos.every(photo=>
+      photos.length<=rule.max && (rule.primitive!=='foreground' || subject) && (!rule.orientation || photos.every(photo=>
         rule.orientation==='portrait'?photo.aspect<1:photo.aspect>=1)))
     .map(rule=>{
-      const layers = arrange(rule.primitive==='axis'?photos:ordered,rule.primitive);
+      const foreground = rule.primitive==='foreground' && subject;
+      let layers = arrange(rule.primitive==='axis'?photos:ordered,foreground?'lead':rule.primitive);
+      const extra = foreground ? {foreground:{...fit(subject,[305,840,290,295],'foreground',layers.length),
+        ref:subject.ref}} : {};
+      if (foreground) layers = layers.map(layer=>({...layer,rect:layer.rect.map((n,i)=>i===0?135+n*.7:n*.7)}));
       const fill = layers.reduce((sum,{rect})=>sum+rect[2]*rect[3],0)/(width*height);
       return {schema:1, analyzer:1, references:library.version, rules:pack.version, seed,
-        rule:rule.id, layers, score:fill + .18*rule.weight + (similar && rule.primitive==='axis'?.32:0) +
+        rule:rule.id, layers, ...extra, score:fill + .18*rule.weight + (similar && rule.primitive==='axis'?.32:0) +
           .55*random(seed,rule.id)};
     }).sort((a,b)=>b.score-a.score || a.rule.localeCompare(b.rule))
     .filter(plan=>{
-      const signature=JSON.stringify(plan.layers);
+      const signature=JSON.stringify([plan.layers,plan.foreground]);
       if (seen.has(signature) || !validatePlan(plan,photos)) return false;
       seen.add(signature);
       return true;

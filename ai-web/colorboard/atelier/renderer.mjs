@@ -114,6 +114,29 @@ export const Renderer = (() => {
     ];
   }
 
+  const edgeCache = new WeakMap();
+  function alphaEdge(layer) {
+    return layer.journalMatte ? Math.round(Math.max(0,Math.min(125,Number(layer.alphaEdge)||0))) : 0;
+  }
+
+  function matteImage(image, edge) {
+    if (!edge) return image;
+    const cached = edgeCache.get(image);
+    if (cached?.edge===edge) return cached.canvas;
+    const canvas = document.createElement('canvas');
+    canvas.width=image.naturalWidth || image.width;
+    canvas.height=image.naturalHeight || image.height;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(image,0,0);
+    const rgba=ctx.getImageData(0,0,canvas.width,canvas.height);
+    for (let i=3;i<rgba.data.length;i+=4) {
+      rgba.data[i]=(rgba.data[i]-edge)*255/(255-edge);
+    }
+    ctx.putImageData(rgba,0,0);
+    edgeCache.set(image,{edge,canvas});
+    return canvas;
+  }
+
   function drawPhoto(ctx, image, layer, w, h) {
     if (!image) return;
     const [dw, dh] = photoDimensions(image, layer, w, h);
@@ -126,7 +149,7 @@ export const Renderer = (() => {
       ctx.filter = (tone === 'none' ? '' : tone + ' ') + 'blur(' + radius + 'px)';
     } else ctx.filter = tone;
     const [dx, dy] = photoOffset(layer, dw, dh, w, h);
-    ctx.drawImage(image, dx - dw / 2, dy - dh / 2, dw, dh);
+    ctx.drawImage(matteImage(image,alphaEdge(layer)), dx - dw / 2, dy - dh / 2, dw, dh);
     ctx.filter = 'none';
   }
 
@@ -457,7 +480,9 @@ export const Renderer = (() => {
       const [offsetX, offsetY] = photoOffset(layer, dw, dh, box.contentW, box.contentH);
       const ax = Math.floor(((localX - offsetX) / dw + .5) * aw);
       const ay = Math.floor(((localY - offsetY) / dh + .5) * ah);
-      return ax >= 0 && ax < aw && ay >= 0 && ay < ah && pixels[(ay * aw + ax) * 4 + 3] >= 28;
+      const edge = alphaEdge(layer);
+      return ax >= 0 && ax < aw && ay >= 0 && ay < ah &&
+        pixels[(ay * aw + ax) * 4 + 3] >= edge + 28*(255-edge)/255;
     });
   }
 

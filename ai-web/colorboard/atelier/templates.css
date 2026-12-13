@@ -328,3 +328,4 @@
 .journal-smart canvas[hidden] { display: none; }
 .journal-smart-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .journal-smart-actions button { min-height: 44px; }
+.journal-smart-cutout { display: flex; align-items: center; gap: 8px; min-height: 44px; }

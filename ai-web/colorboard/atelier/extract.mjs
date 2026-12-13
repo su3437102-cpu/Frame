@@ -281,7 +281,7 @@ export function createCutoutEngine(signal) {
     return output;
   }
 
-  async function extract(image, {onProgress = () => {}} = {}) {
+  async function extract(image, {onProgress = () => {}, strict = false} = {}) {
     const iw = image.naturalWidth || image.width;
     const ih = image.naturalHeight || image.height;
     if (!iw || !ih) throw new Error('无法读取图片尺寸。');
@@ -300,11 +300,14 @@ export function createCutoutEngine(signal) {
       onProgress(.2);
       let model;
       try {
-        model = normalize(await modelMask(pixels));
-      } catch {
+        const prediction = await modelMask(pixels);
+        if (strict && !strongJournalMask(prediction)) throw new Error('主体轮廓不够清晰。');
+        model = normalize(prediction);
+      } catch (error) {
+        if (strict) throw error;
         inferenceFailed = true;
       }
-      mask = useBackdrop(model, plainBackdrop(pixels));
+      mask = strict ? model : useBackdrop(model, plainBackdrop(pixels));
     }
     onProgress(.65);
     if (!mask) {
@@ -319,6 +322,8 @@ export function createCutoutEngine(signal) {
       group.area >= minArea && group.area < PIXELS * (alpha ? 1 : .97) &&
       group.r - group.x >= 3 && group.b - group.y >= 3
     ).slice(0, MAX_ELEMENTS);
+    if (strict && (regions.length !== 1 || regions[0].x < 3 || regions[0].y < 3 ||
+        regions[0].r >= SIDE-3 || regions[0].b >= SIDE-3)) throw new Error('主体不完整或有多个前景。');
     extendEdges(labels, new Set(regions.map(region => region.id)), mask, Boolean(alpha));
 
     const elements = [];
@@ -335,4 +340,16 @@ export function createCutoutEngine(signal) {
 
   signal.addEventListener('abort', () => stopWorker(signal.reason), {once: true});
   return {extract};
+}
+
+export function strongJournalMask(mask) {
+  if (!mask?.length) return false;
+  let foreground = 0, background = 0, ambiguous = 0;
+  for (const value of mask) {
+    if (!Number.isFinite(value)) return false;
+    if (value >= .8) foreground++;
+    else if (value <= .2) background++;
+    else ambiguous++;
+  }
+  return foreground/mask.length >= .045 && background/mask.length >= .16 && ambiguous/mask.length <= .20;
 }
