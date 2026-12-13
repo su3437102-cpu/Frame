@@ -4,6 +4,7 @@ import { CollageTemplates } from './templates.mjs';
 import { Renderer } from './renderer.mjs';
 import { JournalArt } from './journal.mjs';
 import { lilyTemplates, buildLilyTemplate } from './lily-templates.mjs';
+import { analyzeJournalPhoto, journalPlans, validatePlan } from './journal-planner.mjs';
 import { JournalMarks } from './journal-marks.mjs';
 import { LayerTransform } from './layer-transform.mjs';
 import { BrushArt } from './brush.mjs';
@@ -17,7 +18,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   const $ = id => root.getElementById(id);
   const stage = $('stage');
   const canvas = $('canvas');
-  const designs = [...Collage.designs, ...CollageTemplates.byId.values(), JournalArt.design, ...lilyTemplates];
+  const smartDesign = {id:'journal-smart', title:'摄影手记 · 智能拼贴', group:'journal', action:'编辑照片图层'};
+  const designs = [...Collage.designs, ...CollageTemplates.byId.values(), JournalArt.design, ...lilyTemplates, smartDesign];
   const library = [...Collage.library, ...CollageTemplates.library, ...JournalArt.library];
   const styleById = new Map(designs.map(design => [design.id, design]));
   const images = new Map();
@@ -709,7 +711,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         showTab('layers');
         return;
       }
-      const design = styleById.get(state.journal ? 'field-notes' : state.style);
+      const design = styleById.get(state.journal ? 'field-notes' : state.style === smartDesign.id ? 'dada' : state.style);
       state.style = design.id;
       state.journal = null;
       state.uploads = ids;
@@ -1548,6 +1550,71 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }
   }
 
+  const smartPreview = $('journal-smart-preview');
+  const smartApply = $('journal-smart-apply');
+  const smartNext = $('journal-smart-next');
+  const smartStatus = $('journal-smart-status');
+  const smartSources = () => state.uploads.map(id=>images.get(id)).filter(asset=>asset?.uploaded && asset.image);
+  let smartDraft;
+
+  function smartScene(plan) {
+    const box = ([x,y,w,h])=>[(x+w/2)/.75,(y+h/2)/1.5,w/.75,h/.75];
+    const mounts = plan.layers.map(({rect:[x,y,w,h]})=>
+      Collage.paper('相纸','#faf7ed',...box([x-4,y-4,w+8,h+8])));
+    const photos = plan.layers.map(layer=>Collage.photo(images.get(layer.sourceId),...box(layer.rect),{fit:'contain'}));
+    return {style:smartDesign.id,aspect:'journal',regionCount:1,bg:'#e4ddcf',flat:true,layers:[...mounts,...photos],
+      journal:null,montage:null,example:false,journalPlan:plan};
+  }
+
+  function showSmart() {
+    const {plans,index} = smartDraft;
+    smartDraft.scene = smartScene(plans[index]);
+    Renderer.paint(smartPreview,smartDraft.scene,images,{ratio:.3});
+    smartPreview.hidden = false;
+    smartNext.disabled = plans.length<2;
+    smartApply.disabled = false;
+    smartStatus.textContent = plans.length===1 ? '当前照片只有一种合格排版。' : '预览 '+(index+1)+' / '+plans.length;
+  }
+
+  function clearSmart(message) {
+    smartDraft = undefined;
+    smartPreview.hidden = smartApply.disabled = smartNext.disabled = true;
+    smartStatus.textContent = message;
+  }
+
+  $('journal-smart-generate').addEventListener('click',async ()=>{
+    if (!ready) await loaded;
+    if (signal.aborted) return;
+    const assets = smartSources();
+    if (assets.length<2 || assets.length>5) return clearSmart('请选择含有 2–5 张照片的素材盘。');
+    try {
+      const photoInfo = assets.map(analyzeJournalPhoto);
+      const plans = journalPlans(photoInfo,crypto.getRandomValues(new Uint32Array(1))[0]);
+      if (!plans.length) return clearSmart('这组照片暂时无法生成完整排版。');
+      smartDraft = {assets,photoInfo,plans,index:0};
+      showSmart();
+    } catch {
+      clearSmart('照片分析失败，请重新生成。');
+    }
+  });
+  smartNext.addEventListener('click',()=>{
+    smartDraft.index = (smartDraft.index+1)%smartDraft.plans.length;
+    showSmart();
+  });
+  smartApply.addEventListener('click',()=>{
+    if (!smartDraft) return;
+    const current = smartSources();
+    const {assets,photoInfo,scene} = smartDraft;
+    if (assets.length!==current.length || assets.some((asset,i)=>asset!==current[i]) ||
+        !validatePlan(scene.journalPlan,photoInfo)) return clearSmart('照片已变更，请重新生成预览。');
+    edit(()=>{
+      state = {...state,...structuredClone(scene)};
+      selectedId = null;
+      showTab('layers');
+    },'已套用智能拼贴。');
+    showStudio();
+  });
+
   function pickTemplate(id, journal = false) {
     pickedTemplate = {id, journal};
     for (const button of root.querySelectorAll('#template-choices button')) {
@@ -1724,7 +1791,12 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     edit(() => { state.regionCount = Number(event.target.value); });
   });
   $('restore').addEventListener('click', resetExample);
-  $('remix').addEventListener('click', () => applyDesign(state.style, true));
+  $('remix').addEventListener('click', () => {
+    if (state.style !== smartDesign.id) return applyDesign(state.style, true);
+    showTab('compose');
+    $('journal-smart-generate').closest('details').open = true;
+    $('journal-smart-generate').focus();
+  });
   $('variation').addEventListener('input', updateVariation);
   $('variation').title = '改变下一次重组构图的幅度';
   for (const name of inspectorTabs) $('tab-' + name).addEventListener('click', () => showTab(name));

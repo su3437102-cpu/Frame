@@ -318,3 +318,13 @@
 #layer-text {
   resize: vertical;
 }
+.journal-smart {
+  margin-block: 12px;
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+}
+.journal-smart summary { cursor: pointer; min-height: 44px; padding-block: 10px; }
+.journal-smart canvas { display: block; margin: 0 auto 10px; width: min(100%, 190px); height: auto; }
+.journal-smart canvas[hidden] { display: none; }
+.journal-smart-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.journal-smart-actions button { min-height: 44px; }

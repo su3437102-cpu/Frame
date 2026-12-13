@@ -100,6 +100,16 @@ export function atelierMarkup(assetRoot) {
                   <button type="button" class="button compact outline" data-filter="art" aria-pressed="false">艺术拼贴</button>
                   <button type="button" class="button compact outline" data-filter="film" aria-pressed="false">胶片边框</button>
                 </div>
+                <details class="journal-smart">
+                  <summary>摄影手记 · 智能拼贴</summary>
+                  <p class="style-note" id="journal-smart-status" role="status">导入或连入 2–5 张照片，即可预览排版。</p>
+                  <canvas id="journal-smart-preview" aria-label="智能拼贴预览" hidden></canvas>
+                  <div class="journal-smart-actions">
+                    <button id="journal-smart-generate" type="button" class="button outline">生成预览</button>
+                    <button id="journal-smart-next" type="button" class="button outline" disabled>换一版</button>
+                    <button id="journal-smart-apply" type="button" class="button primary" disabled>套用智能拼贴</button>
+                  </div>
+                </details>
                 <div id="template-choices" data-filter="all"><ul aria-label="模板"></ul></div>
                 <p id="template-guide" class="style-note" role="status" hidden></p>
                 <button id="apply-picked-template" class="button primary" type="button" disabled>套用模板</button>
