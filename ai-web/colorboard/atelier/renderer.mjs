@@ -146,14 +146,20 @@ export const Renderer = (() => {
     if(!uv||!image)return image;
     if(!Array.isArray(uv)||uv.length!==4||!uv.every(x=>Number.isFinite(x)&&x>=0&&x<=1))return image;
     const [x,y,w,h]=uv;
-    if(!w||!h||x+w>1||y+h>1||(w===1&&h===1))return image;
+    if(!w||!h||x+w>1||y+h>1||(w===1&&h===1&&!l.cutPath))return image;
     let crops=windows.get(image);
     if(!crops)windows.set(image,crops=new Map());
-    const id=uv.join();
+    const id=uv.join()+JSON.stringify(l.cutPath||[]);
     if(!crops.has(id)){
       const c=document.createElement('canvas');
       c.width=Math.max(1,Math.round(w*image.width));c.height=Math.max(1,Math.round(h*image.height));
-      c.getContext('2d').drawImage(image,x*image.width,y*image.height,w*image.width,h*image.height,0,0,c.width,c.height);
+      const pen=c.getContext('2d');
+      if(Array.isArray(l.cutPath)&&l.cutPath.length>=3){
+        pen.beginPath();
+        for(const [u,v] of l.cutPath)pen.lineTo(u*c.width,v*c.height);
+        pen.closePath();pen.clip();
+      }
+      pen.drawImage(image,x*image.width,y*image.height,w*image.width,h*image.height,0,0,c.width,c.height);
       crops.set(id,c);
     }
     return crops.get(id);

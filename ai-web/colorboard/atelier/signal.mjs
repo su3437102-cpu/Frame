@@ -5,12 +5,12 @@ const norm=(n,max=100)=>Math.max(0,Math.min(max,Number(n)||0));
 const noise=n=>((Math.imul(n ^ (n>>>13),1597334677)>>>0)%997)/997;
 
 // The mask is built in source coordinates. Gaps between glyphs show the layer below.
-export function region(y,mode,amount,row){
+export function region(y,mode,amount,row,rough=50){
   const t=norm(amount)/100;
   if(mode==='all')return [0,1];
-  const ripple=(noise(row*57)-.5)*.13+.048*Math.sin(y*24);
+  const ripple=((noise(row*57)-.5)*.13+.048*Math.sin(y*24))*rough/50;
   if(mode==='band')return [0,Math.abs(y-.59+ripple*.35)<t*.5?1:0];
-  const depth=Math.min(1,Math.max(0,t*(.86+.27*Math.cos(y*9+.7))+ripple));
+  const depth=Math.min(1,Math.max(0,t*(.86+.27*rough/50*Math.cos(y*9+.7))+ripple));
   return mode==='left'?[0,depth]:[1-depth,1];
 }
 
@@ -23,7 +23,7 @@ const alphabet=[
 ];
 let paths;
 function grid(image,l){
-  const key=[l.asciiMode,l.asciiAmount,l.asciiDensity].join('/');
+  const key=[l.asciiMode,l.asciiAmount,l.asciiDensity,l.asciiRough,l.asciiFeather].join('/');
   const old=grids.get(image);
   if(old?.key===key)return old;
   const unit=Math.max(image.width,image.height)/(62+norm(l.asciiDensity??68)*1.52);
@@ -33,12 +33,27 @@ function grid(image,l){
   ctx.imageSmoothingQuality='high';
   ctx.drawImage(image,0,0,w,h);
   const data=ctx.getImageData(0,0,w,h).data,cut=new Path2D(),cells=[];
-  for(let y=0;y<h;y++){
-    const [a,b]=region((y+.5)/h,l.asciiMode,l.asciiAmount??42,y);
-    const from=Math.round(a*w),end=Math.round(b*w);
-    if(end<=from)continue;
-    cut.rect(from,y,end-from,1);
-    for(let x=from;x<end;x++){
+  // Feather by varying replacement coverage, never overlay a second exposure.
+  const vertical=['top','bottom'].includes(l.asciiMode);
+  const mode=vertical?(l.asciiMode==='top'?'left':'right'):l.asciiMode;
+  const rows=vertical?w:h,cols=vertical?h:w;
+  const fade=mode==='all'?0:norm(l.asciiFeather)*.003;
+  for(let row=0;row<rows;row++){
+    const [a,b]=region((row+.5)/rows,mode,l.asciiAmount??42,row,norm(l.asciiRough??50));
+    if(a===b && !(mode==='band'&&fade))continue;
+    let start=-1;
+    const flush=end=>{
+      if(start<0)return;
+      if(vertical)cut.rect(row,start,1,end-start);
+      else cut.rect(start,row,end-start,1);
+      start=-1;
+    };
+    for(let col=0;col<cols;col++){
+      const t=(col+.5)/cols;
+      const distance=mode==='left'?b-t:mode==='band'?(l.asciiAmount??42)/200-Math.abs((row+.5)/rows-.59+((noise(row*57)-.5)*.13+.048*Math.sin((row+.5)/rows*24))*norm(l.asciiRough??50)/50*.35):t-a;
+      if(fade ? distance<fade*(noise(row*173+col*7)-.5) : t<a||t>=b){flush(col);continue;}
+      const x=vertical?row:col,y=vertical?col:row;
+      if(start<0)start=col;
       const i=(y*w+x)*4,alpha=data[i+3];
       if(alpha<12)continue;
       const r=data[i],g=data[i+1],blue=data[i+2];
@@ -48,6 +63,7 @@ function grid(image,l){
       const color=(v)=>Math.min(255,Math.round(v*1.23+7));
       cells.push({x,y,symbol,r,g,blue,ink:'rgba('+color(r)+','+color(g)+','+color(blue)+','+alpha/255+')'});
     }
+    flush(cols);
   }
   const result={key,w,h,cut,cells};grids.set(image,result);return result;
 }

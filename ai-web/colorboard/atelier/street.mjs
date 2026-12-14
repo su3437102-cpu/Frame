@@ -1,3 +1,4 @@
+import {soloPlan,cityTheme} from './solo.mjs';
 import {Collage} from './artwork.mjs';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -92,4 +93,79 @@ export function streetPlan(source,aspect,analysis,seed){
   type('Passage',[43,1082,296,79],{mono:false,fineTitle:true});
   type('01    /    02    /    03',[564,1110,281,20],{opacity:73});
   return {schema:2,rule:'single-subject',version:2,theme:'city',source,seed,points:structuredClone(points),details,extras,seams,art};
+}
+
+
+// Track the first sustained transition below the local sky colour.
+function horizon(image){
+  const c=document.createElement('canvas'),w=c.width=192,h=c.height=160;
+  const g=c.getContext('2d');g.drawImage(image,0,0,w,h);
+  const p=g.getImageData(0,0,w,h).data;
+  const points=[];
+  let last=0;
+  for(let x=0;x<w;x++){
+    let y=4;
+    for(;y<h*.63;y++){
+      const i=4*(y*w+x),j=x*4;
+      if(Math.abs(p[i]-p[j])+Math.abs(p[i+1]-p[j+1])+Math.abs(p[i+2]-p[j+2])>126)break;
+    }
+    last=x?Math.min(last+14,Math.max(last-14,y)):y;
+    points.push([x/(w-1),last/h]);
+  }
+  const smooth=points.map(([x],i)=>{
+    const near=points.slice(Math.max(0,i-3),i+4);
+    return [x,near.reduce((sum,p)=>sum+p[1],0)/near.length];
+  });
+  return [...smooth,[1,1],[0,1]];
+}
+
+export function cityFragments(source,analysis,seed,kit){
+  const plan=soloPlan(cityTheme,source.id,1,seed);
+  const view=streetPlan(source.id,source.image.width/source.image.height,analysis,seed);
+  const panes=plan.art.filter(l=>l.windowUV);
+  const aux=plan.art.find(l=>l.soloAux);
+  const frame=(l,asset,uv,cutPath)=>{
+    Object.assign(l,{asset:asset.id,windowUV:uv,cutPath,fit:'contain',tone:'original'});
+  };
+  const box=(l,x,y,w,h)=>Object.assign(l,{x:x/.75,y:y/1.5,w:w/.75,h:h/.75});
+  const [top,right,foot,main,detail,strip]=panes;
+  const path=horizon(source.image);
+  frame(main,source,[0,0,1,1],path);
+  frame(top,source,[0,0,1,1],path);
+  frame(aux,source,view.details[0]);
+  frame(detail,source,view.details[1]);
+  frame(strip,source,view.extras[1]);
+  frame(foot,source,view.details[2]);
+  Object.assign(detail,{asciiEdge:true,asciiMode:['right','bottom','left','top'][(seed+2)%4],asciiDensity:89,asciiFeather:54,asciiAmount:27,split:33});
+  if(kit){
+    // Explicit three-exposure study. Contours are relative to each original crop.
+    const [sea,street,rail]=kit;
+    const piece=(l,name,asset,W,H,[x,y,w,h],points)=>{
+      frame(l,asset,[x/W,y/H,w/W,h/H],points.map(([u,v])=>[(u-x)/w,(v-y)/h]));
+      l.name=name;
+    };
+    const ridge=[[0,400],[187,319],[366,235],[488,187],[586,155],[647,118],[675,124],[759,173],[834,230],[834,485],[0,485]];
+    piece(top,'山脊 · 错版',rail,1200,1500,[0,118,834,367],ridge);
+    piece(main,'主体 · 全貌',rail,1200,1500,[0,118,834,367],ridge);
+    const train=[[561,1265],[663,1212],[856,1171],[891,1151],[963,1147],[932,1165],[1020,1183],[1026,1206],[1026,1360],[976,1401],[561,1313]];
+    piece(foot,'列车 · 车身',rail,1200,1500,[561,1147,465,254],train);
+    piece(detail,'车窗 · 移位',rail,1200,1500,[712,1195,178,152],[[712,1208],[840,1195],[890,1195],[890,1347],[712,1323]]);
+    piece(strip,'街角 · 竖牌',street,736,1081,[44,190,77,286],[[44,190],[118,191],[121,474],[48,476]]);
+    piece(right,'海边 · 绿灯',sea,1187,1984,[895,1096,140,231],[[896,1112],[946,1111],[946,1198],[953,1198],[953,1106],[980,1106],[980,1199],[1005,1200],[1006,1096],[1031,1096],[1030,1327],[1006,1327],[1006,1208],[919,1208],[916,1195],[901,1193]]);
+    piece(aux,'辅助 · 站钟',rail,1200,1500,[840,210,125,276],Array.from({length:49},(_,i)=>[903+61*Math.cos(1.48-i*6.1/48),271+60*Math.sin(1.48-i*6.1/48)]).concat([[894,486],[910,486]]));
+    Object.assign(aux,{rotation:0,opacity:100});
+    plan.art.splice(plan.art.indexOf(right),1);
+    plan.art.splice(plan.art.indexOf(strip),0,right);
+    const mirror=seed%3===1;
+    const set=(l,x,y,w,h)=>box(l,mirror?900-x:x,y,w,h);
+    set(top,559,230,595,264);set(main,396,487,736,330);
+    set(foot,467,785,604,330);set(right,756,512,136,230);
+    set(strip,185,638,89,330);set(aux,202,261,116,257);
+    set(detail,seed%3===2?410:530,720,246,210);
+    Object.assign(foot,{opacity:100,split:38});
+    plan.art.splice(plan.art.indexOf(foot),1);plan.art.splice(plan.art.indexOf(detail),0,foot);
+    plan.art.find(l=>l.fineTitle).text='FUJI';
+    plan.kit=kit.map(a=>a.id);
+  }
+  return {...plan,version:3,details:view.details,extras:view.extras};
 }

@@ -1,4 +1,4 @@
-import {inspectStreet,streetPlan,arrangements} from './street.mjs';
+import {inspectStreet,cityFragments} from './street.mjs';
 import {cityTheme} from './solo.mjs';
 import {subjects,soloPlan} from './solo.mjs';
 import {bloomPlan} from './bloom.mjs';
@@ -118,7 +118,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     });
   }
 
-  const signalDefaults={asciiAmount:42,asciiDensity:68,trail:0,echo:0,split:0};
+  const signalDefaults={asciiRough:50,asciiFeather:0,asciiAmount:42,asciiDensity:68,trail:0,echo:0,split:0};
   function currentLayer() {
     return state.layers.find(layer => layer.id === selectedId);
   }
@@ -477,7 +477,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       $('stock-ascii').checked=!!current.asciiEdge;
       $('signal-grid').hidden=!current.asciiEdge;
       $('asciiMode').value=current.asciiMode||'right';
-      $('row-asciiAmount').hidden=current.asciiMode==='all';
+      for(const key of ['asciiAmount','asciiFeather','asciiRough'])$('row-'+key).hidden=current.asciiMode==='all';
       $('reverseTrail').checked=!!current.reverseTrail;
       for(const [id,fallback] of Object.entries(signalDefaults)){
         $(id).value=current[id]??fallback;
@@ -1980,6 +1980,21 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   })();
 
   const solo=$('solo'), picker=$('solo-source'), proof=$('solo-preview'), applySolo=$('solo-apply');
+  let cityKit;
+  $('city-load').onclick=()=>$('city-files').click();
+  $('city-files').onchange=async e=>{
+    const files=[...e.target.files];e.target.value='';
+    soloReset('正在读取三张原片…');
+    if(files.length!==3||files.some(f=>f.size>32*1024*1024)||state.uploads.length+3>MAX_UPLOADS)return soloReset('请选择三张 32 MB 以内的照片，保留三个素材位。');
+    const task=job=new AbortController();
+    try{
+      const kit=await Promise.all(files.map(file=>prepareMaterial({id:nextMaterialId('solo-photo-'),name:file.name,kind:'source',blob:file})));
+      if(task.signal.aborted||signal.aborted)return;
+      kit.sort((a,b)=>a.image.width/a.image.height-b.image.width/b.image.height);
+      if(kit.some(({image},i)=>Math.abs(image.width/image.height-[.598,.681,.8][i])>.012))return soloReset('请按海边、街角、山与列车三联图顺序导入原图。');
+      cityKit=kit;localPhoto=kit[2];layoutSeed=0;populateSolo(localPhoto.id);previewSolo();
+    }catch{if(!task.signal.aborted)soloReset('三联原片读取失败。')}
+  };
   const extracted=new WeakMap();
   let theme=subjects[0],soloScene,localPhoto,job;
   $('solo-credit').href=assetRoot+'lily-real/SOURCES.txt';
@@ -2099,6 +2114,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const selected=theme;
     const original=images.get(picker.value);
     const city=selected.key==='city';
+    $('city-kit').hidden=!city;
+    const kit=city&&cityKit?.[2]===original?cityKit:null;
     try{
       await loadAssets([selected.accent,original?.id||selected.sample]);
       cancel.throwIfAborted();
@@ -2118,16 +2135,17 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(!source?.image||!images.get(selected.accent)?.image)throw Error();
       const aspect=source.image.width/source.image.height;
       if(city&&!streetSources.has(source))streetSources.set(source,inspectStreet(source.image));
-      const plan=city?streetPlan(source.id,aspect,streetSources.get(source),layoutSeed):soloPlan(selected,source.id,aspect,layoutSeed);
+      const plan=city?cityFragments(source,streetSources.get(source),layoutSeed,kit):soloPlan(selected,source.id,aspect,layoutSeed);
       await loadArtworkFonts(plan.art);
       cancel.throwIfAborted();
       const scene=smartScene(plan);
       Renderer.paint(proof,scene,images,{ratio:.6});
-      soloScene={scene,original};
+      soloScene={scene,original,kit};
       proof.hidden=applySolo.disabled=nextSolo.disabled=false;
       if(city){
+        if(kit){$('solo-status').textContent='富士山 · 山脊、列车、站钟、招牌与海边信号灯';return;}
         $('solo-focus').hidden=false;drawMap(source);
-        $('solo-status').textContent=arrangements[layoutSeed%3]+' · 选择取景编号后点原图调整。';return;
+        $('solo-status').textContent=['城市切片','镜像错落','近景移位'][layoutSeed%3]+' · 选择取景编号后点原图调整。';return;
       }
       $('solo-status').textContent=original?'取面积最大的前景，请检查轮廓后套用。':'内置样片 · 可替换为你的照片';
     }catch{
@@ -2180,6 +2198,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(original!==localPhoto||uploads.length>=MAX_UPLOADS)return soloReset('素材已变更，请重新选择。');
       uploads.push(original.id);
     }
+    for(const a of soloScene.kit||[])if(!uploads.includes(a.id))uploads.push(a.id);
+    if(uploads.length>MAX_UPLOADS)return soloReset('素材位不足。');
     edit(()=>{
       state={...state,...structuredClone(scene),uploads};
       selectedId=state.layers.find(l=>l.name==='主体 · 全貌')?.id;
@@ -2245,6 +2265,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     };
     input.onchange=input.onblur=finishFilter;
   }
+  $('ascii-reroll').onclick=()=>{
+    $('asciiMode').value='random';
+    $('asciiMode').dispatchEvent(new Event('change'));
+  };
   for(const id of ['stock-edge','stock-ascii','asciiMode','reverseTrail'])$(id).onchange=()=>{
     const l=currentLayer();
     if(l?.kind!=='photo')return;
@@ -2252,7 +2276,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(id==='stock-edge')l.paperEdge=$(id).valueAsNumber;
       else {
         l.signalVersion=1;
-        if(id==='asciiMode')l.asciiMode=$(id).value;
+        if(id==='asciiMode')l.asciiMode=$(id).value==='random'?randomItem(['left','right','top','bottom'].filter(d=>d!==(l.asciiMode||'right'))):$(id).value;
         else l[id==='stock-ascii'?'asciiEdge':id]=$(id).checked;
       }
     });

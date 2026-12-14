@@ -26,6 +26,6 @@ test('each subject retains its main image across three distinct arrangements',()
     const centres=plans.map(p=>p.art.find(l=>l.name==='主体 · 全貌'));
     assert.equal(new Set(centres.map(l=>l.x)).size,3);
     assert.ok(centres.every(l=>l.asset==='source'&&!l.asciiEdge));
-    assert.ok(plans.every(p=>p.art.some(l=>l.soloAux)&&p.art.filter(l=>l.asciiEdge).length===1));
+    assert.ok(plans.every(p=>p.art.some(l=>l.soloAux)&&p.art.filter(l=>l.asciiEdge&&l.asciiFeather>0).length===2));
   }
 });

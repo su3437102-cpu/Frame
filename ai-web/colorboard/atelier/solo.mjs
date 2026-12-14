@@ -2,7 +2,7 @@ import {Collage} from './artwork.mjs';
 
 const stock=id=>'journal-stock-solo-'+id+'.webp';
 const specimen=id=>'journal-stock-specimen-'+id+'.webp';
-export const cityTheme={key:'city',name:'建筑',sample:'city-street',accent:'city-church'};
+export const cityTheme={key:'city',name:'建筑',title:'CITY',note:'Street signs\npassing light\ncity fragments',tilt:0,sample:'city-street',accent:'city-church'};
 export const subjects=[
   {key:'flower',name:'花朵',title:'BLOOM',sample:specimen('B'),accent:specimen('D'),note:'Petal folds\nsoft light\nlate spring',tilt:-19},
   {key:'cloud',name:'云彩',title:'CLOUD',sample:stock('cloud'),accent:stock('moon'),note:'Water vapour\nwind field\nblue hour',tilt:0},
@@ -27,7 +27,7 @@ export function soloPlan(theme,source,aspect,seed=0){
   paper('墨黑底纸',[450,600,900,1200],{},'#050608');
   frame([148,219,174,254]);frame([742,153,135,193]);
   frame([538,1102,446,105]);
-  text('STUDY   /   0'+(subjects.indexOf(theme)+1),[143,42,121,15]);
+  text('STUDY   /   0'+(theme.key==='city'?5:subjects.indexOf(theme)+1),[143,42,121,15]);
   text(theme.note,[129,402,147,48],55);
   text('One subject\nseen through\nseveral panes.\n\nLight gathers\nat the edges.',[135,861,135,110],52);
   text('FRAME   LAB\nFIELD  NOTES',[128,1124,132,34],65);
@@ -58,8 +58,12 @@ export function soloPlan(theme,source,aspect,seed=0){
   const variant=seed%3;
   const aux=art.find(l=>l.asset===theme.accent);
   aux.soloAux=true;
-  const narrow=art.find(l=>l.name==='错位窄片');
-  Object.assign(narrow,{asciiEdge:true,asciiMode:'right',asciiDensity:62,asciiAmount:26,split:14});
+  const narrow=art.find(l=>l.name==='上部切片');
+  Object.assign(narrow,{asciiEdge:true,asciiMode:['right','left','top','bottom'][seed%4],asciiDensity:93,asciiAmount:31,asciiFeather:48,asciiRough:65,split:68});
+  Object.assign(art.find(l=>l.name==='主体 · 全貌'),{split:42});
+  Object.assign(art.find(l=>l.name==='右缘切片'),{split:52,echo:26});
+  Object.assign(art.find(l=>l.name==='主体 · 近景'),{asciiEdge:true,asciiMode:['right','bottom','left','top'][seed%4],asciiDensity:90,asciiAmount:24,asciiFeather:64,asciiRough:74,split:24});
+  Object.assign(aux,{split:34,echo:43});
   if(variant===1){
     for(const l of art)if(l.kind!=='type')l.x=1200-l.x;
     aux.rotation*=-1;

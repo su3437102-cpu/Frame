@@ -106,6 +106,11 @@ export function atelierMarkup(assetRoot) {
                   <label class="color-row">主照片<select id="solo-source"></select></label>
                   <input type="file" id="solo-file" accept="image/*" hidden>
                   <button class="button outline compact" type="button" id="solo-upload">上传一张照片</button>
+                  <div id="city-kit" hidden>
+                    <button type="button" class="button outline compact" id="city-load">富士山三联 · 导入三张</button>
+                    <input id="city-files" type="file" accept="image/*" multiple hidden>
+                    <p class="style-note">按海边、街角、山与列车三联图的顺序选择。专用轮廓仅适合这组原图，其他照片用上方单图入口。</p>
+                  </div>
                   <p id="solo-status" class="style-note" role="status"></p>
                   <div id="solo-focus" hidden>
                     <div id="solo-points" role="group" aria-label="选择取景点"></div>
@@ -209,8 +214,11 @@ export function atelierMarkup(assetRoot) {
                   <div id="signal-grid" hidden>
                     <label class="color-row">替换区域<select id="asciiMode">
                       <option value="right">右侧破型</option><option value="left">左侧破型</option>
-                      <option value="band">横向切片</option><option value="all">整个素材</option>
+                      <option value="top">上沿破型</option><option value="bottom">下沿破型</option><option value="random">随机方向</option><option value="band">横向切片</option><option value="all">整个素材</option>
                     </select></label>
+                    <button type="button" class="button outline compact" id="ascii-reroll">随机换方向</button>
+                    <label class="color-row" id="row-asciiRough">边缘起伏<input type="range" id="asciiRough" min="0" max="100"><output></output></label>
+                    <label class="color-row" id="row-asciiFeather">边缘羽化<input type="range" id="asciiFeather" min="0" max="100"><output></output></label>
                     <label class="color-row" id="row-asciiAmount">覆盖范围<input type="range" id="asciiAmount" min="1" max="100"><output for="asciiAmount"></output></label>
 <label class="color-row" id="row-asciiDensity">字符密度<input type="range" id="asciiDensity" min="0" max="100"><output for="asciiDensity"></output></label>
                   </div>
