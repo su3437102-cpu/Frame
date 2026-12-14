@@ -21,7 +21,7 @@ export function bloomPlan(photos,seed){
   pic(plant('T'),'白三叶',wide?[665,216,205,278]:[716,249,190,260],{rotation:22,tone:'mono',paperEdge:0,opacity:82});
   pic(hero.id,'主照片',main,{fit:'cover'});
   frame(main);
-  pic(plant('B'),'蓝花 · 扫描',[621,704,358,371],{asciiEdge:true,paperEdge:0,scan:true});
+  pic(plant('B'),'蓝花 · 扫描',[621,704,358,371],{asciiEdge:true,paperEdge:0,scan:true,signalVersion:1,asciiAmount:32,asciiDensity:54,trail:42,echo:44,split:42,reverseTrail:true});
   frame([610,742,174,284]);
   pic(plant('D'),'蝶影',[162,main[1]-main[3]/2,135,105],{rotation:-24,paperEdge:4,opacity:88,tone:"mono"});
   type('F  I  E  L  D    /    0  1',[222,62,289,22]);

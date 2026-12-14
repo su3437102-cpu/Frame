@@ -115,6 +115,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     });
   }
 
+  const signalDefaults={asciiAmount:42,asciiDensity:68,trail:0,echo:0,split:0};
   function currentLayer() {
     return state.layers.find(layer => layer.id === selectedId);
   }
@@ -451,10 +452,22 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('layer-replace').hidden = current?.kind !== 'photo';
     const editableMatte = current?.journalMatte && images.get(current.asset)?.kind === 'cutout';
     const printable=current?.kind==='photo' && images.get(current.asset)?.kind==='cutout';
-    $('stock-edge-row').hidden=$('stock-ascii-row').hidden=!printable;
+    $('stock-edge-row').hidden=!printable;
+    $('signal-tools').hidden=current?.kind!=='photo';
+    if(current?.kind==='photo'){
+      $('stock-ascii').checked=!!current.asciiEdge;
+      $('signal-grid').hidden=!current.asciiEdge;
+      $('asciiMode').value=current.asciiMode||'right';
+      $('row-asciiAmount').hidden=current.asciiMode==='all';
+      $('reverseTrail').checked=!!current.reverseTrail;
+      for(const [id,fallback] of Object.entries(signalDefaults)){
+        $(id).value=current[id]??fallback;
+        $(id).nextElementSibling.value=$(id).value+'%';
+      }
+    }
     if(printable){
       $('stock-edge').value=current.paperEdge||0;
-      $('stock-ascii').checked=Boolean(current.asciiEdge);
+
     }
     $('journal-mask-row').hidden = !editableMatte;
     if (editableMatte) $('journal-mask-edge').value = current.alphaEdge || 0;
@@ -1988,12 +2001,29 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (layer) edit(() => { updateLayer(layer, 'hidden', !layer.hidden); });
   });
   $('layer-replace').addEventListener('click', pickReplacement);
-  for(const id of ['stock-edge','stock-ascii'])$(id).onchange=()=>{
+  for(const id of Object.keys(signalDefaults)){
+    const input=$(id);
+    input.oninput=()=>{
+      const l=currentLayer();
+      if(l?.kind!=='photo')return;
+      filterEdit??=structuredClone(state);
+      l.signalVersion=1;
+      l[id]=input.valueAsNumber;
+      input.nextElementSibling.value=input.value+'%';
+      enqueuePaint();
+    };
+    input.onchange=input.onblur=finishFilter;
+  }
+  for(const id of ['stock-edge','stock-ascii','asciiMode','reverseTrail'])$(id).onchange=()=>{
     const l=currentLayer();
-    if(l?.kind!=='photo'||images.get(l.asset)?.kind!=='cutout')return;
+    if(l?.kind!=='photo')return;
     edit(()=>{
       if(id==='stock-edge')l.paperEdge=$(id).valueAsNumber;
-      else l.asciiEdge=$(id).checked;
+      else {
+        l.signalVersion=1;
+        if(id==='asciiMode')l.asciiMode=$(id).value;
+        else l[id==='stock-ascii'?'asciiEdge':id]=$(id).checked;
+      }
     });
   };
   $('journal-mask-edge').addEventListener('change',event=>{

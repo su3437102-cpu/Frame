@@ -1,3 +1,4 @@
+import {signal} from './signal.mjs';
 import {printEdge,printVectors} from './print-edge.mjs';
 import { Collage } from './artwork.mjs';
 import { JournalArt } from './journal.mjs';
@@ -151,7 +152,12 @@ export const Renderer = (() => {
     } else ctx.filter = tone;
     const [dx, dy] = photoOffset(layer, dw, dh, w, h);
     const matte=matteImage(image,alphaEdge(layer));
-    if(layer.paperEdge || layer.asciiEdge){
+    if(layer.signalVersion && (layer.asciiEdge||layer.echo||layer.trail||layer.split)){
+      ctx.save();
+      ctx.translate(dx-dw/2,dy-dh/2);
+      signal(ctx,matte,layer,dw,dh);
+      ctx.restore();
+    }else if(layer.paperEdge || layer.asciiEdge){
       const proof=printEdge(matte,layer),{canvas,px,py}=proof;
       ctx.drawImage(canvas,dx-dw*(.5+px),dy-dh*(.5+py),dw*(1+px*2),dh*(1+py*2));
       ctx.save();
@@ -368,7 +374,7 @@ export const Renderer = (() => {
       ctx.stroke(path);
       ctx.stroke(cutPath(layer.mask, w * 1.024, h * 1.024));
     } else {
-      if(!(layer.kind==='photo' && layer.mask==='rect' && layer.fit==='contain' && (layer.paperEdge||layer.asciiEdge)))ctx.clip(path);
+      if(!(layer.kind==='photo' && layer.mask==='rect' && layer.fit==='contain' && (layer.paperEdge||layer.asciiEdge||layer.trail||layer.echo||layer.split)))ctx.clip(path);
       if (layer.kind === 'photo') {
         const image = images.get(layer.asset)?.image;
         if (image || !layer.placeholder) drawPhoto(ctx, image, layer, w, h);

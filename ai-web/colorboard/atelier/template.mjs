@@ -189,9 +189,23 @@ export function atelierMarkup(assetRoot) {
                 <label id="stock-edge-row" class="color-row" hidden>纸白描边
                   <input id="stock-edge" type="range" min="0" max="12" step="1">
                 </label>
-                <label id="stock-ascii-row" class="color-row" hidden>ASCII 破型
-                  <input id="stock-ascii" type="checkbox">
-                </label>
+                <div id="signal-tools" hidden>
+                  <label id="stock-ascii-row" class="color-row">ASCII 像素替换<input id="stock-ascii" type="checkbox"></label>
+                  <div id="signal-grid" hidden>
+                    <label class="color-row">替换区域<select id="asciiMode">
+                      <option value="right">右侧破型</option><option value="left">左侧破型</option>
+                      <option value="band">横向切片</option><option value="all">整个素材</option>
+                    </select></label>
+                    <label class="color-row" id="row-asciiAmount">覆盖范围<input type="range" id="asciiAmount" min="1" max="100"><output for="asciiAmount"></output></label>
+<label class="color-row" id="row-asciiDensity">字符密度<input type="range" id="asciiDensity" min="0" max="100"><output for="asciiDensity"></output></label>
+                  </div>
+                  <details id="signal-trails"><summary>拖影与分色</summary>
+                    <label class="color-row" id="row-trail">横向拖拽<input type="range" id="trail" min="0" max="100"><output for="trail"></output></label>
+<label class="color-row" id="row-echo">轮廓残影<input type="range" id="echo" min="0" max="100"><output for="echo"></output></label>
+<label class="color-row" id="row-split">RGB 分离<input type="range" id="split" min="0" max="100"><output for="split"></output></label>
+                    <label class="color-row">向左拖影<input id="reverseTrail" type="checkbox"></label>
+                  </details>
+                </div>
                 <label id="journal-mask-row" class="color-row" hidden>收紧蒙版边缘
                   <input id="journal-mask-edge" type="range" min="0" max="125" value="0">
                 </label>

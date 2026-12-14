@@ -4,7 +4,7 @@ const discs=new Set(['lily-media-disc-photo','lily-media-vinyl-photo','journal-s
 // A padded proof of the alpha silhouette. Keep the original asset untouched.
 export function printEdge(image,layer){
   const width=Math.max(0,Math.min(12,Number(layer.paperEdge)||0));
-  const key=[width,layer.asciiEdge,layer.asset,layer.alphaEdge].join('/');
+  const key=[width,layer.signalVersion,layer.asciiEdge,layer.asset,layer.alphaEdge].join('/');
   if(cache.get(image)?.key===key)return cache.get(image);
   const scale=Math.min(1,840/Math.max(image.width,image.height));
   const w=Math.round(image.width*scale),h=Math.round(image.height*scale);
@@ -41,7 +41,7 @@ export function printEdge(image,layer){
     ink.drawImage(rim.canvas,0,0);
   }
   ink.drawImage(source.canvas,0,0);
-  if(layer.asciiEdge){
+  if(layer.asciiEdge&&!layer.signalVersion){
     // Sample the actual contour and luminance. Break only one oblique band into type.
     const step=Math.max(5,Math.round(size/25));
     for(let y=pad+step;y<pad+h;y+=step){
@@ -71,7 +71,7 @@ export function finishStock(layer,asset){
   if(asset?.kind!=='cutout'||layer.kind!=='photo'||layer.mask!=='rect')return layer;
   const disc=discs.has(layer.asset);
   const fine=/ear|fern/.test(layer.asset);
-  return Object.assign(layer,{journalMatte:true,alphaEdge:disc?72:20,
+  return Object.assign(layer,{signalVersion:1,journalMatte:true,alphaEdge:disc?72:20,
     paperEdge:layer.paperEdge??(disc?7:fine?0:3),asciiEdge:layer.asciiEdge??disc,fit:'contain'});
 }
 
