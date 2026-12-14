@@ -186,6 +186,12 @@ export function atelierMarkup(assetRoot) {
                   <button type="button" id="text-path-clear" class="text-button" hidden>恢复直排</button>
                 </div>
                 <button id="layer-replace" class="button outline compact layer-replace" type="button" hidden><svg aria-hidden="true"><use href="#i-image"/></svg>替换图片</button>
+                <label id="stock-edge-row" class="color-row" hidden>纸白描边
+                  <input id="stock-edge" type="range" min="0" max="12" step="1">
+                </label>
+                <label id="stock-ascii-row" class="color-row" hidden>ASCII 破型
+                  <input id="stock-ascii" type="checkbox">
+                </label>
                 <label id="journal-mask-row" class="color-row" hidden>收紧蒙版边缘
                   <input id="journal-mask-edge" type="range" min="0" max="125" value="0">
                 </label>

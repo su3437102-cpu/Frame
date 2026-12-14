@@ -1,3 +1,4 @@
+import {printEdge} from './print-edge.mjs';
 import { Collage } from './artwork.mjs';
 import { JournalArt } from './journal.mjs';
 import { JournalMarks } from './journal-marks.mjs';
@@ -149,7 +150,11 @@ export const Renderer = (() => {
       ctx.filter = (tone === 'none' ? '' : tone + ' ') + 'blur(' + radius + 'px)';
     } else ctx.filter = tone;
     const [dx, dy] = photoOffset(layer, dw, dh, w, h);
-    ctx.drawImage(matteImage(image,alphaEdge(layer)), dx - dw / 2, dy - dh / 2, dw, dh);
+    const matte=matteImage(image,alphaEdge(layer));
+    if(layer.paperEdge || layer.asciiEdge){
+      const {canvas,px,py}=printEdge(matte,layer);
+      ctx.drawImage(canvas,dx-dw*(.5+px),dy-dh*(.5+py),dw*(1+px*2),dh*(1+py*2));
+    }else ctx.drawImage(matte,dx-dw/2,dy-dh/2,dw,dh);
     ctx.filter = 'none';
   }
 
@@ -352,7 +357,7 @@ export const Renderer = (() => {
       ctx.stroke(path);
       ctx.stroke(cutPath(layer.mask, w * 1.024, h * 1.024));
     } else {
-      ctx.clip(path);
+      if(!(layer.kind==='photo' && layer.mask==='rect' && layer.fit==='contain' && (layer.paperEdge||layer.asciiEdge)))ctx.clip(path);
       if (layer.kind === 'photo') {
         const image = images.get(layer.asset)?.image;
         if (image || !layer.placeholder) drawPhoto(ctx, image, layer, w, h);

@@ -5,7 +5,7 @@ export const anchors = {
 };
 export const transparentRoles = {float:1,foreground:2};
 export const studies = {
- version: 3,
+ version: 4,
  records: [
   ['album',7,[0,1,2,3,4,3,5,6,3],'shade caption disc prints phones book'],
   ['letters',6,[0,1,2,3,4,5,4],'forest envelope tag leaf calendar note pair'],
@@ -26,3 +26,10 @@ export const stockStudies = [
   {parts:'shade caption disc prints phones book',roles:[0,'lily-floating',1,2,'fern-bright','lily-close','lily-hand',3,4],id:'details'}
 ].map(({parts,roles,id})=>({id,enabled:true,parts:parts.split(' '),roles,
   count:1+Math.max(...roles.filter(Number.isInteger)),rights:'reference-only'}));
+
+// Relative clusters: leave the centre clear, bind the type and small marks to the object.
+export const printStudies=[
+ {id:'liner',name:'唱片内页',object:'lily-media-vinyl-photo',accent:'journal-stock-petals.png',paper:'lily-media-paper-ivory',pattern:'halftone',caption:'FIELD RECORDING   /   SIDE A',flow:'row'},
+ {id:'herbarium',name:'植物档案',object:'journal-stock-night-fern.png',accent:'journal-stock-petals.png',paper:'lily-media-paper-charcoal',pattern:'coordinates',caption:'BOTANICAL NOTES   /   01',flow:'column'},
+ {id:'transmission',name:'光盘来信',object:'lily-media-disc-photo',accent:'lily-media-earphones',paper:'lily-media-paper-ivory',pattern:'code',caption:'PLAY   /   REWIND   /   REPEAT',flow:'fan'}
+];

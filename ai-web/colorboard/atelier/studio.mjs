@@ -1,3 +1,5 @@
+import {printPlans} from './print-plans.mjs';
+import {finishStock} from './print-edge.mjs';
 import {stockStudies,studies} from './studies.mjs';
 import {additions,materialGroups,fillJournal,resolveStock,stockResolver,localPack} from './journal-stock.mjs';
 import {compositions,validStudy} from './composition.mjs';
@@ -290,6 +292,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       ...(stock&&asset.kind==='cutout'?{journalMatte:true,alphaEdge:0}:{})
     });
     edit(() => {
+      if(stock)finishStock(shape,asset);
       state.layers.push(shape);
       state.example = false;
       selectedId = shape.id;
@@ -446,6 +449,12 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('layer-controls-empty').hidden = Boolean(current);
     $('layer-replace').hidden = current?.kind !== 'photo';
     const editableMatte = current?.journalMatte && images.get(current.asset)?.kind === 'cutout';
+    const printable=current?.kind==='photo' && images.get(current.asset)?.kind==='cutout';
+    $('stock-edge-row').hidden=$('stock-ascii-row').hidden=!printable;
+    if(printable){
+      $('stock-edge').value=current.paperEdge||0;
+      $('stock-ascii').checked=Boolean(current.asciiEdge);
+    }
     $('journal-mask-row').hidden = !editableMatte;
     if (editableMatte) $('journal-mask-edge').value = current.alphaEdge || 0;
     $('journal-pattern-row').hidden = current?.kind !== 'mark';
@@ -788,6 +797,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const hasTransparency = alpha.pixels.some((value, index) => index % 4 === 3 && value < 32);
       edit(() => {
         layer.asset = asset.id;
+        if(!hasTransparency){delete layer.paperEdge;delete layer.asciiEdge;}
         if (state.journal?.photos.includes(target.asset) && layer.journalRole === 'photo-' + target.asset) {
           state.journal.photos = state.journal.photos.map(id => id === target.asset ? asset.id : id);
           if (state.journal.hero === target.asset) state.journal.hero = asset.id;
@@ -1646,7 +1656,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     smartApply.disabled = false;
     const message = plans.length===1 ? '当前照片只有一种合格排版。' : '预览 '+(index+1)+' / '+plans.length;
     smartStatus.textContent = smartDraft.fallback ? '主体提取未通过，已按完整照片重新排版。 '+message
-      : plans[index].foreground ? '已添加独立主体图层。 '+message : plans[index].art ? '素材盘配图 · '+message : message;
+      : plans[index].foreground ? '已添加独立主体图层。 '+message : plans[index].art ? (plans[index].name||'素材盘配图')+' · '+message : message;
   }
 
   function clearSmart(message) {
@@ -1693,10 +1703,13 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
       const plans = journalPlans(photoInfo,seed,{subject});
       if(!tryCutout){
-        const options=compositions(photoInfo,seed,{...studies,records:[...studies.records,...stockStudies]});
+        const options=[...printPlans(photoInfo,seed),...compositions(photoInfo,seed,{...studies,records:[...studies.records,...stockStudies]})];
         for(const plan of options) {
           const stock=stockResolver(images);
-          for(const layer of plan.art)if(layer.asset)layer.asset=stock(layer.asset);
+          for(const layer of plan.art)if(layer.asset){
+            layer.asset=stock(layer.asset);
+            finishStock(layer,images.get(layer.asset));
+          }
         }
         const ids=options.flatMap(p=>p.art.map(l=>l.asset)).filter(id=>id&&!images.get(id)?.image);
         await loadAssets([...new Set(ids)]);
@@ -1797,7 +1810,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const recipe = styleById.get(choice.id);
       const {photos,extra}=fillJournal(choice.id,ids,images);
       const layers=buildLilyTemplate(recipe,photos,{sample:true});
-      for(const layer of layers)if(layer.asset)layer.asset=resolveStock(layer.asset,images);
+      for(const layer of layers)if(layer.asset){
+        layer.asset=resolveStock(layer.asset,images);
+        finishStock(layer,images.get(layer.asset));
+      }
       const assets = await loadAssets(layers.map(layer => layer.asset));
       if (signal.aborted || pickedTemplate !== choice) return;
       if (assets.some(result => result.status === 'rejected')) {
@@ -1971,6 +1987,14 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (layer) edit(() => { updateLayer(layer, 'hidden', !layer.hidden); });
   });
   $('layer-replace').addEventListener('click', pickReplacement);
+  for(const id of ['stock-edge','stock-ascii'])$(id).onchange=()=>{
+    const l=currentLayer();
+    if(l?.kind!=='photo'||images.get(l.asset)?.kind!=='cutout')return;
+    edit(()=>{
+      if(id==='stock-edge')l.paperEdge=$(id).valueAsNumber;
+      else l.asciiEdge=$(id).checked;
+    });
+  };
   $('journal-mask-edge').addEventListener('change',event=>{
     const layer = currentLayer();
     if (!layer?.journalMatte || images.get(layer.asset)?.kind!=='cutout') return;
