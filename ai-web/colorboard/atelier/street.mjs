@@ -35,7 +35,9 @@ export function inspectStreet(image){
     }
     return point;
   });
-  return {points,bands,seams:Boolean(a&&b)};
+  // Prefer a clear skyline or an existing multi-exposure sequence for the lead.
+  const structure=edges.slice(22,190).reduce((n,e)=>n+Math.min(24,e),0)/168;
+  return {points,bands,seams:Boolean(a&&b),score:structure+(a&&b?30:0)};
 }
 
 export function streetPlan(source,aspect,analysis,seed){
@@ -97,9 +99,9 @@ export function streetPlan(source,aspect,analysis,seed){
 
 
 // Track the first sustained transition below the local sky colour.
-function horizon(image){
+function horizon(image,raw,[u,v,width,height]=[0,0,1,1]){
   const c=document.createElement('canvas'),w=c.width=192,h=c.height=160;
-  const g=c.getContext('2d');g.drawImage(image,0,0,w,h);
+  const g=c.getContext('2d');g.drawImage(image,u*image.width,v*image.height,width*image.width,height*image.height,0,0,w,h);
   const p=g.getImageData(0,0,w,h).data;
   const points=[];
   let last=0;
@@ -112,6 +114,7 @@ function horizon(image){
     last=x?Math.min(last+14,Math.max(last-14,y)):y;
     points.push([x/(w-1),last/h]);
   }
+  if(raw)return [...points,[1,1],[0,1]];
   const smooth=points.map(([x],i)=>{
     const near=points.slice(Math.max(0,i-3),i+4);
     return [x,near.reduce((sum,p)=>sum+p[1],0)/near.length];
@@ -119,7 +122,7 @@ function horizon(image){
   return [...smooth,[1,1],[0,1]];
 }
 
-export function cityFragments(source,analysis,seed,kit){
+export function cityFragments(source,analysis,seed,kit,raw=false){
   const plan=soloPlan(cityTheme,source.id,1,seed);
   const view=streetPlan(source.id,source.image.width/source.image.height,analysis,seed);
   const panes=plan.art.filter(l=>l.windowUV);
@@ -129,7 +132,8 @@ export function cityFragments(source,analysis,seed,kit){
   };
   const box=(l,x,y,w,h)=>Object.assign(l,{x:x/.75,y:y/1.5,w:w/.75,h:h/.75});
   const [top,right,foot,main,detail,strip]=panes;
-  const path=horizon(source.image);
+  const path=horizon(source.image,raw);
+  if(raw)plan.layout="ridge";
   frame(main,source,[0,0,1,1],path);
   frame(top,source,[0,0,1,1],path);
   frame(aux,source,view.details[0]);
@@ -168,4 +172,43 @@ export function cityFragments(source,analysis,seed,kit){
     plan.kit=kit.map(a=>a.id);
   }
   return {...plan,version:3,details:view.details,extras:view.extras};
+}
+
+
+// Alternate which edge follows the source. Preserve a quiet central area.
+function partialEdge(image,side,uv){
+  return horizon(image,true,uv).map(([x,y])=>{
+    const v=y===1?1:.036+y*.41;
+    return side%2?[x,1-v]:[x,v];
+  });
+}
+
+export function supportingPhotos(plan,photos,inspect){
+  if(!photos.length)return;
+  const art=plan.art;
+  const slots=[art.find(l=>l.soloAux),art.find(l=>l.name==='右缘切片'),
+    art.find(l=>l.name==='下部切片'),art.find(l=>l.name==='错位窄片')];
+  plan.supportIds=photos.map(a=>a.id);
+  const mirror=plan.seed%3===1;
+  photos.forEach((a,i)=>{
+    let layer=slots[i];
+    if(!layer){
+      const j=i-slots.length, row=Math.floor(j/6), count=Math.min(6,photos.length-slots.length-row*6);
+      const x=260+(j%6+.5)*675/count;
+      layer=Collage.photo(a,mirror?1200-x:x,row?619:91,Math.min(164,630/count),118,{});
+    }
+    const {points,bands,seams}=inspect(a);
+    const band=seams?i%3:1;
+    const [cx,cy]=points[band];
+    const ratio=layer.w/layer.h*a.image.height/a.image.width;
+    const lo=seams?bands[band]:0,hi=seams?bands[band+1]:1;
+    const h=Math.min(hi-lo,.91,.93/ratio),w=h*ratio;
+    const uv=[clamp(cx-w/2,0,1-w),clamp(cy-h/2,lo,hi-h),w,h];
+    Object.assign(layer,{asset:a.id,name:'辅助 · '+a.name,soloAux:true,windowUV:uv,
+      cutPath:partialEdge(a.image,i,uv),fit:'contain',mask:'rect',rotation:0,tone:'original',
+      signalVersion:1,opacity:100,split:i===1?42:22,echo:0});
+    // Keep the fragments in front of the exposure, beneath captions.
+    if(slots[i])art.splice(art.indexOf(layer),1);
+    art.splice(art.findIndex(l=>l.fineTitle),0,layer);
+  });
 }

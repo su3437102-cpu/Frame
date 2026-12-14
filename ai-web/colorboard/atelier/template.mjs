@@ -104,8 +104,8 @@ export function atelierMarkup(assetRoot) {
                   <summary>单主体 · 智能切片</summary>
                   <div id="solo-themes" role="group" aria-label="单主体主题"></div>
                   <label class="color-row">主照片<select id="solo-source"></select></label>
-                  <input type="file" id="solo-file" accept="image/*" hidden>
-                  <button class="button outline compact" type="button" id="solo-upload">上传一张照片</button>
+                  <input type="file" id="solo-file" multiple accept="image/*" hidden>
+                  <button class="button outline compact" type="button" id="solo-upload">导入照片 · 可多选</button>
                   <div id="city-kit" hidden>
                     <button type="button" class="button outline compact" id="city-load">富士山三联 · 导入三张</button>
                     <input id="city-files" type="file" accept="image/*" multiple hidden>
