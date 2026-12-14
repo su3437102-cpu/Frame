@@ -47,3 +47,8 @@ forest-trail-960.jpg — Lieman Suleimanova。https://commons.wikimedia.org/wiki
 notepad-source.jpg / notepad-source.png — Родионъ，公有领域，分离笔记本。https://commons.wikimedia.org/wiki/File:Notepad_on_the_clear_page.JPG
 cd-source.jpg / cd-source.png — DeepSkyBlue，分离盘面，衍生作品沿用 CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/ https://commons.wikimedia.org/wiki/File:CompactDisc.jpg
 earbud-left-cutout.webp / earbud-right-cutout.webp — QWERT2364，单独分离两只耳塞并旋转调色。Copyrighted free use https://commons.wikimedia.org/wiki/File:IpodHeadphones.jpg
+
+Photography journal / Afterimage — transparent originals trimmed of empty margin, resized and encoded as WebP.
+specimen-B.webp — The People's Internet, CC0 1.0 https://commons.wikimedia.org/wiki/File:Blue_Flower_Transparent_Background.png
+specimen-T.webp — YuriNikolai, CC0 1.0 https://commons.wikimedia.org/wiki/File:Trifolium_repens_macro_flower_cutout.png
+specimen-D.webp — Nature Study Publishing Company, Chicago, Project Gutenberg, public domain illustration https://commons.wikimedia.org/wiki/File:Danaus_plexippus-transparent.png

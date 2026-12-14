@@ -1,3 +1,4 @@
+import {bloomPlan} from './bloom.mjs';
 import {printPlans} from './print-plans.mjs';
 import {finishStock} from './print-edge.mjs';
 import {stockStudies,studies} from './studies.mjs';
@@ -1703,7 +1704,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
       const plans = journalPlans(photoInfo,seed,{subject});
       if(!tryCutout){
-        const options=[...printPlans(photoInfo,seed),...compositions(photoInfo,seed,{...studies,records:[...studies.records,...stockStudies]})];
+        const options=[...bloomPlan(photoInfo,seed),...printPlans(photoInfo,seed),...compositions(photoInfo,seed,{...studies,records:[...studies.records,...stockStudies]})];
         for(const plan of options) {
           const stock=stockResolver(images);
           for(const layer of plan.art)if(layer.asset){

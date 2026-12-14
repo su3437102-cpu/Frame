@@ -75,7 +75,7 @@ export function printPlans(photos,seed){
     }
     if(n===1){
       const mx=side?113:787;
-      image('journal-stock-petals.png','花押',mx,1004,119,117,side?-18:18);
+      image('journal-stock-specimen-T.webp','花押',mx,1004,119,117,side?-18:18);
       mark('edge','thread',side?205:695,1056,281,54,side?8:-8,'#fff4cd',91);
     }
     const tx=vertical?(side?680:220):450;

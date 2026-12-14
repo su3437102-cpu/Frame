@@ -1,6 +1,7 @@
 import {lilyPhotoLibrary,lilySamples} from './lily-photo-pack.mjs';
 
 export const additions=[
+ ['specimen-B.webp','蓝花','cutout'],['specimen-T.webp','白三叶','cutout'],['specimen-D.webp','帝王蝶','cutout'],
  ['petals.png','白花','cutout'],['night-fern.png','蕨叶','cutout'],
  ['notepad-source.png','方格线圈本','cutout'],['cd-source.png','虹彩光盘','cutout'],
  ['earbud-left-cutout.webp','左耳塞','cutout'],['earbud-right-cutout.webp','右耳塞','cutout'],

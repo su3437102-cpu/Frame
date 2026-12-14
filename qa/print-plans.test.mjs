@@ -26,3 +26,16 @@ test('only transparent stock receives finishing defaults',()=>{
   assert.equal(finishStock({...disc},{kind:'cutout'}).paperEdge,7);
   assert.equal(finishStock({...disc},{kind:'cutout'}).asciiEdge,true);
 });
+
+import {bloomPlan} from '../ai-web/colorboard/atelier/bloom.mjs';
+test('Afterimage keeps original sources, registration lines and decorations separate',()=>{
+  for(let n=1;n<=5;n++){
+    const photos=Array.from({length:n},(_,i)=>({id:'user-'+i,aspect:n%2?.65:1.6}));
+    const [plan]=bloomPlan(photos,32);
+    assert.ok(validStudy(plan,photos));
+    for(const p of photos)assert.equal(plan.art.filter(l=>l.asset===p.id).length,1);
+    assert.ok(plan.art.some(l=>l.registration));
+    assert.ok(plan.art.some(l=>l.scan&&l.asciiEdge));
+    assert.equal(plan.art.filter(l=>l.screenDots).length,1);
+  }
+});

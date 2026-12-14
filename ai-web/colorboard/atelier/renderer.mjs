@@ -1,4 +1,4 @@
-import {printEdge} from './print-edge.mjs';
+import {printEdge,printVectors} from './print-edge.mjs';
 import { Collage } from './artwork.mjs';
 import { JournalArt } from './journal.mjs';
 import { JournalMarks } from './journal-marks.mjs';
@@ -152,8 +152,19 @@ export const Renderer = (() => {
     const [dx, dy] = photoOffset(layer, dw, dh, w, h);
     const matte=matteImage(image,alphaEdge(layer));
     if(layer.paperEdge || layer.asciiEdge){
-      const {canvas,px,py}=printEdge(matte,layer);
+      const proof=printEdge(matte,layer),{canvas,px,py}=proof;
       ctx.drawImage(canvas,dx-dw*(.5+px),dy-dh*(.5+py),dw*(1+px*2),dh*(1+py*2));
+      ctx.save();
+      ctx.translate(dx-dw/2,dy-dh/2);
+      if(layer.scan){
+        // Reuse two slivers of the same exposure across the registration axis.
+        const u=canvas.width/(1+px*2),v=canvas.height/(1+py*2);
+        for(const [a,b,t] of [[.18,.08,.14],[.105,.045,.085]]){
+          ctx.drawImage(canvas,(px+a)*u,(py+.24)*v,b*u,.63*v,(a-.043)*dw,(.24+t)*dh,b*dw,.63*dh);
+        }
+      }
+      printVectors(ctx,proof,dw,dh,layer.scan);
+      ctx.restore();
     }else ctx.drawImage(matte,dx-dw/2,dy-dh/2,dw,dh);
     ctx.filter = 'none';
   }
@@ -161,13 +172,13 @@ export const Renderer = (() => {
   function textFont(ctx, layer, lineHeight) {
     const artistic = layer.font && JournalArt.fonts.find(font => font.id === layer.font);
     const brush = layer.style === 'brush';
-    const family = artistic?.family || (brush ? '"Template Brush", KaiTi, STKaiti, "Noto Serif CJK SC", serif'
+    const family = layer.fineTitle ? "Georgia, serif" : artistic?.family || (brush ? '"Template Brush", KaiTi, STKaiti, "Noto Serif CJK SC", serif'
       : layer.mono ? 'monospace' : 'Arial Black, Arial, sans-serif');
     const bend = Math.abs(layer.curve || 0) / 100;
     const pathHeight = layer.curvePath ? Math.max(...layer.curvePath.map(point => Math.abs(point.y))) : 0;
     const shrink = Math.min(.43, Math.max(.37 * bend, .65 * pathHeight));
     const size = Math.max(1, lineHeight * (1 - shrink) * (artistic?.size ?? (brush ? .90 : layer.mono ? .77 : 1.25)));
-    const weight = artistic?.weight ?? (brush ? 400 : layer.mono ? 700 : 950);
+    const weight = layer.fineTitle ? 400 : artistic?.weight ?? (brush ? 400 : layer.mono ? 700 : 950);
     ctx.font = (artistic?.italic ? 'italic ' : '') + weight + ' ' + size + 'px ' + family;
     return !(artistic || brush || layer.mono);
   }
@@ -381,7 +392,17 @@ export const Renderer = (() => {
       if (layer.kind === 'stroke') BrushArt.draw(ctx, layer, w, h);
       if (layer.kind === 'paper') {
         ctx.fillStyle = layer.color;
-        if (layer.filmHoles) filmPerforations(ctx,layer,w,h);
+        if(layer.registration){
+          ctx.strokeStyle=layer.color;
+          ctx.lineWidth=1.4;
+          ctx.strokeRect(-w/2+3,-h/2+3,w-6,h-6);
+          for(const x of [-w/2+3,w/2-3])for(const y of [-h/2+3,h/2-3])ctx.fillRect(x-3,y-3,6,6);
+        }else if(layer.screenDots){
+          for(let x=0;x<w;x+=14)for(let y=0;y<h;y+=14){
+            const r=1.1+2.9*Math.max(0,Math.cos(x*.024+y*.012));
+            if(Math.sin(x*72+y*17)<.62)ctx.fillRect(x-w/2,y-h/2,r,r);
+          }
+        }else if (layer.filmHoles) filmPerforations(ctx,layer,w,h);
         else ctx.fillRect(-w / 2, -h / 2, w, h);
         if (layer.grain) grain(ctx, -w / 2, -h / 2, w, h, .82);
       }
@@ -476,6 +497,7 @@ export const Renderer = (() => {
       const localY = (-dx * sin + dy * cos) / box.sy;
       const path = cutPath(layer.mask, box.contentW, box.contentH, layer.points);
       if (!ctx.isPointInPath(path, localX, localY)) return false;
+      if(layer.registration)return Math.min(box.contentW/2-Math.abs(localX),box.contentH/2-Math.abs(localY))<7;
       if (layer.kind === 'stroke') return BrushArt.hit(layer, box.contentW, box.contentH, localX, localY);
       const asset = images?.get(layer.asset);
       if (!asset?.alpha) return true;

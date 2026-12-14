@@ -14,6 +14,7 @@ export function printEdge(image,layer){
     c.width=w+pad*2;c.height=h+pad*2;
     return c.getContext('2d');
   };
+  const glyphs=[];
   const source=surface(),ink=surface(),rim=surface();
   source.drawImage(image,pad,pad,w,h);
   const pixels=source.getImageData(0,0,source.canvas.width,source.canvas.height);
@@ -42,10 +43,7 @@ export function printEdge(image,layer){
   ink.drawImage(source.canvas,0,0);
   if(layer.asciiEdge){
     // Sample the actual contour and luminance. Break only one oblique band into type.
-    const step=Math.max(5,Math.round(size/29));
-    ink.font='bold '+Math.round(step*1.5)+'px monospace';
-    ink.textBaseline='middle';
-    const ramp='@%#*+=:..';
+    const step=Math.max(5,Math.round(size/25));
     for(let y=pad+step;y<pad+h;y+=step){
       const t=(y-pad)/h;
       if(t<.37||t>.89)continue;
@@ -59,21 +57,12 @@ export function printEdge(image,layer){
         const i=(y*stride+Math.max(pad,Math.min(x,end-step)))*4;
         if(j<0 && data[i+3]<96)continue;
         const lum=(data[i]*.3+data[i+1]*.59+data[i+2]*.11)/256;
-        if(j<0){
-          ink.clearRect(x,y-step/2,step,step);
-          ink.fillStyle=lum<.52?'#383327':'#fffae6';
-          ink.fillRect(x,y-step/2,step,step);
-        }
-        ink.fillStyle=j>=0||lum>=.52?'#211e19':'#fff9e4';
-        if(j>=0){
-          ink.strokeStyle='#fffae6';ink.lineWidth=1.7;
-          ink.strokeText('+=:. '[j],x,y);
-        }
-        ink.fillText(j>=0?'+=:. '[j]:ramp[Math.min(8,Math.floor(lum*5)+(row+j+99)%4)],x,y);
+        glyphs.push({x:(x-pad)/w,y:(y-pad)/h,s:step/w,
+          symbol:j>=0?j%3:Math.floor(lum*3+row+j+99)%5,light:j>=0||lum<.48,out:j>=0});
       }
     }
   }
-  const result={key,canvas:ink.canvas,px:pad/w,py:pad/h};
+  const result={key,glyphs,canvas:ink.canvas,px:pad/w,py:pad/h};
   cache.set(image,result);
   return result;
 }
@@ -83,5 +72,40 @@ export function finishStock(layer,asset){
   const disc=discs.has(layer.asset);
   const fine=/ear|fern/.test(layer.asset);
   return Object.assign(layer,{journalMatte:true,alphaEdge:disc?72:20,
-    paperEdge:disc?7:fine?0:3,asciiEdge:layer.asciiEdge??disc,fit:'contain'});
+    paperEdge:layer.paperEdge??(disc?7:fine?0:3),asciiEdge:layer.asciiEdge??disc,fit:'contain'});
+}
+
+// SVG paths in a 10-unit em, painted at the final canvas transform.
+const outlines=['M1 5H9M5 1V9','M1 3H9M1 7H9','M4 7H6','M1 3H9M1 7H9M4 1L3 9M7 1L6 9','M2 2L8 8M2 8L8 2M5 1V9'];
+let paths;
+export function printVectors(ctx,proof,w,h,scan){
+  paths??=outlines.map(d=>new Path2D(d));
+  if(scan){
+    ctx.save();
+    const c=proof.canvas;
+    for(let i=0;i<64;i++){
+      const t=.54+i*.0032;
+      const len=w*(.09+.44*(.5+.5*Math.sin(i*38.2))**3);
+      ctx.globalAlpha=.23+.55*(1-i/64);
+      ctx.drawImage(c,c.width*.67,c.height*(proof.py+t)/(1+proof.py*2),9,2,w*.72,h*t,len,h*.003);
+    }
+    ctx.restore();
+  }
+  for(const g of proof.glyphs){
+    ctx.save();
+    ctx.translate(w*g.x,h*g.y);
+    ctx.scale(w*g.s/11,w*g.s/11);
+    ctx.translate(0,-5);
+    ctx.strokeStyle=g.light?'#fffdf1':'#10131a';
+    ctx.lineWidth=1.65;
+    if(!g.out){
+      ctx.fillStyle=g.light?'#10131a97':'#fffdf1ad';
+      ctx.fillRect(0,0,10,10);
+    }else{
+      ctx.lineWidth=3;ctx.strokeStyle='#14203288';ctx.stroke(paths[g.symbol]);
+      ctx.lineWidth=1.55;ctx.strokeStyle='#f6fcff';
+    }
+    ctx.stroke(paths[g.symbol]);
+    ctx.restore();
+  }
 }
