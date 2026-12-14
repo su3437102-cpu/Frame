@@ -1,3 +1,5 @@
+import {inspectStreet,streetPlan,arrangements} from './street.mjs';
+import {cityTheme} from './solo.mjs';
 import {subjects,soloPlan} from './solo.mjs';
 import {bloomPlan} from './bloom.mjs';
 import {printPlans} from './print-plans.mjs';
@@ -336,6 +338,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   $('material-group').onchange=()=>{ $('material-list').scrollTop=0;renderMaterials(); };
   function renderMaterials() {
     const list = $('material-list');
+    const plan=state.journalPlan;
+    const single=plan?.rule==='single-subject'&&plan.version>=2&&state.style===smartDesign.id;
+    $('solo-extras').hidden=!single;
     const group=$('material-group').value;
     const scroll=list.scrollTop;
     list.replaceChildren();
@@ -344,6 +349,16 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     upload.title = '添加图片素材';
     upload.append(svg('plus'));
     if(group==='all'||group==='mine')list.append(upload);
+    if(single&&['all','props'].includes(group)){
+      for(const option of auxiliaryPool(plan)){
+        const asset=images.get(option.asset);
+        if(!asset?.image&&option.windowUV)continue;
+        const b=makeButton('','material-item',()=>updateAux(true,option));
+        b.title='添加辅助 · '+option.name;b.setAttribute('aria-label',b.title);
+        b.append(option.windowUV?cityThumb(asset.image,option.windowUV):imageElement(asset.src));
+        list.append(b);
+      }
+    }
     const template = state.journal || CollageTemplates.byId.get(state.style) || lilySamples.has(state.style);
     const sampleMaterials = template
       ? [...new Set(state.layers.map(layer => layer.asset))].map(id => images.get(id)).filter(asset => asset && !asset.uploaded)
@@ -1968,10 +1983,107 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   const extracted=new WeakMap();
   let theme=subjects[0],soloScene,localPhoto,job;
   $('solo-credit').href=assetRoot+'lily-real/SOURCES.txt';
+  const nextSolo=$('solo-next'),map=$('solo-map');
+  const streetSources=new WeakMap();
+  let layoutSeed=0,activePoint=0,remaining=[];
+  function drawMap(asset){
+    const data=streetSources.get(asset);
+    map.width=480;map.height=Math.round(480*asset.image.height/asset.image.width);
+    const ctx=map.getContext('2d');
+    ctx.drawImage(asset.image,0,0,map.width,map.height);
+    for(const [i,[x,y]] of data.points.entries()){
+      const size=Math.max(16,map.height*.047);
+      ctx.fillStyle=i===activePoint?'#efbb73':'#fff';
+      ctx.lineWidth=3;ctx.strokeStyle='#181715';
+      ctx.beginPath();ctx.arc(x*map.width,y*map.height,size,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#191919';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+size*1.25+'px sans-serif';
+      ctx.fillText(i+1,x*map.width,y*map.height);
+      $('solo-points').children[i].setAttribute('aria-pressed',String(activePoint===i));
+    }
+  }
+  const streetAsset=()=>images.get(picker.value||theme.sample);
+  for(let i=0;i<3;i++)$('solo-points').append(makeButton('取景 '+(i+1),'button outline compact',()=>{
+    activePoint=i;drawMap(streetAsset());
+  }));
+  function setFocus(x,y){
+    const a=streetSources.get(streetAsset());
+    if(!a)return;
+    a.points[activePoint]=[Math.max(0,Math.min(1,x)),Math.max(0,Math.min(1,y))];
+    previewSolo();
+  }
+  map.onclick=e=>{
+    const b=map.getBoundingClientRect();setFocus((e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height);
+  };
+  map.onkeydown=e=>{
+    const v={ArrowLeft:[-.02,0],ArrowRight:[.02,0],ArrowUp:[0,-.02],ArrowDown:[0,.02]}[e.key];
+    if(!v)return;
+    e.preventDefault();
+    const [x,y]=streetSources.get(streetAsset()).points[activePoint];
+    setFocus(x+v[0],y+v[1]);
+  };
+  nextSolo.onclick=()=>{
+    const n=crypto.getRandomValues(new Uint32Array(1))[0];
+    if(!remaining.length)remaining=[0,1,2].filter(v=>v!==layoutSeed%3);
+    layoutSeed=(n%1000)*3+remaining.splice((n>>>12)%remaining.length,1)[0];
+    previewSolo();
+  };
+  function cityThumb(source,uv){
+    const canvas=document.createElement('canvas');
+    canvas.width=104;canvas.height=104;
+    const [x,y,w,h]=uv,iw=source.width,ih=source.height;
+    const side=Math.min(iw*w,ih*h);
+    canvas.getContext('2d').drawImage(source,iw*(x+w/2)-side/2,ih*(y+h/2)-side/2,side,side,0,0,104,104);
+    return canvas;
+  }
+  const randomItem=items=>items[Math.floor(Math.random()*items.length)];
+  function auxiliaryPool(plan){
+    const pools={
+      flower:['specimen-D.webp','specimen-T.webp','night-fern.png','petals.png'],
+      cloud:['solo-moon.webp','solo-cloud.webp','specimen-D.webp'],
+      food:['specimen-T.webp','petals.png','solo-berry.webp','night-fern.png'],
+      coffee:['solo-bean.webp','notepad-source.png','specimen-T.webp','petals.png']
+    };
+    if(plan.theme==='city')return [...plan.details,...plan.extras].map((windowUV,i)=>({asset:plan.source,windowUV,name:(i<3?'街景取样':'局部放大')+' 0'+(1+i%3)}));
+    return (pools[plan.theme]||[]).map(file=>({asset:'journal-stock-'+file,name:images.get('journal-stock-'+file).name}));
+  }
+  async function updateAux(add,pick){
+    const plan=state.journalPlan;
+    if(plan?.rule!=='single-subject'||state.style!==smartDesign.id)return;
+    const items=state.layers.filter(l=>l.soloAux);
+    const old=items.find(l=>l.id===selectedId)||items.at(-1);
+    const pool=auxiliaryPool(plan);
+    const same=(a,b)=>a.asset===b.asset&&String(a.windowUV)===String(b.windowUV);
+    const unused=pool.filter(a=>!items.some(b=>same(a,b)));
+    const city=plan.theme==='city';
+    const chosen=pick||randomItem(unused.length?unused:pool.filter(a=>!old||!same(a,old)));
+    if(!chosen)return;
+    await loadAssets([chosen.asset]);
+    if(state.journalPlan!==plan||signal.aborted||!images.get(chosen.asset)?.image)return;
+    const layer=Collage.photo({id:chosen.asset,name:'辅助 · '+chosen.name},0,0,160,160,
+      {fit:city?'cover':'contain',mask:chosen.asset.endsWith('moon.webp')?'circle':'rect',soloAux:true,signalVersion:1,
+       windowUV:chosen.windowUV,opacity:93});
+    const replacing=!add&&old&&state.layers.includes(old);
+    const slots=city?[[177,166],[1017,589],[1005,145],[195,590]]:[[196,617],[1013,342],[204,141],[1010,130]];
+    const free=slots.filter(([x,y])=>items.every(i=>Math.hypot(i.x-x,2*(i.y-y))>159));
+    if(!replacing&&!free.length)return notice('辅助位置已满，请先替换或移除一个。');
+    edit(()=>{
+      if(replacing){
+        Object.assign(old,{asset:chosen.asset,name:layer.name,mask:layer.mask,windowUV:chosen.windowUV,fit:layer.fit,tone:'original'});
+        selectedId=old.id;
+      }else{
+        [layer.x,layer.y]=randomItem(free);state.layers.push(layer);selectedId=layer.id;
+      }
+      showTab('layers');
+    },replacing?'已替换辅助元素。':'已添加独立辅助图层。');
+  }
+  $('solo-swap').onclick=()=>updateAux(false);
+  $('solo-add').onclick=()=>updateAux(true);
+
   function soloReset(message){
     job?.abort();
     soloScene=null;
-    proof.hidden=applySolo.disabled=true;
+    proof.hidden=applySolo.disabled=nextSolo.disabled=true;
+    $('solo-focus').hidden=true;
     $('solo-status').textContent=message;
   }
   function populateSolo(id=picker.value){
@@ -1981,16 +2093,18 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     picker.value=photos.some(a=>a.id===id)?id:'';
   }
   async function previewSolo(){
-    soloReset(picker.value?'正在本机提取主体…':'正在载入样片…');
+    soloReset(theme.key==='city'?'正在选取街景细节…':picker.value?'正在本机提取主体…':'正在载入样片…');
     const task=job=new AbortController();
     const cancel=AbortSignal.any([signal,task.signal]);
     const selected=theme;
     const original=images.get(picker.value);
+    const city=selected.key==='city';
     try{
       await loadAssets([selected.accent,original?.id||selected.sample]);
       cancel.throwIfAborted();
       let source=images.get(selected.sample);
-      if(original){
+      if(city)source=original||source;
+      else if(original){
         source=extracted.get(original);
         if(!source){
           const engine=createCutoutEngine(cancel);
@@ -2002,21 +2116,27 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       }
       cancel.throwIfAborted();
       if(!source?.image||!images.get(selected.accent)?.image)throw Error();
-      const plan=soloPlan(selected,source.id,source.image.width/source.image.height);
+      const aspect=source.image.width/source.image.height;
+      if(city&&!streetSources.has(source))streetSources.set(source,inspectStreet(source.image));
+      const plan=city?streetPlan(source.id,aspect,streetSources.get(source),layoutSeed):soloPlan(selected,source.id,aspect,layoutSeed);
       await loadArtworkFonts(plan.art);
       cancel.throwIfAborted();
       const scene=smartScene(plan);
       Renderer.paint(proof,scene,images,{ratio:.6});
       soloScene={scene,original};
-      proof.hidden=applySolo.disabled=false;
+      proof.hidden=applySolo.disabled=nextSolo.disabled=false;
+      if(city){
+        $('solo-focus').hidden=false;drawMap(source);
+        $('solo-status').textContent=arrangements[layoutSeed%3]+' · 选择取景编号后点原图调整。';return;
+      }
       $('solo-status').textContent=original?'取面积最大的前景，请检查轮廓后套用。':'内置样片 · 可替换为你的照片';
     }catch{
       if(!cancel.aborted)soloReset(original?'未能提取主体，请换用轮廓清晰的照片或透明 PNG。':'未能载入示例，请重试。');
     }finally{task.abort()}
   }
-  for(const t of subjects){
+  for(const t of [...subjects,cityTheme]){
     const button=makeButton(t.name,'',()=>{
-      theme=t;
+      theme=t;layoutSeed=0;activePoint=0;remaining=[];
       for(const b of $('solo-themes').children)b.setAttribute('aria-pressed',String(b===button));
       previewSolo();
     });

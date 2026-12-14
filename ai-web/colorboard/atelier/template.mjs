@@ -107,8 +107,12 @@ export function atelierMarkup(assetRoot) {
                   <input type="file" id="solo-file" accept="image/*" hidden>
                   <button class="button outline compact" type="button" id="solo-upload">上传一张照片</button>
                   <p id="solo-status" class="style-note" role="status"></p>
+                  <div id="solo-focus" hidden>
+                    <div id="solo-points" role="group" aria-label="选择取景点"></div>
+                    <canvas id="solo-map" tabindex="0" aria-label="点击原图更换取景点，或用方向键微调"></canvas>
+                  </div>
                   <canvas id="solo-preview" hidden aria-label="单主体预览"></canvas>
-                  <div class="journal-smart-actions"><button class="button primary" id="solo-apply" type="button" disabled>套用单主体</button>
+                  <div class="journal-smart-actions"><button id="solo-next" class="button outline" type="button" disabled>换一版</button><button class="button primary" id="solo-apply" type="button" disabled>套用单主体</button>
                   <a id="solo-credit" target="_blank" rel="noopener">素材来源</a></div>
                 </details>
                 <details class="journal-smart">
@@ -237,6 +241,10 @@ export function atelierMarkup(assetRoot) {
                 <option value="all">全部素材</option><option value="mine">我的照片</option>
                 <option value="props">抠图道具</option><option value="paper">纸张纹理</option><option value="full">完整照片</option>
               </select></div>
+            <div id="solo-extras" hidden>
+              <button class="button outline compact" type="button" id="solo-swap">随机替换辅助</button>
+              <button class="button outline compact" type="button" id="solo-add">＋ 随机添加</button>
+            </div>
             <div class="material-list" id="material-list" aria-label="当前可用素材"></div>
             <div class="material-actions">
               <button type="button" class="button compact outline" id="atelier-cutout" aria-expanded="false" aria-controls="cutouts"><svg aria-hidden="true"><use href="#i-cut"/></svg>AI 抠图</button>

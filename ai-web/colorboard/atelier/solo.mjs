@@ -2,6 +2,7 @@ import {Collage} from './artwork.mjs';
 
 const stock=id=>'journal-stock-solo-'+id+'.webp';
 const specimen=id=>'journal-stock-specimen-'+id+'.webp';
+export const cityTheme={key:'city',name:'建筑',sample:'city-street',accent:'city-church'};
 export const subjects=[
   {key:'flower',name:'花朵',title:'BLOOM',sample:specimen('B'),accent:specimen('D'),note:'Petal folds\nsoft light\nlate spring',tilt:-19},
   {key:'cloud',name:'云彩',title:'CLOUD',sample:stock('cloud'),accent:stock('moon'),note:'Water vapour\nwind field\nblue hour',tilt:0},
@@ -10,7 +11,7 @@ export const subjects=[
 ];
 
 // Every window refers to the same exposure. Project its local crop onto an editable layer.
-export function soloPlan(theme,source,aspect){
+export function soloPlan(theme,source,aspect,seed=0){
   const art=[],ink='#e6e7e6',wide=aspect>1.52;
   const box=(x,y,w,h)=>[x/.75,y/1.5,w/.75,h/.75];
   const paper=(name,b,props={},color=ink)=>art.push(Collage.paper(name,color,...box(...b),'rect',0,props));
@@ -54,5 +55,24 @@ export function soloPlan(theme,source,aspect){
   frame([318,326,163,271]);
   text(theme.title,[752,989,258,69],100,{fineTitle:true,mono:false});
   text('F R A G M E N T    /    01',[518,1101,238,15],70);
-  return {schema:2,rule:'single-subject',version:1,theme:theme.key,source,art};
+  const variant=seed%3;
+  const aux=art.find(l=>l.asset===theme.accent);
+  aux.soloAux=true;
+  const narrow=art.find(l=>l.name==='错位窄片');
+  Object.assign(narrow,{asciiEdge:true,asciiMode:'right',asciiDensity:62,asciiAmount:26,split:14});
+  if(variant===1){
+    for(const l of art)if(l.kind!=='type')l.x=1200-l.x;
+    aux.rotation*=-1;
+  }
+  if(variant===2){
+    for(const l of art){
+      if(l.name==='主体 · 全貌'){l.x=600;l.scale=85}
+      if(l.name==='上部切片'||(l.registration&&Math.abs(l.x-578/.75)<1)){l.x=420;l.scale=79}
+      if(l.name==='主体 · 近景'||(l.registration&&Math.abs(l.x-520/.75)<1)){l.x=857;l.y=481}
+      if(l===aux){l.x=928;l.y=128}
+    }
+  }
+  const drift=(Math.floor(seed/3)%9-4)*4;
+  if(seed)for(const l of art)if(l.kind!=='type'&&l.name!=='墨黑底纸')l.x+=drift;
+  return {schema:2,rule:'single-subject',version:2,theme:theme.key,source,seed,art};
 }
