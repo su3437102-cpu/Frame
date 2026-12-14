@@ -1,4 +1,4 @@
-import {inspectStreet,cityFragments,supportingPhotos} from './street.mjs';
+import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
 import {cityTheme} from './solo.mjs';
 import {subjects,soloPlan} from './solo.mjs';
 import {bloomPlan} from './bloom.mjs';
@@ -2037,6 +2037,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function setFocus(x,y){
     const a=streetSources.get(streetAsset());
     if(!a)return;
+    (a.adjusted??=[])[activePoint]=true;
     a.points[activePoint]=[Math.max(0,Math.min(1,x)),Math.max(0,Math.min(1,y))];
     previewSolo();
   }
@@ -2154,7 +2155,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const aspect=source.image.width/source.image.height;
       const support=trio?['ridge-sea','ridge-town'].map(id=>images.get(id)):original&&!kit?photosForSolo().filter(a=>a!==original):[];
       const plan=city?cityFragments(source,analysisOf(source),layoutSeed,kit,selected===ridge):soloPlan(selected,source.id,aspect,layoutSeed);
-      supportingPhotos(plan,support,analysisOf);
+      if(support.length&&!trio)composeDetails(plan,source,support,analysisOf);
+      else supportingPhotos(plan,support,analysisOf);
       await loadArtworkFonts(plan.art);
       cancel.throwIfAborted();
       const scene=smartScene(plan);
