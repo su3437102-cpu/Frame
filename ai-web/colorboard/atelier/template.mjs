@@ -100,6 +100,17 @@ export function atelierMarkup(assetRoot) {
                   <button type="button" class="button compact outline" data-filter="art" aria-pressed="false">艺术拼贴</button>
                   <button type="button" class="button compact outline" data-filter="film" aria-pressed="false">胶片边框</button>
                 </div>
+                <details id="solo">
+                  <summary>单主体 · 智能切片</summary>
+                  <div id="solo-themes" role="group" aria-label="单主体主题"></div>
+                  <label class="color-row">主照片<select id="solo-source"></select></label>
+                  <input type="file" id="solo-file" accept="image/*" hidden>
+                  <button class="button outline compact" type="button" id="solo-upload">上传一张照片</button>
+                  <p id="solo-status" class="style-note" role="status"></p>
+                  <canvas id="solo-preview" hidden aria-label="单主体预览"></canvas>
+                  <div class="journal-smart-actions"><button class="button primary" id="solo-apply" type="button" disabled>套用单主体</button>
+                  <a id="solo-credit" target="_blank" rel="noopener">素材来源</a></div>
+                </details>
                 <details class="journal-smart">
                   <summary>摄影手记 · 智能拼贴</summary>
                   <p class="style-note" id="journal-smart-status" role="status">导入或连入 1–7 张照片，即可预览排版。</p>
@@ -177,7 +188,7 @@ export function atelierMarkup(assetRoot) {
                 <label class="color-row" id="text-row" hidden>文字内容<textarea rows="2" id="layer-text" maxlength="72"></textarea></label>
                 <label class="color-row" id="font-row" hidden>字体<select id="layer-font"></select></label>
                 <label class="color-row" id="color-row" hidden>纸片颜色<input type="color" id="layer-color"></label>
-                <label class="color-row" id="tone-row">图片色调<select id="tone"><option value="original">原色</option><option value="mono">黑白</option><option value="warm">暖褐</option></select></label>
+                <label class="color-row" id="tone-row">图片色调<select id="tone"><option value="original">原色</option><option value="mono">黑白</option><option value="warm">暖褐</option><option value="negative">负片</option></select></label>
                 <label class="color-row" id="journal-pattern-row" hidden>印纹样式
                   <select id="journal-pattern"></select>
                 </label>

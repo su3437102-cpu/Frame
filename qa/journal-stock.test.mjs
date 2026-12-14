@@ -12,7 +12,7 @@ test('every bundled material exists and no restricted original is served',()=>{
    assert.equal(existsSync(new URL('../ai-web/colorboard/atelier/assets/'+a.file,import.meta.url)),!a.privateSample,a.file);
    assert(images.has(resolveStock(a.id,images)));
  }
- assert.deepEqual(Object.values(materialGroups(images)).map(items=>items.length),[16,3,8]);
+ assert.deepEqual(Object.values(materialGroups(images)).map(items=>items.length),[20,3,9]);
 });
 test('all seven journals preserve input priority and use available stock for empty roles',()=>{
  for(const [id,slots] of lilySamples){

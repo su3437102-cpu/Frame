@@ -7,6 +7,7 @@ import { BrushArt } from './brush.mjs';
 export const Renderer = (() => {
   const sizes = {landscape: [1200, 800], square: [1200, 1200], portrait: [960, 1200], journal: [900, 1200], wide: [1200, 675]};
   const tones = {
+    negative: 'grayscale(1) invert(1)',
     original: 'none',
     mono: 'grayscale(1) contrast(1.09)',
     warm: 'grayscale(.76) sepia(.34) saturate(.78) contrast(1.04)'
@@ -139,7 +140,27 @@ export const Renderer = (() => {
     return canvas;
   }
 
+  const windows=new WeakMap();
+  function photoWindow(image,l){
+    const uv=l.windowUV;
+    if(!uv||!image)return image;
+    if(!Array.isArray(uv)||uv.length!==4||!uv.every(x=>Number.isFinite(x)&&x>=0&&x<=1))return image;
+    const [x,y,w,h]=uv;
+    if(!w||!h||x+w>1||y+h>1||(w===1&&h===1))return image;
+    let crops=windows.get(image);
+    if(!crops)windows.set(image,crops=new Map());
+    const id=uv.join();
+    if(!crops.has(id)){
+      const c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(w*image.width));c.height=Math.max(1,Math.round(h*image.height));
+      c.getContext('2d').drawImage(image,x*image.width,y*image.height,w*image.width,h*image.height,0,0,c.width,c.height);
+      crops.set(id,c);
+    }
+    return crops.get(id);
+  }
+
   function drawPhoto(ctx, image, layer, w, h) {
+    image=photoWindow(image,layer);
     if (!image) return;
     const [dw, dh] = photoDimensions(image, layer, w, h);
     if (!dw || !dh) return;
@@ -507,12 +528,13 @@ export const Renderer = (() => {
       if (layer.kind === 'stroke') return BrushArt.hit(layer, box.contentW, box.contentH, localX, localY);
       const asset = images?.get(layer.asset);
       if (!asset?.alpha) return true;
-      const [dw, dh] = photoDimensions(asset.image, layer, box.contentW, box.contentH);
+      const [dw, dh] = photoDimensions(photoWindow(asset.image,layer), layer, box.contentW, box.contentH);
       if (!dw || !dh) return false;
       const {width: aw, height: ah, pixels} = asset.alpha;
       const [offsetX, offsetY] = photoOffset(layer, dw, dh, box.contentW, box.contentH);
-      const ax = Math.floor(((localX - offsetX) / dw + .5) * aw);
-      const ay = Math.floor(((localY - offsetY) / dh + .5) * ah);
+      const [u,v,sw,sh]=layer.windowUV||[0,0,1,1];
+      const ax = Math.floor((u+sw*((localX - offsetX) / dw + .5)) * aw);
+      const ay = Math.floor((v+sh*((localY - offsetY) / dh + .5)) * ah);
       const edge = alphaEdge(layer);
       return ax >= 0 && ax < aw && ay >= 0 && ay < ah &&
         pixels[(ay * aw + ax) * 4 + 3] >= edge + 28*(255-edge)/255;

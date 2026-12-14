@@ -1,3 +1,4 @@
+import {subjects,soloPlan} from './solo.mjs';
 import {bloomPlan} from './bloom.mjs';
 import {printPlans} from './print-plans.mjs';
 import {finishStock} from './print-edge.mjs';
@@ -147,7 +148,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   function showTab(tab, focus = false) {
     activeTab = tab;
-    if (tab === 'compose') void onTemplates();
+    if (tab === 'compose') {
+      void onTemplates();
+      if(ready&&$('solo').open){populateSolo();previewSolo();}
+    }
     for (const name of inspectorTabs) {
       const active = tab === name;
       const button = $('tab-' + name);
@@ -811,6 +815,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const hasTransparency = alpha.pixels.some((value, index) => index % 4 === 3 && value < 32);
       edit(() => {
         layer.asset = asset.id;
+        delete layer.windowUV;
         if(!hasTransparency){delete layer.paperEdge;delete layer.asciiEdge;}
         if (state.journal?.photos.includes(target.asset) && layer.journalRole === 'photo-' + target.asset) {
           state.journal.photos = state.journal.photos.map(id => id === target.asset ? asset.id : id);
@@ -1800,6 +1805,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const button = event.target.closest('button[data-filter]');
     if (!button) return;
     const filter = button.dataset.filter;
+    $('solo').hidden=!['all','journal'].includes(filter);
+    if($('solo').hidden)$('solo').open=false;
     $('template-choices').dataset.filter = filter;
     for (const option of templateFilters.querySelectorAll('button')) {
       option.setAttribute('aria-pressed', String(option === button));
@@ -1956,6 +1963,110 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     else if (results.some(item => item.status === 'rejected')) notice('有素材暂时加载失败，可重试打开这项素材。');
     else notice('');
   })();
+
+  const solo=$('solo'), picker=$('solo-source'), proof=$('solo-preview'), applySolo=$('solo-apply');
+  const extracted=new WeakMap();
+  let theme=subjects[0],soloScene,localPhoto,job;
+  $('solo-credit').href=assetRoot+'lily-real/SOURCES.txt';
+  function soloReset(message){
+    job?.abort();
+    soloScene=null;
+    proof.hidden=applySolo.disabled=true;
+    $('solo-status').textContent=message;
+  }
+  function populateSolo(id=picker.value){
+    const photos=smartSources();
+    if(localPhoto&&!photos.includes(localPhoto))photos.unshift(localPhoto);
+    picker.replaceChildren(new Option('内置示例',''),...photos.map(a=>new Option(a.name,a.id)));
+    picker.value=photos.some(a=>a.id===id)?id:'';
+  }
+  async function previewSolo(){
+    soloReset(picker.value?'正在本机提取主体…':'正在载入样片…');
+    const task=job=new AbortController();
+    const cancel=AbortSignal.any([signal,task.signal]);
+    const selected=theme;
+    const original=images.get(picker.value);
+    try{
+      await loadAssets([selected.accent,original?.id||selected.sample]);
+      cancel.throwIfAborted();
+      let source=images.get(selected.sample);
+      if(original){
+        source=extracted.get(original);
+        if(!source){
+          const engine=createCutoutEngine(cancel);
+          const [part]=await engine.extract(original.image,{strict:false});
+          cancel.throwIfAborted();
+          source=await prepareMaterial({id:nextMaterialId('solo-matte-'),kind:'cutout',blob:part.blob,name:'主体 · '+original.name});
+          extracted.set(original,source);
+        }
+      }
+      cancel.throwIfAborted();
+      if(!source?.image||!images.get(selected.accent)?.image)throw Error();
+      const plan=soloPlan(selected,source.id,source.image.width/source.image.height);
+      await loadArtworkFonts(plan.art);
+      cancel.throwIfAborted();
+      const scene=smartScene(plan);
+      Renderer.paint(proof,scene,images,{ratio:.6});
+      soloScene={scene,original};
+      proof.hidden=applySolo.disabled=false;
+      $('solo-status').textContent=original?'取面积最大的前景，请检查轮廓后套用。':'内置样片 · 可替换为你的照片';
+    }catch{
+      if(!cancel.aborted)soloReset(original?'未能提取主体，请换用轮廓清晰的照片或透明 PNG。':'未能载入示例，请重试。');
+    }finally{task.abort()}
+  }
+  for(const t of subjects){
+    const button=makeButton(t.name,'',()=>{
+      theme=t;
+      for(const b of $('solo-themes').children)b.setAttribute('aria-pressed',String(b===button));
+      previewSolo();
+    });
+    button.dataset.subject=t.key;
+    button.setAttribute('aria-pressed',String(t===theme));
+    const img=imageElement(images.get(t.sample).src);
+    img.alt='';
+    button.prepend(img);
+    $('solo-themes').append(button);
+  }
+  solo.ontoggle=async()=>{
+    if(!solo.open)return soloReset('');
+    await loaded;
+    if(!signal.aborted&&solo.open){
+      populateSolo(localPhoto?.id||smartSources()[0]?.id||'');
+      previewSolo();
+    }
+  };
+  picker.onchange=previewSolo;
+  $('solo-upload').onclick=()=>$('solo-file').click();
+  $('solo-file').onchange=async e=>{
+    const [file]=e.target.files;
+    e.target.value='';
+    if(!file)return;
+    soloReset('正在读取照片…');
+    if(file.size>32*1024*1024||state.uploads.length>=MAX_UPLOADS)return soloReset('请使用 32 MB 内的照片，并保留一个素材位。');
+    const task=job=new AbortController();
+    try{
+      const photo=await prepareMaterial({id:nextMaterialId('solo-photo-'),name:file.name,kind:'source',blob:file});
+      if(signal.aborted||task.signal.aborted)return;
+      localPhoto=photo;
+      populateSolo(photo.id);
+      previewSolo();
+    }catch{if(!task.signal.aborted)soloReset('图片读取失败，请重试。')}
+  };
+  applySolo.onclick=()=>{
+    if(!soloScene)return;
+    const {scene,original}=soloScene;
+    const uploads=[...state.uploads];
+    if(original&&!uploads.includes(original.id)){
+      if(original!==localPhoto||uploads.length>=MAX_UPLOADS)return soloReset('素材已变更，请重新选择。');
+      uploads.push(original.id);
+    }
+    edit(()=>{
+      state={...state,...structuredClone(scene),uploads};
+      selectedId=state.layers.find(l=>l.name==='主体 · 全貌')?.id;
+      showTab('layers');
+    },'已套用单主体，可分别调整切片、文字和辅助元素。');
+    showStudio();
+  };
 
   $('upload').addEventListener('click', openFilePicker);
   $('image-input').addEventListener('change', event => {

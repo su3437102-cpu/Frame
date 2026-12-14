@@ -52,3 +52,10 @@ Photography journal / Afterimage — transparent originals trimmed of empty marg
 specimen-B.webp — The People's Internet, CC0 1.0 https://commons.wikimedia.org/wiki/File:Blue_Flower_Transparent_Background.png
 specimen-T.webp — YuriNikolai, CC0 1.0 https://commons.wikimedia.org/wiki/File:Trifolium_repens_macro_flower_cutout.png
 specimen-D.webp — Nature Study Publishing Company, Chicago, Project Gutenberg, public domain illustration https://commons.wikimedia.org/wiki/File:Danaus_plexippus-transparent.png
+
+Single Subject / optical studies. Wikimedia Commons originals resized where necessary and encoded as WebP. Each derivative remains under the linked license of its source.
+solo-cloud.webp — Alex Maisuradze, https://commons.wikimedia.org/wiki/File:Clouds_(transparent).png CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+solo-moon.webp — Oliver Herold, https://commons.wikimedia.org/wiki/File:Moon.png CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+solo-cup.webp — Lotus Head, https://commons.wikimedia.org/wiki/File:Cup_of_Coffee_with_foam.png CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+solo-bean.webp — Chiccodoro, https://commons.wikimedia.org/wiki/File:Coffee_bean_transparent.png CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/
+solo-berry.webp — Paolo Neo, https://commons.wikimedia.org/wiki/File:Strawberry_(transparent_background).png CC0 https://creativecommons.org/publicdomain/zero/1.0/

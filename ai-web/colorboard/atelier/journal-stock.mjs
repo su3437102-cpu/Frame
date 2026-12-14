@@ -1,6 +1,8 @@
 import {lilyPhotoLibrary,lilySamples} from './lily-photo-pack.mjs';
 
 export const additions=[
+ ['solo-cloud.webp','云层','cutout'],['solo-moon.webp','月色'],['solo-cup.webp','奶泡咖啡','cutout'],
+ ['solo-bean.webp','咖啡豆','cutout'],['solo-berry.webp','草莓','cutout'],
  ['specimen-B.webp','蓝花','cutout'],['specimen-T.webp','白三叶','cutout'],['specimen-D.webp','帝王蝶','cutout'],
  ['petals.png','白花','cutout'],['night-fern.png','蕨叶','cutout'],
  ['notepad-source.png','方格线圈本','cutout'],['cd-source.png','虹彩光盘','cutout'],
