@@ -154,7 +154,9 @@ export function signal(ctx,image,l,w,h){
     }
   }
   ctx.restore();
-  if(!chars)return;
+  if(!chars||l.asciiOpacity===0)return;
+  ctx.save();
+  ctx.globalAlpha*=norm(l.asciiOpacity??100)/100;
   // Cache only a target-resolution proof. Larger exports replay the vector paths.
   const tr=ctx.getTransform();
   const pw=Math.ceil(w*Math.hypot(tr.a,tr.b)),ph=Math.ceil(h*Math.hypot(tr.c,tr.d));
@@ -174,6 +176,7 @@ export function signal(ctx,image,l,w,h){
     const surface=chars.proof.canvas;
     ctx.drawImage(surface,-w*mx/pw,-h*my/ph,w*surface.width/pw,h*surface.height/ph);
   }else paintType(ctx,chars,l,w,h,drag,echo,rgb,direction);
+  ctx.restore();
 }
 
 function paintType(ctx,chars,l,w,h,drag,echo,rgb,direction){

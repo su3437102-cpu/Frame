@@ -104,6 +104,7 @@ export function atelierMarkup(assetRoot) {
                   <summary>单主体 · 智能切片</summary>
                   <div id="solo-themes" role="group" aria-label="单主体主题"></div>
                   <label class="color-row">主照片<select id="solo-source"></select></label>
+                  <label class="color-row" id="ridge-examples" hidden>内置示例<select id="ridge-demo"><option value="single">山脊 · 单图</option><option value="trio">海岸与街角 · 三图</option></select></label>
                   <input type="file" id="solo-file" multiple accept="image/*" hidden>
                   <button class="button outline compact" type="button" id="solo-upload">导入照片 · 可多选</button>
                   <div id="city-kit" hidden>
@@ -131,13 +132,13 @@ export function atelierMarkup(assetRoot) {
                     <button id="journal-smart-apply" type="button" class="button primary" disabled>套用智能拼贴</button>
                   </div>
                 </details>
-                <div id="template-choices" data-filter="all"><ul aria-label="模板"></ul></div>
+                <div id="template-choices" data-filter="all" hidden><ul aria-label="模板"></ul></div>
                 <p id="template-guide" class="style-note" hidden><span id="template-guide-text" role="status"></span>
                   <button class="button outline" type="button" id="journal-import">载入本机样片包</button>
                   <input type="file" id="journal-pack" accept=".journal" hidden>
                   <a id="template-photo-credits" target="_blank" rel="noopener">素材来源</a>
                 </p>
-                <button id="apply-picked-template" class="button primary" type="button" disabled>套用模板</button>
+                <button id="apply-picked-template" hidden class="button primary" type="button" disabled>套用模板</button>
               </section>
             </div>
             <div class="inspector-panel region-panel" id="panel-regions" role="tabpanel" aria-labelledby="tab-regions" hidden>
@@ -207,7 +208,7 @@ export function atelierMarkup(assetRoot) {
                 </div>
                 <button id="layer-replace" class="button outline compact layer-replace" type="button" hidden><svg aria-hidden="true"><use href="#i-image"/></svg>替换图片</button>
                 <label id="stock-edge-row" class="color-row" hidden>纸白描边
-                  <input id="stock-edge" type="range" min="0" max="12" step="1">
+                  <input id="stock-edge" type="range" min="0" max="12" step="1"><output id="stock-edge-value" for="stock-edge"></output>
                 </label>
                 <div id="signal-tools" hidden>
                   <label id="stock-ascii-row" class="color-row">ASCII 像素替换<input id="stock-ascii" type="checkbox"></label>
@@ -217,6 +218,7 @@ export function atelierMarkup(assetRoot) {
                       <option value="top">上沿破型</option><option value="bottom">下沿破型</option><option value="random">随机方向</option><option value="band">横向切片</option><option value="all">整个素材</option>
                     </select></label>
                     <button type="button" class="button outline compact" id="ascii-reroll">随机换方向</button>
+                    <label class="color-row">字符不透明度<input type="range" id="asciiOpacity" min="0" max="100"><output for="asciiOpacity"></output></label>
                     <label class="color-row" id="row-asciiRough">边缘起伏<input type="range" id="asciiRough" min="0" max="100"><output></output></label>
                     <label class="color-row" id="row-asciiFeather">边缘羽化<input type="range" id="asciiFeather" min="0" max="100"><output></output></label>
                     <label class="color-row" id="row-asciiAmount">覆盖范围<input type="range" id="asciiAmount" min="1" max="100"><output for="asciiAmount"></output></label>

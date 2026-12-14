@@ -173,7 +173,7 @@ dialog::backdrop{background:#281c14a0}
 .image-credits a{color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
 
 #signal-tools .color-row{min-height:32px;font-weight:500}
-#signal-tools input[type=range]{flex:1;min-width:40px;width:0}
-#signal-tools output{font-size:11px;min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+#stock-edge-row input[type=range],#signal-tools input[type=range]{flex:1;min-width:40px;width:0}
+#stock-edge-row output,#signal-tools output{font-size:11px;min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
 #signal-tools summary{font-size:13px;cursor:pointer;padding-block:9px}
 #signal-tools input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}

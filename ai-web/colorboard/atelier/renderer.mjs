@@ -383,6 +383,52 @@ export const Renderer = (() => {
     ctx.fill();
   }
 
+  // Trace exterior transparency after UV crop, subject alpha and frame mask.
+  // Enclosed holes and gaps between ASCII glyphs are not sticker edges.
+  const outlines=new WeakMap();
+  function drawOutline(ctx,original,l,path,w,h){
+    const image=photoWindow(original,l);
+    const key=JSON.stringify([w,h,l.fit,l.mask,l.points,l.focusX,l.focusY,l.paperEdge,alphaEdge(l)]);
+    let rim=outlines.get(image);
+    if(rim?.key!==key){
+      const k=900/Math.max(w,h),pad=42;
+      const width=Math.ceil(w*k)+2*pad,height=Math.ceil(h*k)+2*pad;
+      const mask=document.createElement('canvas');mask.width=width;mask.height=height;
+      const m=mask.getContext('2d');
+      const [dw,dh]=photoDimensions(image,l,w,h),[dx,dy]=photoOffset(l,dw,dh,w,h);
+      m.translate(pad+w*k/2,pad+h*k/2);m.scale(k,k);m.clip(path);
+      m.drawImage(matteImage(image,alphaEdge(l)),dx-dw/2,dy-dh/2,dw,dh);
+      const pixels=m.getImageData(0,0,width,height),data=pixels.data;
+      const outside=new Uint8Array(width*height),queue=new Int32Array(outside.length);
+      let end=0;
+      function visit(p){
+        if(!outside[p]&&data[p*4+3]<96){outside[p]=1;queue[end++]=p}
+      }
+      visit(0);
+      for(let i=0;i<end;i++){
+        const p=queue[i];
+        if(p%width)visit(p-1);
+        if(p%width<width-1)visit(p+1);
+        if(p>=width)visit(p-width);
+        if(p+width<outside.length)visit(p+width);
+      }
+      for(let i=0;i<outside.length;i++)data[i*4+3]=outside[i]?0:255;
+      m.putImageData(pixels,0,0);
+      const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+      const g=canvas.getContext('2d');
+      const radius=Math.max(1,Math.min(w,h,dw,dh)*k*Math.min(12,l.paperEdge)/300);
+      for(let n=0;n<48;n++){
+        const angle=n*Math.PI/24;
+        g.drawImage(mask,radius*Math.cos(angle),radius*Math.sin(angle));
+      }
+      g.globalCompositeOperation='destination-out';g.drawImage(mask,0,0);
+      g.globalCompositeOperation='source-in';g.fillStyle='#fffcf2';g.fillRect(0,0,width,height);
+      rim={canvas,key,k,pad};outlines.set(image,rim);
+    }
+    const {canvas,k,pad}=rim;
+    ctx.drawImage(canvas,-w/2-pad/k,-h/2-pad/k,canvas.width/k,canvas.height/k);
+  }
+
   function drawLayer(ctx, layer, panelWidth, panelHeight, width, height, images) {
     if (layer.hidden || layer.opacity === 0) return;
     const box = placement(layer, panelWidth, panelHeight);
@@ -401,6 +447,10 @@ export const Renderer = (() => {
       ctx.stroke(path);
       ctx.stroke(cutPath(layer.mask, w * 1.024, h * 1.024));
     } else {
+      if(layer.kind==='photo'&&layer.paperEdge>0&&images.get(layer.asset)?.image){
+        drawOutline(ctx,images.get(layer.asset).image,layer,path,w,h);
+        layer={...layer,paperEdge:0};
+      }
       if(!(layer.kind==='photo' && layer.mask==='rect' && layer.fit==='contain' && (layer.paperEdge||layer.asciiEdge||layer.trail||layer.echo||layer.split)))ctx.clip(path);
       if (layer.kind === 'photo') {
         const image = images.get(layer.asset)?.image;

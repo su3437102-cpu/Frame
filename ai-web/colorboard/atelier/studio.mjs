@@ -32,7 +32,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   const smartDesign = {id:'journal-smart', title:'摄影手记 · 智能拼贴', group:'journal', action:'编辑照片图层'};
   const designs = [...Collage.designs, ...CollageTemplates.byId.values(), JournalArt.design, ...lilyTemplates, smartDesign];
   $('template-photo-credits').href = assetRoot + 'lily-real/SOURCES.txt';
-  const library = [...Collage.library, ...CollageTemplates.library, ...JournalArt.library, ...additions, ...lilyPhotoLibrary.filter(a=>!a.privateSample)];
+  const ridgeStock=['rail','sea','town'].map((key,i)=>({id:'ridge-'+key,file:'ridge-'+key+'.webp',name:['山与列车','海边路口','街角'][i],kind:'source'}));
+  const library = [...ridgeStock,...Collage.library, ...CollageTemplates.library, ...JournalArt.library, ...additions, ...lilyPhotoLibrary.filter(a=>!a.privateSample)];
   const styleById = new Map(designs.map(design => [design.id, design]));
   const images = new Map();
   const history = [];
@@ -118,7 +119,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     });
   }
 
-  const signalDefaults={asciiRough:50,asciiFeather:0,asciiAmount:42,asciiDensity:68,trail:0,echo:0,split:0};
+  const signalDefaults={asciiOpacity:100,asciiRough:50,asciiFeather:0,asciiAmount:42,asciiDensity:68,trail:0,echo:0,split:0};
   function currentLayer() {
     return state.layers.find(layer => layer.id === selectedId);
   }
@@ -470,7 +471,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('layer-controls-empty').hidden = Boolean(current);
     $('layer-replace').hidden = current?.kind !== 'photo';
     const editableMatte = current?.journalMatte && images.get(current.asset)?.kind === 'cutout';
-    const printable=current?.kind==='photo' && images.get(current.asset)?.kind==='cutout';
+    const printable=current?.kind==='photo' && !!current.asset;
     $('stock-edge-row').hidden=!printable;
     $('signal-tools').hidden=current?.kind!=='photo';
     if(current?.kind==='photo'){
@@ -485,7 +486,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       }
     }
     if(printable){
-      $('stock-edge').value=current.paperEdge||0;
+      $('stock-edge-value').value=$('stock-edge').value=current.paperEdge||0;
 
     }
     $('journal-mask-row').hidden = !editableMatte;
@@ -1822,13 +1823,14 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const filter = button.dataset.filter;
     $('solo').hidden=!['all','journal'].includes(filter);
     if($('solo').hidden)$('solo').open=false;
+    $('template-choices').hidden=$('apply-picked-template').hidden=filter==='all';
     $('template-choices').dataset.filter = filter;
     for (const option of templateFilters.querySelectorAll('button')) {
       option.setAttribute('aria-pressed', String(option === button));
     }
     const selectedCard = $('template-choices').querySelector('[aria-pressed="true"]');
     const selectedGroup = selectedCard?.dataset.templateGroup || 'journal';
-    if (pickedTemplate && filter !== 'all' && selectedGroup !== filter) {
+    if (pickedTemplate && selectedGroup !== filter) {
       pickedTemplate = undefined;
       selectedCard?.setAttribute('aria-pressed', 'false');
       $('apply-picked-template').disabled = true;
@@ -1981,7 +1983,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   const solo=$('solo'), picker=$('solo-source'), proof=$('solo-preview'), applySolo=$('solo-apply');
   let cityKit,pendingPhotos=[],manualLead=false;
-  const ridge={...cityTheme,key:'ridge',name:'山脊断层',sample:'city-mountain'};
+  const ridge={...cityTheme,key:'ridge',name:'山脊断层',sample:'ridge-rail'};
   const photosForSolo=()=>[...new Set([...smartSources(),...pendingPhotos])];
   function analysisOf(a){
     if(!streetSources.has(a))streetSources.set(a,inspectStreet(a.image));
@@ -2128,9 +2130,12 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const original=images.get(picker.value);
     const city=selected===cityTheme||selected===ridge;
     $('city-kit').hidden=selected!==cityTheme;
+    $('ridge-examples').hidden=selected!==ridge;
+    $('ridge-demo').selectedIndex=original?-1:Math.max(0,$('ridge-demo').selectedIndex);
+    const trio=selected===ridge&&!original&&$('ridge-demo').value==='trio';
     const kit=selected===cityTheme&&cityKit?.[2]===original?cityKit:null;
     try{
-      await loadAssets([selected.accent,original?.id||selected.sample]);
+      await loadAssets([selected.accent,original?.id||selected.sample,...(trio?['ridge-sea','ridge-town']:[])]);
       cancel.throwIfAborted();
       let source=images.get(selected.sample);
       if(city)source=original||source;
@@ -2147,14 +2152,14 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       cancel.throwIfAborted();
       if(!source?.image||!images.get(selected.accent)?.image)throw Error();
       const aspect=source.image.width/source.image.height;
-      const support=original&&!kit?photosForSolo().filter(a=>a!==original):[];
+      const support=trio?['ridge-sea','ridge-town'].map(id=>images.get(id)):original&&!kit?photosForSolo().filter(a=>a!==original):[];
       const plan=city?cityFragments(source,analysisOf(source),layoutSeed,kit,selected===ridge):soloPlan(selected,source.id,aspect,layoutSeed);
       supportingPhotos(plan,support,analysisOf);
       await loadArtworkFonts(plan.art);
       cancel.throwIfAborted();
       const scene=smartScene(plan);
       Renderer.paint(proof,scene,images,{ratio:.6});
-      soloScene={scene,original,kit,support};
+      soloScene={scene,original,kit,support:support.filter(a=>a.uploaded)};
       const count=support.length?"1 张主图 · "+support.length+" 张辅助图 · ":"";
       proof.hidden=applySolo.disabled=nextSolo.disabled=false;
       if(city){
@@ -2188,6 +2193,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       previewSolo();
     }
   };
+  $('ridge-demo').onchange=()=>{manualLead=true;picker.value='';layoutSeed=0;previewSolo()};
   picker.onchange=()=>{manualLead=true;previewSolo()};
   $('solo-upload').onclick=()=>$('solo-file').click();
   $('solo-file').onchange=async e=>{
@@ -2286,16 +2292,21 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('asciiMode').value='random';
     $('asciiMode').dispatchEvent(new Event('change'));
   };
-  for(const id of ['stock-edge','stock-ascii','asciiMode','reverseTrail'])$(id).onchange=()=>{
+  $('stock-edge').oninput=()=>{
+    const l=currentLayer();
+    if(l?.kind!=='photo')return;
+    filterEdit??=structuredClone(state);
+    $('stock-edge-value').value=l.paperEdge=$('stock-edge').valueAsNumber;
+    enqueuePaint();
+  };
+  $('stock-edge').onchange=$('stock-edge').onblur=finishFilter;
+  for(const id of ['stock-ascii','asciiMode','reverseTrail'])$(id).onchange=()=>{
     const l=currentLayer();
     if(l?.kind!=='photo')return;
     edit(()=>{
-      if(id==='stock-edge')l.paperEdge=$(id).valueAsNumber;
-      else {
-        l.signalVersion=1;
-        if(id==='asciiMode')l.asciiMode=$(id).value==='random'?randomItem(['left','right','top','bottom'].filter(d=>d!==(l.asciiMode||'right'))):$(id).value;
-        else l[id==='stock-ascii'?'asciiEdge':id]=$(id).checked;
-      }
+      l.signalVersion=1;
+      if(id==='asciiMode')l.asciiMode=$(id).value==='random'?randomItem(['left','right','top','bottom'].filter(d=>d!==(l.asciiMode||'right'))):$(id).value;
+      else l[id==='stock-ascii'?'asciiEdge':id]=$(id).checked;
     });
   };
   $('journal-mask-edge').addEventListener('change',event=>{
