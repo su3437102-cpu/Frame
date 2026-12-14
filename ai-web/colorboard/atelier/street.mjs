@@ -293,14 +293,45 @@ export function composeDetails(plan,lead,photos,inspect){
   const main=art.find(l=>l.name==='主体 · 全貌');
   const variant=plan.seed%3;
   const place=(l,x,y,w,h)=>Object.assign(l,{x:(variant===1?900-x:x)/.75,y:y/1.5,w:w/.75,h:h/.75});
-  const heroUV=urban&&analysis.seams?[clamp(analysis.points[1][0]-.29,0,.42),analysis.bands[1],.58,analysis.bands[2]-analysis.bands[1]]:[0,0,1,1];
+  const sequence=urban&&analysis.seams;
+  const heroUV=sequence?[clamp(analysis.points[1][0]-.29,0,.42),analysis.bands[1],.58,analysis.bands[2]-analysis.bands[1]]:[0,0,1,1];
   const wide=heroUV[3]*lead.image.height<lead.image.width*heroUV[2]*.77;
   const portrait=urban&&!analysis.seams&&lead.image.height>lead.image.width*1.2;
-  const baseY=analysis.seams?587:wide?599:543;
+  const baseY=sequence?645:wide?599:543;
   place(main,variant===2?472:435,baseY,wide?655:599,wide?545:816);
   main.windowUV=heroUV;
   if(urban)main.cutPath=horizon(lead.image,true,heroUV).map(([x,y])=>[x,y===1?1:y*(analysis.seams?.24:.39)]);
-  main.split=28;
+  main.split=35;
+  // A contextual exposure carries the whole sequence. The closer crop leads.
+  if(sequence){
+    place(main,389,637,538,696);
+    main.windowUV=[0,0,1,1];
+    main.cutPath=horizon(lead.image,true);
+  }
+  const echoes=[];
+  function repeat(name,uv,box,props){
+    const layer=Collage.photo(lead,0,0,1,1,{fit:'contain',windowUV:uv,signalVersion:1,...props});
+    layer.name=name;
+    place(layer,...box);
+    echoes.push(layer);
+  }
+  const reverse=variant===1;
+  const small=portrait?[648,234,286,323]:[548,219,314,294];
+  const upper=sequence?[.13,analysis.bands[1]-.088,.73,heroUV[3]+.17]:[0,0,1,1];
+  repeat('主体 · 远景',upper,small,{
+    cutPath:urban?horizon(lead.image,true,upper).map(([x,y])=>[x,y===1?1:y*.48]):undefined,
+    asciiEdge:true,asciiMode:reverse?'left':'right',asciiAmount:29,asciiDensity:94,asciiFeather:51,
+    split:60,echo:62,trail:82,reverseTrail:reverse,opacity:89
+  });
+  if(variant!==2&&photos.length<=4){
+    const [,y,,h]=heroUV;
+    const detail=sequence?[clamp(analysis.points[1][0]-.126,0,.748),y+.033,.252,h-.066]:
+      [clamp(field(lead.image).axis-.16,.02,.66),.32,.32,.38];
+    repeat('主体 · 局部放大',detail,sequence?[526,677,247,303]:[573,702,222,242],{
+      split:22,asciiEdge:true,asciiMode:reverse?'right':'left',asciiAmount:19,
+      asciiDensity:91,asciiFeather:65,trail:22,reverseTrail:!reverse
+    });
+  }
   const used=[field(lead.image).measure(heroUV)];
   const retained=art.filter(l=>l.kind!=='photo'&&l.name!=='留黑切口');
   const dots=retained.filter(l=>l.screenDots);
@@ -309,7 +340,7 @@ export function composeDetails(plan,lead,photos,inspect){
   const captions=retained.filter(l=>l.kind==='type');
   for(const caption of captions){
     if(caption.text.startsWith('Street signs'))Object.assign(caption,{x:172,y:79});
-    if(caption.text.startsWith('One subject'))Object.assign(caption,{x:134,y:669});
+    if(caption.text.startsWith('One subject'))Object.assign(caption,{x:variant===1?82:116,y:685,h:112});
   }
   const base=retained.filter(l=>!l.registration&&l.kind!=='type');
   const pieces=[];
@@ -323,6 +354,7 @@ export function composeDetails(plan,lead,photos,inspect){
       const spread=Math.max(...edge.slice(0,-2).map(p=>p[1]))-Math.min(...edge.slice(0,-2).map(p=>p[1]));
       if(spread>.23)piece.cutPath=edge.map(([x,y])=>[x,y===1?1:Math.min(.52,y*.84)]);
     }
+    if(index===3||index===5)Object.assign(piece,{trail:index===3?74:61,echo:39,split:46,reverseTrail:index===3?!reverse:reverse});
     piece.name='辅助 · '+asset.name;
     // Avoid turning small source crops into oversized, blurry panels.
     const scale=Math.max(.66,Math.min(1,asset.image.width*uv[2]*1.6/box[2]));
@@ -331,12 +363,12 @@ export function composeDetails(plan,lead,photos,inspect){
   };
   // The three numbered handles address three separate supporting details.
   if(urban){
-    const top=portrait?[678,229,257,172]:[553,232,368,206];
+    const top=[553,232,368,206];
     for(const [i,box] of [top,[736,550,147,199],[421,879,396,147]].entries()){
       const [u,v]=analysis.points[i],ratio=box[2]/box[3]*lead.image.height/lead.image.width;
       const lo=analysis.adjusted?.[i]?0:analysis.bands[i],hi=analysis.adjusted?.[i]?1:analysis.bands[i+1];
       const h=Math.min((hi-lo)*.84,(analysis.seams?.67:.24)/ratio,.32),w=h*ratio;
-      if(i===1&&!analysis.adjusted?.[i]&&(analysis.seams||photos.length>=2))continue;
+      if(!analysis.adjusted?.[i]&&(i===0||sequence||i===1&&photos.length>=2))continue;
       const uv=analysis.adjusted?.[i]||(analysis.seams&&i!==1)
         ?[clamp(u-w/2,0,1-w),clamp(v-h/2,lo,hi-h),w,h]
         :choosePatch(lead,box[2]/box[3],analysis,used,plan.seed+i);
@@ -344,18 +376,32 @@ export function composeDetails(plan,lead,photos,inspect){
       add(lead,uv,box,i+1);
     }
   }
-  const slots=urban?[[209,283,196,210],[722,variant===2?688:674,196,214],[169,692,146,188]]:
+  const slots=urban?[[215,268,190,197],[727,variant===2?539:406,219,249],[169,692,146,188]]:
     [[193,226,179,179],[687,277,214,185],[682,787,167,189],[201,702,160,195]];
   photos.forEach((a,i)=>{
     const j=i-slots.length;
     const box=slots[i]||[169+(j%6)*112,j<6?93:1006,101,82];
     const uv=choosePatch(a,box[2]/box[3],inspect(a),used,plan.seed+i);
+    // Keep some surroundings with the inserts in a three-exposure study.
+    if(sequence){
+      const scale=Math.min(1.65,.88/uv[2],.84/uv[3]);
+      for(let d=0;d<2;d++){
+        const size=uv[d+2]*scale;
+        uv[d]=clamp(uv[d]+(uv[d+2]-size)/2,0,1-size);
+        uv[d+2]=size;
+      }
+    }
     add(a,uv,box,i+(urban?4:0));
   });
   // Keep the centre clear and tie registration marks to the actual detail bounds.
   const inset=pieces.slice(0,2).map(l=>Collage.paper('取景线','#e6e7e6',l.x,l.y,l.w,l.h,'rect',0,{registration:true,opacity:44}));
-  const under=portrait?pieces.slice(0,1):[];
-  plan.art=[...base,...frames.slice(0,3),...under,main,...pieces.slice(under.length),...inset,...captions];
+  const [remote,close]=echoes;
+  const shadow=Collage.paper('留黑切口','#050608',0,0,1,1,'rect',0,{});
+  place(shadow,sequence?514:637,sequence?390:407,sequence?215:157,sequence?141:107);
+  place(dots[0],sequence?514:637,sequence?390:407,sequence?215:157,sequence?141:107);
+  const accents=[shadow,dots[0]];
+  const foreground=close?[close,Collage.paper('取景线','#e6e7e6',close.x,close.y,close.w,close.h,'rect',0,{registration:true,opacity:47})]:[];
+  plan.art=[...base.filter(l=>l!==dots[0]),...frames.slice(0,3),main,remote,...accents,...pieces,...inset,...foreground,...captions];
   plan.supportIds=photos.map(a=>a.id);
-  plan.version=4;
+  plan.version=5;
 }
