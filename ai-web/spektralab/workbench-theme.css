@@ -157,3 +157,15 @@
   .spektralab-menus > button,
   .spektralab-menubar .spektralab-back { padding-inline: 5px; }
 }
+
+/* Photo tools share a neutral stage, warm selection and tabular values. */
+:root,:host {
+  --spektralab-base:#101112;
+  --spektralab-surface:#202224;
+  --spektralab-hover:#2d3033;
+  --spektralab-line:#34373a;
+  --spektralab-muted:#bcc0c3;
+  --spektralab-ink:#f3f4f4;
+  --spektralab-accent:#eab977;
+  --spektralab-accent-soft:#3a3024;
+}

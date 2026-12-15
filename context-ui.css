@@ -761,3 +761,56 @@
     --ps-hover-step: 3px;
   }
 }
+
+/* Workspace chrome. Keep object coordinates and authored text independent. */
+body:not(.dark) {
+  --bg:#f2f3f2; --surface:#fff; --ink:#222629; --muted:#595f63;
+  --line:#d7dadb; --dot:#c7cccd; --hover:#e6eaec;
+}
+body.dark {
+  --bg:#1c1e20; --surface:#25282a; --ink:#f1f3f4; --muted:#bac0c4;
+  --line:#414649; --dot:#404649; --hover:#353a3e;
+}
+.topbar,.deskfooter,#popover,#dialog,#mobile,#pikadoPanel>header {
+  font-family:var(--framelab-ui-font);
+  font-variant-numeric:tabular-nums;
+}
+.topbar {border-bottom:1px solid var(--line);background:var(--surface)}
+.topbar button,.deskfooter button,#popover button {font-size:13px;font-weight:500;border-radius:6px}
+.topbar #zoom,.deskfooter #saveState {font-size:12px;color:var(--muted)}
+.topbar .share,.deskfooter .newproject {font-weight:600;border-color:var(--line)}
+body .toolbar {background:color-mix(in srgb,var(--surface) 60%,var(--bg));box-shadow:inset -1px 0 var(--line)}
+body .toolbar :is(.palette-tool,.context-tool,.toolbottom button)>span {color:var(--ink);font-weight:500;line-height:1.25}
+body .toolbar .palette-tool:is([data-tool],.tool-active) .tool-glyph {border-radius:7px;box-shadow:0 1px 2px #1112}
+#world .workbench-card .ps-title-name {font-size:13px;font-weight:650;letter-spacing:.01em}
+#world .workbench-card .ps-status {color:var(--muted);font-size:11.5px;font-weight:500}
+#connections .edge-line:not(.selected) {stroke-linejoin:round;stroke-linecap:round}
+#dialog,#popover {border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 40px #10141924,0 2px 6px #1014190d}
+#dialog::backdrop {background:rgb(12 16 20 / .33)}
+#dialog .dialoghead h2 {font-size:18px;line-height:1.4;font-weight:650}
+#dialogbody {line-height:1.55}
+#popover button {min-height:34px}
+:is(.topbar,.toolbar,.deskfooter,#mobile,#popover,#dialog,#pikadoPanel) :is(button,a,input,select):focus-visible {
+  outline:2px solid #5387e8;outline-offset:-2px
+}
+#mobile .mobilehead h2 {font-size:20px;font-weight:650}
+#mobile .mobiletabs button {min-height:42px;font-weight:550}
+#mobile .mobilecard {border-radius:7px}
+@media(max-width:600px) {
+  #pikadoPanel>header {padding-inline:10px;gap:8px}
+  #pikadoPanel>header strong {white-space:nowrap}
+  #pikadoPanel>header button {min-height:36px;padding-inline:9px}
+  .topbar button {font-size:12px}
+  #popover button {min-height:40px}
+}
+.topbar .crumb,.topbar .myboards {color:var(--muted)}
+.topbar h1 {font-weight:600;letter-spacing:-.01em}
+@media(min-width:1000px){
+  .topbar {padding-inline:16px;gap:7px}
+  .topbar .topright {gap:10px}
+  .topbar .brand {font-size:16px}
+  .topbar h1 {font-size:14px}
+}
+body .toolbar .palette-tool:hover .tool-glyph {border-color:color-mix(in srgb,var(--ink) 35%,var(--line))}
+#world .object.image .workbench-card .ps-title {border-color:color-mix(in srgb,var(--line) 68%,transparent)}
+#mobile .mobiletabs button.active {background:var(--surface);box-shadow:0 1px 3px #0001}

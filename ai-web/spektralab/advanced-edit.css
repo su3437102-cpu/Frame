@@ -295,3 +295,24 @@
 .advanced-box-session span {
   padding-inline: 4px;
 }
+
+/* Inspector hierarchy and keyboard access. */
+:is(.rail,.photos,.statusbar,.viewer-tools,.menubar,dialog) {font-variant-numeric:tabular-nums}
+.rail .tools,.photos {scrollbar-color:#53575a transparent}
+.rail .tools summary {font-weight:620;line-height:1.5;padding-block:8px}
+.rail .tools details {border-color:var(--line)}
+.rail .tools :is(label,select,button),.photos button {font-size:12px;line-height:1.45}
+.rail .tools select {min-height:29px}
+.rail .tools output,.statusbar {font-size:12px}
+.photos .template-grid {gap:10px;padding:4px}
+.photos .template-grid button {gap:6px;padding:7px;border-radius:7px;background-color:var(--surface)}
+.photos .template-grid .template-name {font-size:13px;line-height:1.35;font-weight:630}
+.photos .template-grid small {font-size:11.5px;line-height:1.45}
+.photos .template-grid button[aria-pressed=true] {background:var(--spektralab-accent-soft)}
+.photos .photo-count button,.rail [aria-pressed=true] {font-weight:600}
+body :is(button,summary,input,select):focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:820px){
+  .tools :is(button,select),.rail .tools summary,.photos button {min-height:36px}
+  .viewer-tools button {min-height:29px}
+  .photos .template-grid {grid-template-columns:repeat(auto-fill,minmax(min(138px,100%),1fr))}
+}
