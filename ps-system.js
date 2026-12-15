@@ -1,5 +1,5 @@
 // The PS card can show an input preview before an edited output is available.
-function createPSNode(p){checkpoint();const o={id:crypto.randomUUID(),type:'image',parentBoardId:state.activeBoardId||null,variant:'ps',name:'PS',src:'',x:p?.x??100,y:p?.y??100,w:280,h:220,r:0,z:Math.max(0,...state.objects.map(o=>o.z||0))+1};state.objects.push(o);selected=new Set([o.id]);update()}
+function createPSNode(p,input){checkpoint();const o={id:crypto.randomUUID(),type:'image',parentBoardId:state.activeBoardId||null,variant:'ps',name:'PS',src:'',x:p?.x??100,y:p?.y??100,w:280,h:220,r:0,z:Math.max(0,...state.objects.map(o=>o.z||0))+1};state.objects.push(o);if(input)(state.connections??=[]).push(photoInputEdge(input,o));selected=new Set([o.id]);update()}
 function connectPS(fromId,toId){return connectWorkbenchInput(fromId,toId)}
 function syncPSPreviews(){
  const graph=createWorkbenchGraph();
@@ -9,10 +9,6 @@ function syncPSPreviews(){
   node.src=graph.output(node)||node.psInputSrc;
  }
 }
-const workbenchCardGlyphs = {
- grade:'<path d="M2 13h12M3.5 10V7.5M6.5 10V4.5M9.5 10V3M12.5 10V6"/>',
- collage:'<path d="M1.5 3.5h3v6h-3zM10 1.5h3.5v5H10zM10.5 9.5h4v3.5h-4z"/><rect x="4" y="6" width="6" height="7.5" rx=".5" fill="var(--surface)"/>'
-};
 const workbenchShortNames = {ps:'PS',grade:'调色',collage:'拼贴'};
 function collageContactHTML(image,empty){
  return `<div class="collage-contact">
@@ -24,7 +20,7 @@ function collageContactHTML(image,empty){
 }
 function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual,published}){
  const description=esc(`${name} · ${status} · ${hint}`);
- const glyph=visual==='ps'?paletteIcon('ps'):visual?'<svg viewBox="0 0 16 16" aria-hidden="true">'+workbenchCardGlyphs[visual]+'</svg>':'';
+ const glyph=visual?paletteIcon(visual==='grade'?'ai':visual):'';
  const layers=visual==='ps'?'<span class="workbench-layer" aria-hidden="true"></span><span class="workbench-layer" aria-hidden="true"></span>':'';
  const histogram=visual==='grade'&&image
   ?'<svg data-node-histogram viewBox="0 2 256 46" preserveAspectRatio="none" aria-hidden="true" hidden><path data-channel="common"/><path data-channel="r"/><path data-channel="g"/><path data-channel="b"/></svg>':'';

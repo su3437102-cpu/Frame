@@ -16,8 +16,8 @@ renderCamera=function(){
  world.style.setProperty('--connector-scale',connectorScale(zoom));
  const workbenchView=zoom<.38?'overview':zoom<.7?'preview':'detail';
  if(world.dataset.workbenchView!==workbenchView)world.dataset.workbenchView=workbenchView;
- world.style.setProperty('--workbench-detail-opacity',zoomFade(zoom,.60,.77));
- world.style.setProperty('--workbench-media-opacity',zoomFade(zoom,.30,.46));
+ world.style.setProperty('--workbench-detail-opacity',zoomFade(zoom,.52,.82));
+ world.style.setProperty('--workbench-media-opacity',zoomFade(zoom,.245,.515));
  renderConnections();
 };
 const connectableCard='.object:not(.zone):not(.line)';
@@ -414,8 +414,8 @@ const paletteArtwork = {
  column: '<path d="m3.5 6.5 1.7 1.8L8 4.8M11 7h9m-9 10h7"/><circle cx="5.8" cy="17" r="2"/>',
  templates: '<g fill="currentColor" stroke="none"><rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="11" width="7" height="9" rx="1.5"/><rect x="12" y="11" width="9" height="9" rx="1.5"/></g>',
  image: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M5 17l5-5 3 3 3-3 4 4M18 2.5v7m-3.5-3.5h7"/><circle cx="8" cy="8.5" r="1" fill="currentColor"/>',
- ai: '<g stroke="none"><path fill="#668ccc" d="M2 19v-5h2V8h2V4h2v5h2v10Z"/><path fill="#ce786b" d="M7 19v-7h2V7h2V5h2v5h2v9Z"/><path fill="#7b9d79" d="M11 19v-5h2v-3h2V8h2v5h2v3h2v3Z"/></g>',
- collage: '<g stroke="none"><path fill="#c5bca8" d="m4 5 13-2 2 15-13 2Z"/><circle fill="#c77850" cx="16" cy="8" r="5"/><path fill="#526654" d="m2 20 8-12 5 8 3-4 4 8Z"/><path fill="#96a68e" d="m13 20 4-6 4 6Z"/></g>'
+ ai: '<path d="M3 19.5h18M4.5 15v-3m3.75 3V7M12 15V4m3.75 11V9m3.75 6v-4"/>',
+ collage: '<rect x="3" y="4" width="9" height="16" rx="1.5"/><rect x="15" y="4" width="6" height="6" rx="1.2"/><rect x="15" y="13" width="6" height="7" rx="1.2"/>'
 };
 function paletteIcon(type) {
  const artwork = paletteArtwork[type];
@@ -434,20 +434,27 @@ function placeTool(type,point,{animate=true}={}){
  const previous=new Set(state.objects.map(object=>object.id));
  chooseTool(null);
  createTool(type,point);
- const object=state.objects.find(item=>!previous.has(item.id));
+ settlePlacedTool(state.objects.find(item=>!previous.has(item.id)),animate);
+}
+function settlePlacedTool(object,animate){
  if(!object)return;
  const element=world.querySelector(`[data-id="${CSS.escape(object.id)}"]`);
  element?.classList.remove('entry-settle','entry-slide');
- if(element&&animate&&!RM)element.animate([{translate:'0 -3px',scale:'1.018'},{translate:'0 0',scale:'1'}],{duration:180,easing:'ease-out'});
+ if(element&&animate&&!RM&&isCanvasWorkbench(object)){
+  element.animate([{opacity:.55,translate:'0 -4px',scale:'.985'},{opacity:1,translate:'0 0',scale:'1'}],{duration:240,easing:'cubic-bezier(.2,.72,.23,1)'});
+ }else if(element&&animate&&!RM)element.animate([{translate:'0 -3px',scale:'1.018'},{translate:'0 0',scale:'1'}],{duration:180,easing:'ease-out'});
  document.dispatchEvent(new CustomEvent('r11:palette-drop',{detail:{id:object.id}}));
  element?.focus({preventScroll:true});
 }
 $('#tools').addEventListener('pointerdown',event=>{
  const button=event.target.closest('[data-tool]');
- if(!button||event.button!==0||paletteDrag)return;
- paletteDrag={type:button.dataset.tool,x:event.clientX,y:event.clientY,moved:false,pointerId:event.pointerId,button};
- button.setPointerCapture(event.pointerId);
+ if(button)startPaletteDrag(event,button,button.dataset.tool);
 });
+function startPaletteDrag(event,button,type,sourceId){
+ if(event.button!==0||paletteDrag)return;
+ paletteDrag={type,sourceId,x:event.clientX,y:event.clientY,moved:false,pointerId:event.pointerId,button};
+ button.setPointerCapture(event.pointerId);
+}
 document.addEventListener('pointermove',event=>{
  const drag=paletteDrag;
  if(!drag||event.pointerId!==drag.pointerId)return;
@@ -477,10 +484,13 @@ document.addEventListener('pointerup',event=>{
   if(event.clientX<=bounds.left||event.clientX>=bounds.right||event.clientY<=bounds.top||event.clientY>=bounds.bottom)return;
   const at=point({clientX:event.clientX-24,clientY:event.clientY-20});
   if(drag.type==='templates'){chooseTool(null);add('zone',{...at,kind:'templates',name:'模板',w:340,h:275});return}
+  if(drag.sourceId)return placeLinkedTool(drag.type,drag.sourceId,at);
   placeTool(drag.type,at);
  }finally{cancelPalette()}
 });
-$('#tools').addEventListener('lostpointercapture',event=>{if(paletteDrag?.pointerId===event.pointerId)cancelPalette()});
+function cancelCapturedTool(event){if(paletteDrag?.pointerId===event.pointerId)cancelPalette()}
+$('#tools').addEventListener('lostpointercapture',cancelCapturedTool);
+document.addEventListener('pointercancel',cancelCapturedTool);
 window.addEventListener('blur',cancelPalette);
 $('#tools').addEventListener('click',event=>{
  const button=event.target.closest('[data-tool]');

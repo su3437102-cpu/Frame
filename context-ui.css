@@ -814,3 +814,53 @@ body .toolbar .palette-tool:is([data-tool],.tool-active) .tool-glyph {border-rad
 body .toolbar .palette-tool:hover .tool-glyph {border-color:color-mix(in srgb,var(--ink) 35%,var(--line))}
 #world .object.image .workbench-card .ps-title {border-color:color-mix(in srgb,var(--line) 68%,transparent)}
 #mobile .mobiletabs button.active {background:var(--surface);box-shadow:0 1px 3px #0001}
+
+/* Linked tools share the palette gesture and the same three line glyphs. */
+#contextRail [data-place] { cursor: grab; touch-action: none; user-select: none; }
+#contextRail [data-place].tool-dragging { cursor: grabbing; opacity: .58; }
+#contextRail [data-place] i { background: transparent; }
+#contextRail [data-place] svg { width: 21px; height: 21px; stroke-width: 1.65; }
+#world .workbench-label > svg { width: 16px; height: 16px; stroke-width: 1.7; color: currentColor; }
+#world .workbench-card .workbench-identity { background: transparent; }
+#world .workbench-identity-label {
+  background: transparent;
+  font-size: min(calc(10 * var(--screen-pixel)), 23cqw, 32cqh);
+  gap: .35em;
+  padding: 0;
+  letter-spacing: .02em;
+  transform: scale(calc(1 - .12 * var(--node-media-opacity)));
+}
+#world .workbench-identity-label > svg { width: 1.55em; height: 1.55em; stroke-width: 1.75; }
+@container workbench-card (width < 180px) {
+  #world .workbench-identity-label { font-size: min(calc(11 * var(--screen-pixel)), 46cqw, 42cqh); }
+}
+/* Keep the footprint fixed while details fade, even across discrete wheel steps. */
+@container workbench-card (width >= 130px) and (height >= 95px) {
+  #world .object.image .workbench-card :is(.ps-empty > span,.collage-contact-hint) { display: block; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #world .object.image:not(.dragging) > .inner.workbench-card > :is(.workbench-media,.ps-title,.workbench-identity),
+  #world .workbench-card :is(.ps-status,.ps-empty > span,.collage-contact-hint) {
+    transition: opacity 155ms cubic-bezier(.22,.65,.28,1);
+  }
+  #world .workbench-identity-label { transition: transform 180ms cubic-bezier(.22,.65,.28,1); }
+  #world .workbench-layer { transition: transform var(--workbench-ornament-motion), opacity 155ms ease-out; }
+}
+#contextRail[data-level="2"] .context-tool:not([data-context="back"]) i {
+  background: transparent;
+  box-shadow: none;
+}
+#contextRail[data-level="2"] .context-tool:not([data-context="back"]):is(:hover,:focus-visible) i {
+  background: var(--hover);
+}
+#contextRail [data-place]:not([data-place] + [data-place]) { border-top: 1px solid var(--line); padding-top: 9px; }
+#contextRail [data-context="back"] + [data-place] { border-top: none; padding-top: 4px; }
+#contextRail [data-place] + :not([data-place]) { border-top: 1px solid var(--line); padding-top: 9px; }
+#world .object.image .workbench-card > .ps-title { padding-inline: 1px; }
+#world .workbench-card .workbench-label { gap: 6px; }
+#world .object.image .workbench-card .ps-title-name { font-weight: 600; font-size: clamp(13px,calc(10 * var(--screen-pixel)),17px); }
+#world .object.image .workbench-card .ps-status { font-size: 12px; }
+#world .object.image .workbench-card .workbench-label > svg {
+  width: clamp(16px,calc(13 * var(--screen-pixel)),21px);
+  height: clamp(16px,calc(13 * var(--screen-pixel)),21px);
+}

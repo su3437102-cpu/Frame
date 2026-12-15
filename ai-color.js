@@ -380,13 +380,6 @@ handleContext = function (action) {
   if (node) {
     if (action === 'ai-edit') return openAI(node.id, 'advanced');
     if (action === 'open-atelier') return openAI(node.id, 'collage');
-    if (action === 'to-ai' || action === 'to-atelier') {
-      if (action === 'to-atelier' && !createWorkbenchGraph().output(node)) return toast('请先生成照片结果。');
-      const variant = action === 'to-ai' ? 'ai' : 'collage';
-      const output = createPhotoWorkbench(variant,{x:node.x + node.w + 80, y:node.y},node);
-      if (variant === 'collage') return openAI(output.id);
-      return;
-    }
   }
   canvasContext(action);
 };

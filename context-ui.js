@@ -25,7 +25,7 @@ function prepareRailTransition(nextMode){
 const contextPaths={back:'M15 5 8 12l7 7 M8 12h13',color:'M4 4h16v16H4Z M4 8h16',tag:'M3 3h9l9 9-9 9-9-9Z M7 7h.01',reaction:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M8 14q4 5 8 0 M8 9h.01 M16 9h.01',comment:'M4 4h16v13h-8l-5 4v-4H4Z M7 8h10 M7 12h6',more:'M5 12h.01 M12 12h.01 M19 12h.01',edit:'m5 16 11-11 3 3-11 11-4 1Z',text:'M4 5h16 M12 5v15 M8 20h8',bold:'M7 4h6a4 4 0 0 1 0 8H7V4 M7 12h7a4 4 0 0 1 0 8H7v-8',italic:'M11 4h8 M5 20h8 M15 4 9 20',strike:'M17 6q-8-6-10 1c-1 3 11 5 10 9-1 5-10 5-12 1 M3 12h18',underline:'M6 4v8a6 6 0 0 0 12 0V4 M4 21h16',bullets:'M4 6h.01 M4 12h.01 M4 18h.01 M9 6h12 M9 12h12 M9 18h12',ordered:'M3 4h1v5 M3 13q4-1 0 4v2h3 M9 6h12 M9 12h12 M9 18h12',align:'M3 5h18 M6 10h12 M3 15h18 M6 20h12',code:'m8 6-6 6 6 6 m8-12 6 6-6 6 M14 3l-4 18',size:'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5',download:'M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4',replace:'M4 9a8 8 0 0 1 14-4l2 2 M20 3v4h-4 M20 15a8 8 0 0 1-14 4l-2-2 M4 21v-4h4',unlink:'M9 15l-2 2a4 4 0 0 1-5-5l4-4 M15 9l2-2a4 4 0 0 1 5 5l-4 4 M3 3l18 18',eye:'M2 12q10-14 20 0-10 14-20 0 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'};
 contextPaths.input='M10 7V4h10v16H10v-3 M3 12h11m-4-4 4 4-4 4';
 contextPaths.output='M14 7V4H4v16h10v-3 M10 12h11m-4-4 4 4-4 4';
-function contextIcon(name){return contextPaths[name]?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${contextPaths[name]}"/></svg>`:icon(name)}
+function contextIcon(name){if(['ps','ai','collage'].includes(name))return paletteIcon(name);return contextPaths[name]?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${contextPaths[name]}"/></svg>`:icon(name)}
 function contextButton(action,label,glyph=action,compact=false){return `<button type="button" class="context-tool${compact?' compact':''}" data-context="${action}" title="${esc(label)}" aria-label="${esc(label)}"><i>${contextIcon(glyph)}</i>${compact?'':`<span>${esc(label)}</span>`}</button>`}
 function contextObject(){return selected.size===1?state.objects.find(o=>selected.has(o.id)):null}
 let popoverAnimation=null,popoverClosing=false;
@@ -42,30 +42,35 @@ function syncContextRail(){
  if(contextBackId&&contextBackId!==o?.id)contextBackId=null;
  const mode=inlineEdit?'text':o&&contextBackId!==o.id?'object':'create';
  const legacyCollage=o?.variant==='ai'&&Boolean(o.collageEdit||o.aiEditor==='collage');
- const key=mode+':'+(o?.id||'')+(legacyCollage?':legacy-collage':'');if(key===contextKey)return;contextKey=key;closeContextPopover();
+ const graph=isCanvasWorkbench(o)?createWorkbenchGraph():null;
+ const linked=Boolean(graph?.input(o)),ready=Boolean(graph?.output(o));
+ const key=mode+':'+(o?.id||'')+':'+linked+':'+ready+(legacyCollage?':legacy-collage':'');if(key===contextKey)return;contextKey=key;closeContextPopover();
  const enterRail=prepareRailTransition(mode);
  $('#tools').hidden=mode!=='create';$('.toolbottom').hidden=mode!=='create';contextRail.hidden=mode==='create';
  if(mode==='create'){contextRail.replaceChildren();enterRail();return}
- let html=contextButton('back',mode==='text'?'返回对象工具':'返回创建工具','back');
+ let html=contextButton('back',mode==='text'?'返回对象工具':'返回','back');
  if(mode==='text'){
   html+=contextButton('text-style','文字样式','text');
   for(const [command,label,glyph] of [['bold','粗体','bold'],['italic','斜体','italic'],['strikeThrough','删除线','strike'],['underline','下划线','underline'],['insertUnorderedList','项目列表','bullets'],['insertOrderedList','编号列表','ordered'],['align','对齐','align'],['code','代码块','code'],['link','文字链接','link']])html+=contextButton(command,label,glyph,true);
  }else{
   if(isCanvasWorkbench(o)){
-   if(o.variant==='ai')html+=contextButton('ai-edit','调色设置','ai')+(legacyCollage?contextButton('open-atelier','抠图拼图','collage'):contextButton('to-atelier','连接拼图','collage'));
-   else if(o.variant==='ps')html+=contextButton('ps-edit','进入编辑','ps')+contextButton('to-atelier','连接拼图','collage');
-   else html+=contextButton('open-atelier','进入工作台','collage');
-   html+=contextButton('source','输入照片','image')+contextButton('connect','连接输入','input')+
-    contextButton('connect-output','连接下游','output')+
-    contextButton('disconnect','断开输入','unlink')+contextButton('download','保存输出','download');
+   if(legacyCollage)html+=contextButton('open-atelier','抠图拼图','collage');
+   else if(ready&&o.variant!=='collage')html+=contextButton('to-atelier','拼图台','collage');
+   if(linked)html+=contextButton('source','定位输入','image')+contextButton('disconnect','断开输入','unlink');
+   if(ready)html+=contextButton('download','保存输出','download');
   }
-  else if(o.type==='image')html+=contextButton('preview','大图预览','eye')+contextButton('replace','替换照片','replace')+contextButton('size','尺寸','size')+contextButton('to-ps','连接 PS','ps')+contextButton('to-ai','AI 调色','ai')+
-    contextButton('to-atelier','抠图拼图','collage')+contextButton('download','下载','download');
+  else if(o.type==='image')html+=contextButton('preview','大图预览','eye')+contextButton('replace','替换照片','replace')+contextButton('size','尺寸','size')+contextButton('to-ps','PS','ps')+contextButton('to-ai','AI 调色','ai')+
+    contextButton('to-atelier','拼图台','collage')+contextButton('download','下载','download');
   else if(o.type==='zone')html+=contextButton('open-zone','打开功能','edit');
   else html+=contextButton('edit','编辑内容','edit');
   html+=contextButton('color',o.type==='image'?'色条':'颜色','color')+contextButton('labels','标签','tag')+contextButton('reactions','反应','reaction')+contextButton('comments','评论','comment')+contextButton('more','更多','more');
  }
  contextRail.innerHTML=html;contextRail.dataset.level=mode==='text'?'3':'2';
+ for(const button of contextRail.querySelectorAll('[data-context^="to-"]')){
+  button.dataset.place={'to-ps':'ps','to-ai':'ai','to-atelier':'collage'}[button.dataset.context];
+  button.title='拖到画布创建'+button.textContent+'，Enter 在旁边创建';
+  button.setAttribute('aria-description',button.title);
+ }
  enterRail();
 }
 // Only a small, explicit rich-text vocabulary may enter the saved document.
@@ -184,13 +189,32 @@ function handleContext(action){
   toast(outgoing?'选择下游工作台。成品写回画布后自动传入':'选择照片或上游工作台作为输入');
   return;
  }
- if(action==='to-ps'){const sourceId=o.id;createPSNode({x:o.x+o.w+80,y:o.y});connectPS(sourceId,[...selected][0]);return}
  if(action==='open-zone'){if(o.kind==='ps')openPikado(o.id);else modal(objectName(o),zoneHTML(o));return}
 }
 function applyObjectColor(value){const key=$('#colorTarget')?.value||'cardColor';changeObject(o=>{if(value==='default'||(key==='colorStrip'&&value==='transparent'))delete o[key];else o[key]=value})}
+function placeLinkedTool(type,sourceId,at){
+ const input=contextObject();
+ if(!input||input.id!==sourceId)return;
+ if(type==='collage'&&!createWorkbenchGraph().output(input))return toast('请先生成照片结果。');
+ chooseTool(null);
+ if(type==='ps')createPSNode(at,input);
+ else createPhotoWorkbench(type,at,input);
+ settlePlacedTool(state.objects.find(o=>selected.has(o.id)),true);
+}
+contextRail.addEventListener('pointerdown',event=>{
+ const button=event.target.closest('[data-place]');
+ if(button)startPaletteDrag(event,button,button.dataset.place,contextObject()?.id);
+},true);
+contextRail.addEventListener('lostpointercapture',cancelCapturedTool);
 for(const root of [contextRail,contextPopover]){
  root.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target.closest('button')){rememberTextSelection();e.preventDefault()}},true);
  root.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.place){
+   const source=contextObject();
+   if(e.detail===0&&source)placeLinkedTool(b.dataset.place,source.id,{x:source.x+source.w+80,y:source.y});
+   else if(b!==lastDraggedTool)toast('拖到画布放置，自动连接输入');
+   return;
+  }
   if(b.dataset.context){handleContext(b.dataset.context);return}
   if(b.dataset.block){formatText('formatBlock',b.dataset.block);return}
   if(b.dataset.format){formatText(b.dataset.format);return}
