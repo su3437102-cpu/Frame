@@ -855,12 +855,24 @@ body .toolbar .palette-tool:hover .tool-glyph {border-color:color-mix(in srgb,va
   #world .workbench-identity-label { transition: transform 180ms cubic-bezier(.22,.65,.28,1); }
   #world .workbench-layer { transition: transform var(--workbench-ornament-motion), opacity 155ms ease-out; }
 }
-#contextRail[data-level="2"] .context-tool:not([data-context="back"]) i {
+#contextRail[data-level="2"] .context-tool i {
+  width: 32px;
+  height: 28px;
   background: transparent;
   box-shadow: none;
 }
-#contextRail[data-level="2"] .context-tool:not([data-context="back"]):is(:hover,:focus-visible) i {
-  background: var(--hover);
+#contextRail[data-level="2"] .context-tool svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.65;
+}
+#contextRail[data-level="2"] .context-tool[data-context="color"] { min-height: 58px; }
+#contextRail[data-level="2"] .context-tool:active i { transform: scale(.95); }
+#contextRail[data-level="2"][data-pointer] .context-tool:focus-visible { outline: none; }
+#contextRail[data-level="2"] .context-tool:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -3px;
+  border-radius: 10px;
 }
 #contextRail [data-place]:not([data-place] + [data-place]) { border-top: 1px solid var(--line); padding-top: 9px; }
 #contextRail [data-context="back"] + [data-place] { border-top: none; padding-top: 4px; }

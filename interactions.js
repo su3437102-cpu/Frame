@@ -399,7 +399,8 @@ document.addEventListener('keydown',e=>{
   update();
  }
 },true);
-function chooseTool(type){activeTool=type;desk.classList.toggle('placing-tool',!!type);$$('.palette-tool[data-tool]').forEach(b=>{let active=b.dataset.tool===type;b.classList.toggle('tool-active',active);b.setAttribute('aria-pressed',String(active))})}
+let placementInput;
+function chooseTool(type,input){placementInput=type?input:undefined;activeTool=type;desk.classList.toggle('placing-tool',!!type);$$('.palette-tool[data-tool]').forEach(b=>{let active=b.dataset.tool===type;b.classList.toggle('tool-active',active);b.setAttribute('aria-pressed',String(active))})}
 function createTool(type,p){if(type==='ps'){createPSNode(p);return}if(type==='templates'){actions.templates();return}if(type==='line'){connecting={from:null};desk.classList.add('connecting');toast('依次点击两个对象，或拖动照片右上角的连接手柄');return}if(type==='image'){actions.upload(p);return}let extra=p?{x:p.x,y:p.y}:{};if(type==='note')Object.assign(extra,{h:54,text:'Start typing…'});if(type==='board')Object.assign(extra,{w:140,h:120});if(type==='todo')Object.assign(extra,{w:260,h:96,text:'',taskItems:[],todoTitle:false});if(type==='comment'){type='note';Object.assign(extra,{variant:'comment',name:'Comment',text:'双击输入评论',w:240,h:80})}if(type==='table'){type='note';Object.assign(extra,{variant:'table',name:'Table',text:'标题  |  内容\n项目  |  待填写',w:280,h:120})}return add(type,extra)}
 const palette=[['note','Note'],['todo','To-do'],['line','Line'],['board','Board'],['column','Column'],['templates','模板'],['image','Add image'],['ps','PS']];
 actions.templates=()=>modal('从模板开始',zoneHTML({kind:'templates'}));
@@ -497,7 +498,7 @@ $('#tools').addEventListener('click',event=>{
  if(!button||button===lastDraggedTool)return;
  const type=button.dataset.tool;
  if(connecting)cancelConnection();
- if(type==='ai'&&!event.shiftKey){
+ if(type==='ai'&&!event.shiftKey&&!state.activeBoardId){
   chooseTool(null);
   openSpektraWorkbench(null,button);
   return;
@@ -518,7 +519,10 @@ desk.addEventListener('pointerdown',event=>{
 desk.addEventListener('click',event=>{
  const start=placementStart;placementStart=null;
  if(!activeTool||!start||event.target.closest('.object,button,[data-edge]'))return;
- if(Math.hypot(event.clientX-start.x,event.clientY-start.y)<5)placeTool(activeTool,point(event));
+ if(Math.hypot(event.clientX-start.x,event.clientY-start.y)>=5)return;
+ const type=activeTool,input=placementInput;
+ if(input){chooseTool(null);placeLinkedTool(type,input,point(event))}
+ else placeTool(type,point(event));
 });
 const baseObjectHTML=objectHTML;
 objectHTML=function(o){if(o.type==='image')return `<div class="inner"><img src="${esc(o.src)}" alt="摄影项目" draggable="false"></div>`;if(o.type==='board')return `<div class="inner board-cutout"><span class="board-symbol"></span><h3>${esc(o.name)}</h3><small>${state.objects.filter(item=>item.parentBoardId===o.id).length} cards</small></div>`;if(o.type==='todo')return `<div class="inner todo-card"><h3>${esc(o.name)}</h3><div class="task-list">${(o.text||'收集参考\n挑选照片\n整理思路').split('\n').map((t,i)=>`<label class="task ${o.done?.includes(i)?'is-done':''}"><input type="checkbox" data-task="${i}" ${o.done?.includes(i)?'checked':''}><span>${esc(t)}</span></label>`).join('')}</div></div>`;if(o.variant==='table')return `<div class="inner"><table class="data-table">${(o.text||'').split('\n').map(row=>`<tr>${row.split('|').map(cell=>`<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</table></div>`;if(o.variant==='comment')return `<div class="inner"><p class="comment-card">${esc(o.text)}</p></div>`;return baseObjectHTML(o)};

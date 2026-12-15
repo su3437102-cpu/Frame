@@ -55,7 +55,7 @@ function syncContextRail(){
  }else{
   if(isCanvasWorkbench(o)){
    if(legacyCollage)html+=contextButton('open-atelier','抠图拼图','collage');
-   else if(ready&&o.variant!=='collage')html+=contextButton('to-atelier','拼图台','collage');
+   html+=contextButton('to-ai','AI 调色','ai')+contextButton('to-atelier','拼图台','collage');
    if(linked)html+=contextButton('source','定位输入','image')+contextButton('disconnect','断开输入','unlink');
    if(ready)html+=contextButton('download','保存输出','download');
   }
@@ -63,12 +63,14 @@ function syncContextRail(){
     contextButton('to-atelier','拼图台','collage')+contextButton('download','下载','download');
   else if(o.type==='zone')html+=contextButton('open-zone','打开功能','edit');
   else html+=contextButton('edit','编辑内容','edit');
+  if(state.activeBoardId&&o.type!=='image')html+=contextButton('to-ai','AI 调色','ai')+contextButton('to-atelier','拼图台','collage');
   html+=contextButton('color',o.type==='image'?'色条':'颜色','color')+contextButton('labels','标签','tag')+contextButton('reactions','反应','reaction')+contextButton('comments','评论','comment')+contextButton('more','更多','more');
  }
  contextRail.innerHTML=html;contextRail.dataset.level=mode==='text'?'3':'2';
  for(const button of contextRail.querySelectorAll('[data-context^="to-"]')){
   button.dataset.place={'to-ps':'ps','to-ai':'ai','to-atelier':'collage'}[button.dataset.context];
-  button.title='拖到画布创建'+button.textContent+'，Enter 在旁边创建';
+  if(o.type==='image'&&(!graph||ready))button.dataset.input=o.id;
+  button.title='拖到画布创建'+button.textContent+(button.dataset.input?'并连入当前照片':'')+'，Enter 在旁边创建';
   button.setAttribute('aria-description',button.title);
  }
  enterRail();
@@ -193,17 +195,19 @@ function handleContext(action){
 }
 function applyObjectColor(value){const key=$('#colorTarget')?.value||'cardColor';changeObject(o=>{if(value==='default'||(key==='colorStrip'&&value==='transparent'))delete o[key];else o[key]=value})}
 function placeLinkedTool(type,sourceId,at){
- const input=contextObject();
- if(!input||input.id!==sourceId)return;
+ const input=visibleObjects().find(o=>o.id===sourceId);
+ if(!input||input.type!=='image')return;
  if(type==='collage'&&!createWorkbenchGraph().output(input))return toast('请先生成照片结果。');
  chooseTool(null);
  if(type==='ps')createPSNode(at,input);
  else createPhotoWorkbench(type,at,input);
  settlePlacedTool(state.objects.find(o=>selected.has(o.id)),true);
 }
+document.addEventListener('keydown',()=>contextRail.removeAttribute('data-pointer'),true);
 contextRail.addEventListener('pointerdown',event=>{
+ contextRail.setAttribute('data-pointer','');
  const button=event.target.closest('[data-place]');
- if(button)startPaletteDrag(event,button,button.dataset.place,contextObject()?.id);
+ if(button)startPaletteDrag(event,button,button.dataset.place,button.dataset.input);
 },true);
 contextRail.addEventListener('lostpointercapture',cancelCapturedTool);
 for(const root of [contextRail,contextPopover]){
@@ -211,8 +215,17 @@ for(const root of [contextRail,contextPopover]){
  root.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;
   if(b.dataset.place){
    const source=contextObject();
-   if(e.detail===0&&source)placeLinkedTool(b.dataset.place,source.id,{x:source.x+source.w+80,y:source.y});
-   else if(b!==lastDraggedTool)toast('拖到画布放置，自动连接输入');
+   if(!source||b===lastDraggedTool)return;
+   const type=b.dataset.place,input=b.dataset.input;
+   if(e.detail===0){
+    const at={x:source.x+source.w+80,y:source.y};
+    if(input)placeLinkedTool(type,input,at);else placeTool(type,at);
+   }else if(state.activeBoardId&&type!=='ps'){
+    if(connecting)cancelConnection();
+    chooseTool(activeTool===type&&placementInput===input?null:type,input);
+    if(activeTool)toast('点击画布放置 '+b.textContent.trim()+'，Esc 取消');
+   }else toast(input?'拖到画布放置，自动连接输入':'拖到画布放置');
+
    return;
   }
   if(b.dataset.context){handleContext(b.dataset.context);return}

@@ -57,6 +57,12 @@ const taskBaseInline=startInline;startInline=function(o){if(o.type==='todo'){wor
 function boardPath(id){const path=[],seen=new Set();while(id&&!seen.has(id)){seen.add(id);const b=state.objects.find(o=>o.id===id&&o.type==='board');if(!b)break;path.unshift(b);id=b.parentBoardId}return path}
 function renderBoardNav(){
  let nav=$('#boardNavigation');if(!nav){nav=document.createElement('nav');nav.id='boardNavigation';nav.setAttribute('aria-label','画板层级');$('.topbar h1').after(nav)}
+ const gradeTool=$('#tools [data-tool="ai"]');
+ if(gradeTool){
+  gradeTool.title=state.activeBoardId?'拖到子画布或单击后放置调色台':'打开工作台，拖动或按 Shift+Enter 可创建画布节点';
+  if(state.activeBoardId)gradeTool.removeAttribute('aria-haspopup');
+  else gradeTool.setAttribute('aria-haspopup','dialog');
+ }
  const path=boardPath(state.activeBoardId);$('.topbar h1').hidden=!!path.length;
  nav.hidden=!path.length;nav.innerHTML=path.length?'<button type="button" data-board-up aria-label="返回上级画板">←</button>'+path.map((b,i)=>`<button type="button" data-board-open="${esc(b.id)}" ${i===path.length-1?'aria-current="page"':''}>${esc(b.name)}</button>`).join('<span>/</span>'):'';
  desk.setAttribute('aria-label',path.length?path.at(-1).name+' · 子画布':'无限桌面');$('#minimap span').textContent=path.at(-1)?.name||'Visual Exploration';
