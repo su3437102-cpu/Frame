@@ -828,7 +828,6 @@ body .toolbar .palette-tool:hover .tool-glyph {border-color:color-mix(in srgb,va
 #contextRail [data-place] { cursor: grab; touch-action: none; user-select: none; }
 #contextRail [data-place].tool-dragging { cursor: grabbing; opacity: .58; }
 #contextRail [data-place] i { background: transparent; }
-#contextRail [data-place] svg { width: 21px; height: 21px; stroke-width: 1.65; }
 #world .workbench-label > svg { width: 16px; height: 16px; stroke-width: 1.7; color: currentColor; }
 #world .workbench-card .workbench-identity { background: transparent; }
 #world .workbench-identity-label {
@@ -862,12 +861,27 @@ body .toolbar .palette-tool:hover .tool-glyph {border-color:color-mix(in srgb,va
   box-shadow: none;
 }
 #contextRail[data-level="2"] .context-tool svg {
-  width: 23px;
-  height: 23px;
-  stroke-width: 1.65;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+}
+/* Only the glyph moves toward the canvas. Keep the label and hit area still. */
+#contextRail[data-level="2"] .context-tool i { transform: none; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  #contextRail[data-level="2"] .context-tool i {
+    transition: transform 155ms cubic-bezier(.2,.7,.25,1);
+  }
+  #contextRail[data-level="2"] .context-tool:hover:not(.tool-dragging) i {
+    transform: translateX(4px);
+  }
+  #contextRail[data-level="2"] .context-tool:active:not(.tool-dragging) i {
+    transform: translateX(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #contextRail[data-level="2"] .context-tool:hover > span { text-decoration: underline; }
 }
 #contextRail[data-level="2"] .context-tool[data-context="color"] { min-height: 58px; }
-#contextRail[data-level="2"] .context-tool:active i { transform: scale(.95); }
 #contextRail[data-level="2"][data-pointer] .context-tool:focus-visible { outline: none; }
 #contextRail[data-level="2"] .context-tool:focus-visible {
   outline: 2px solid var(--ink);
