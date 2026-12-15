@@ -37,6 +37,9 @@ test('shuffle avoids recent directions and replays a layout without changing the
     assert.deepEqual(contents(plan),contents(soloPlan(subjects[0],'photo',.8,next)));
     const hero=plan.art.find(l=>l.name==='主体 · 全貌');
     assert.equal(hero.asset,'photo');
+    assert.ok(Math.abs(hero.x*.75-450)<=40);
+    assert.ok(hero.y*1.5>=500&&hero.y*1.5<=600);
+    assert.ok(hero.h*.75>=741||hero.w*.75>=660);
     assert.ok(hero.paperEdge&&!hero.split&&!hero.trail);
     centres.add([Math.round(hero.x),Math.round(hero.y)].join());
     seed=next;

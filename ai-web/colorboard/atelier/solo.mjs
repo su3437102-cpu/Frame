@@ -36,13 +36,20 @@ function rearrangeStudy(plan){
   if(!seed||plan.kit)return;
   const rand=layoutRandom(seed),low=seed%3===1,side=seed%3===2;
   const flip=seed%6>=3;
-  const dx=side?rand(-97,-40):rand(-52,69),dy=rand(-43,32);
-  const offset=rand(-112,72),scale=rand(.87,1.03);
-  const accentY=side?rand(298,399):rand(172,280);
-  const accentX=rand(154,277),detailX=rand(-96,82);
+  const dx=rand(14,49),dy=low?rand(-95,-66):rand(-62,-32);
+  const offset=rand(-56,72),scale=rand(.81,.95);
+  const accentY=side?rand(242,396):rand(150,262);
+  const accentX=rand(103,232),detailX=rand(-21,92);
   for(const l of art){
     if(l.kind==='type'||l.name==='墨黑底纸'||(l.registration&&l.y>680))continue;
     let x=l.x*.75,y=l.y*1.5;
+    if(l.name==='主体 · 全貌'){
+      const factor=Math.min(661/(l.w*.75),742/(l.h*.75));
+      l.w*=factor;l.h*=factor;
+      l.x=(flip?900-x-dx:x+dx)/.75;
+      l.y=(low?1066-y-dy:y+dy)/1.5;
+      continue;
+    }
     if(l.soloAux){
       x=accentX;y=accentY;
     }else if(l.name==='右缘切片'){
@@ -50,7 +57,7 @@ function rearrangeStudy(plan){
     }else if(l.name==='下部切片'){
       x+=rand(-85,115);y+=rand(-51,32);
     }else if(y<460||l.name==='留黑切口'){
-      x+=offset;y+=side?86:dy;
+      x+=offset;y+=side?-8:dy;
     }else if(l.name==='主体 · 近景'||(l.registration&&Math.abs(y-674)<1)){
       x+=detailX;y+=dy;
     }else if(l.name==='错位窄片'||(l.registration&&Math.abs(y-775)<1)){
@@ -64,7 +71,7 @@ function rearrangeStudy(plan){
     const limit=l.x*.75+halfW>610?936:1016;
     l.y=Math.min(limit-halfH,low?1066-y:y)/1.5;
   }
-  plan.version=4;
+  plan.version=5;
 }
 
 // Every window refers to the same exposure. Project its local crop onto an editable layer.
