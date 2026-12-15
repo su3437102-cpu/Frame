@@ -741,10 +741,7 @@
   }
   #world[data-workbench-view="detail"] .image.ps-frame-can-expand.selected::before {
     opacity: 1;
-    box-shadow: 0 0 0 var(--screen-pixel,1px) var(--selected), 0 8px 19px var(--shadow);
-  }
-  #world[data-workbench-view="detail"] .image.ps-frame-can-expand.selected > .inner::after {
-    box-shadow: none;
+    box-shadow: 0 8px 19px var(--shadow);
   }
   #world[data-workbench-view="detail"] .image.ps-frame-can-expand.selected:not(.dragging) > .inner {
     box-shadow: none;
@@ -761,6 +758,18 @@
     --ps-hover-step: 3px;
   }
 }
+
+/* Draw the PS ring above the opaque card, below the resize and connection handles. */
+#world[data-workbench-view="detail"] .object.image.ps-frame-can-expand.selected::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--ps-flare, 0px)) calc(-1 * var(--ps-flare, 0px)) 0 0;
+  pointer-events: none;
+  z-index: 4;
+  box-shadow: inset 0 0 0 calc(1.2 * var(--screen-pixel, 1px)) var(--selected);
+  transition: inset var(--ps-flare-motion, 0s);
+}
+#world[data-workbench-view="detail"] .image.ps-frame-can-expand.selected > .inner::after { box-shadow: none; }
 
 /* Workspace chrome. Keep object coordinates and authored text independent. */
 body:not(.dark) {
