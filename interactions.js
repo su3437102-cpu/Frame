@@ -414,7 +414,7 @@ const paletteArtwork = {
  column: '<path d="m3.5 6.5 1.7 1.8L8 4.8M11 7h9m-9 10h7"/><circle cx="5.8" cy="17" r="2"/>',
  templates: '<g fill="currentColor" stroke="none"><rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="11" width="7" height="9" rx="1.5"/><rect x="12" y="11" width="9" height="9" rx="1.5"/></g>',
  image: '<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M5 17l5-5 3 3 3-3 4 4M18 2.5v7m-3.5-3.5h7"/><circle cx="8" cy="8.5" r="1" fill="currentColor"/>',
- ai: '<path d="M3 19.5h18M4.5 15v-3m3.75 3V7M12 15V4m3.75 11V9m3.75 6v-4"/>',
+ ai: '<g stroke="none"><path fill="#668ccc" d="M2 19v-5h2V8h2V4h2v5h2v10Z"/><path fill="#ce786b" d="M7 19v-7h2V7h2V5h2v5h2v9Z"/><path fill="#7b9d79" d="M11 19v-5h2v-3h2V8h2v5h2v3h2v3Z"/></g>',
  collage: '<rect x="3" y="4" width="9" height="16" rx="1.5"/><rect x="15" y="4" width="6" height="6" rx="1.2"/><rect x="15" y="13" width="6" height="7" rx="1.2"/>'
 };
 function paletteIcon(type) {
