@@ -294,81 +294,105 @@ export function composeDetails(plan,lead,photos,inspect){
   const variant=plan.seed%3;
   const place=(l,x,y,w,h)=>Object.assign(l,{x:(variant===1?900-x:x)/.75,y:y/1.5,w:w/.75,h:h/.75});
   const sequence=urban&&analysis.seams;
-  const heroUV=sequence?[clamp(analysis.points[1][0]-.29,0,.42),analysis.bands[1],.58,analysis.bands[2]-analysis.bands[1]]:[0,0,1,1];
-  const portrait=urban&&!sequence&&lead.image.height>lead.image.width*1.2;
+  const heroUV=sequence
+    ?[clamp(analysis.points[1][0]-.29,0,.42),analysis.bands[1],.58,analysis.bands[2]-analysis.bands[1]]
+    :[0,0,1,1];
   const reverse=variant===1;
-  Object.assign(main,{windowUV:[0,0,1,1],split:0,echo:0,trail:0,paperEdge:8,scale:100});
-  if(urban){
-    const edge=horizon(lead.image,false);
-    // Follow the skyline, then step back at the shoulder under the black pane.
-    main.cutPath=sequence?edge:edge.slice(0,-2).map(([x,y])=>[
-      x,Math.max(y*.68,(reverse?1-x:x)>.62?.205:0)
-    ]).concat([[1,.76],[.953,.76],[.953,1],[.24,1],[.24,.938],[0,.938]]);
-  }
-  // Size the visible print, not its containing box. Leave room above the silhouette.
   const ratio=lead.image.width/lead.image.height;
-  const printW=Math.min(578,639*ratio),printH=printW/ratio;
-  const cx=variant===2?443:391,cy=Math.min(630,927-printH/2);
-  place(main,cx,cy,printW,printH);
-  const small=portrait?[610,184,229,255]:[563,192,301,250];
-  const upper=sequence?[.13,analysis.bands[1]-.088,.73,heroUV[3]+.17]:[0,0,1,1];
-  const remote=Collage.photo(lead,0,0,1,1,{
-    fit:'contain',windowUV:upper,signalVersion:1,
-    cutPath:urban?horizon(lead.image,false,upper).map(([x,y])=>[x,y===1?1:y*.48]):undefined,
-    asciiEdge:true,asciiMode:reverse?'left':'right',asciiAmount:18,asciiDensity:94,asciiFeather:51,
-    split:19,echo:0,trail:0,reverseTrail:reverse,opacity:87
-  });
-  remote.name='主体 · 远景';
-  place(remote,...small);
+  // All positions are in the 900 x 1200 print, before reflecting the composition.
+  const w=Math.min(556,666*ratio),h=w/ratio;
+  const cx=variant===2?426:397,bottom=Math.min(936,716+h*.34);
+  const top=bottom-h,left=cx-w/2,right=cx+w/2;
+  const junction=left+w*(variant===2 ? .48:.56);
+  const hinge=top+h*(variant===2 ? .24:.29);
+  const notchW=clamp(right-junction+10,152,255),notchH=clamp(h*.27,112,178);
+  const seam=sequence?analysis.bands[2]:variant===2 ? .73 : .805;
+  const paper=(name,x,y,width,height,props,color='#e6e7e6')=>{
+    const layer=Collage.paper(name,color,0,0,1,1,'rect',0,props);
+    place(layer,x,y,width,height);
+    return layer;
+  };
+  const line=(x,y,width,height,opacity=48)=>paper('取景线',x,y,width,height,{registration:true,opacity});
+  const photo=(name,asset,uv,box,props={})=>{
+    const layer=Collage.photo(asset,0,0,1,1,{fit:'contain',windowUV:uv,signalVersion:1,...props});
+    layer.name=name;
+    place(layer,...box);
+    return layer;
+  };
+  const base=art.filter(l=>l.name==='墨黑底纸');
+  const captions=art.filter(l=>l.kind==='type');
+  // Keep marginal type just inside the leading edge, clear of both inserts.
+  const notes=captions.filter(l=>l.text.includes('\n'));
+  if(notes[0])place(notes[0],left*.54,top+h*.122,Math.min(121,left*.86),46);
+  if(notes[1])place(notes[1],left*.54,bottom-94,Math.min(130,left*.93),111);
+  const footer=art.find(l=>l.registration&&l.y>680);
+  footer.x=538/.75;
   const used=[field(lead.image).measure(heroUV)];
-  const retained=art.filter(l=>l.kind!=='photo'&&l.name!=='留黑切口');
-  const dots=retained.filter(l=>l.screenDots);
-  place(dots[0],703,386,222,246);place(dots[1],271,880,132,173);
-  const frames=retained.filter(l=>l.registration);
-  const captions=retained.filter(l=>l.kind==='type');
-  for(const caption of captions){
-    if(caption.text.startsWith('Street signs'))Object.assign(caption,{x:172,y:79});
-    if(caption.text.startsWith('One subject'))Object.assign(caption,{x:variant===1?82:116,y:685,h:112});
+
+  // Excise the leading shoulder. The enlargement below actually supplies this area.
+  Object.assign(main,{windowUV:[0,0,1,1],split:0,echo:0,trail:0,paperEdge:8,scale:100});
+  place(main,cx,top+h/2,w,h);
+  if(urban){
+    const ridge=horizon(lead.image,false).slice(0,-2);
+    const shoulder=variant===2 ? .47:.545;
+    const crown=ridge.filter(([x])=>(reverse?1-x:x)<shoulder)
+      .map(([x,y])=>[reverse?1-x:x,Math.min(.32,y*(sequence?1:.78))]);
+    if(reverse)crown.reverse();
+    const lip=(hinge-top)/h;
+    const boundary=[...crown,[shoulder,crown.at(-1)[1]],[shoulder,lip+.04],
+      [.62,lip+.04],[.62,seam-.035],[.957,seam-.035],[.957,lip],[1,lip],[1,1],[0,1]];
+    main.cutPath=boundary.map(([x,y])=>[reverse?1-x:x,y]);
   }
-  const base=retained.filter(l=>!l.registration&&l.kind!=='type');
-  const pieces=[];
+
+  // Top exposure sits across the right insert and dissolves into it.
+  const upper=[0,0,1,1];
+  const roofY=Math.max(75,hinge-notchH-236);
+  const roofH=hinge-notchH+43-roofY;
+  const roofW=clamp(w*.465,215,272);
+  const remote=photo('主体 · 远景',lead,upper,[junction+roofW*.56,roofY+roofH/2,roofW,roofH],{
+    fit:'cover',cutPath:urban?horizon(lead.image,false,upper).map(([x,y])=>[x,y===1?1:y*.52]):undefined,
+    asciiEdge:true,asciiMode:reverse?'left':'right',asciiAmount:27,asciiDensity:96,asciiFeather:51,
+    split:19,opacity:95
+  });
+
+  // Auxiliary images tuck under distinct edges of the print. No frame per image.
+  const pieces=[],overlays=[],manual=[];
   const add=(asset,uv,box,index)=>{
-    const piece=Collage.photo(asset,0,0,1,1,{fit:'contain',windowUV:uv,mask:'rect',soloAux:true,
-      cutPath:partialEdge(asset.image,index,uv),signalVersion:1,split:0,opacity:88});
-    if(index>=4){
-      // Keep a deeper silhouette for compact inserts with clear sky above.
-      const edge=horizon(asset.image,true,uv);
-      const spread=Math.max(...edge.slice(0,-2).map(p=>p[1]))-Math.min(...edge.slice(0,-2).map(p=>p[1]));
-      if(spread>.23)piece.cutPath=edge.map(([x,y])=>[x,y===1?1:Math.min(.52,y*.84)]);
-    }
-    piece.name='辅助 · '+asset.name;
-    // Avoid turning small source crops into oversized, blurry panels.
-    const scale=Math.max(.66,Math.min(1,asset.image.width*uv[2]*1.6/box[2]));
-    place(piece,box[0],box[1],box[2]*scale,box[3]*scale);
-    pieces.push(piece);
+    const piece=photo('辅助 · '+asset.name,asset,uv,box,{mask:'rect',soloAux:true,opacity:95});
+    if(index>=6||index===3)piece.cutPath=partialEdge(asset.image,index,uv);
+    // A manual sampling point must always remain visible after recomposition.
+    const adjusted=index<=3&&analysis.adjusted?.[index-1];
+    const target=adjusted?manual:index>=6?overlays:pieces;
+    target.push(piece);
   };
   // The three numbered handles address three separate supporting details.
   if(urban){
-    const top=[543,204,269,160];
-    for(const [i,box] of [top,[749,552,132,170],[438,932,276,106]].entries()){
+    const upperDetail=[junction+25,roofY+141,118,99];
+    const side=photos.length>=2?[right+12,hinge-85,115,119]:[right+24,hinge-56,222,277];
+    for(const [i,box] of [upperDetail,side,[cx+11,bottom-5,163,139]].entries()){
       const [u,v]=analysis.points[i],ratio=box[2]/box[3]*lead.image.height/lead.image.width;
       const lo=analysis.adjusted?.[i]?0:analysis.bands[i],hi=analysis.adjusted?.[i]?1:analysis.bands[i+1];
-      const h=Math.min((hi-lo)*.84,(analysis.seams?.67:.24)/ratio,.32),w=h*ratio;
+      const h=Math.min((hi-lo)*.84,(analysis.seams ? .67 : .24)/ratio,.32),w=h*ratio;
       if(!analysis.adjusted?.[i]&&(i===0||sequence||i===1&&photos.length>=2))continue;
-      const uv=analysis.adjusted?.[i]||(analysis.seams&&i!==1)
+      const uv=analysis.adjusted?.[i]
         ?[clamp(u-w/2,0,1-w),clamp(v-h/2,lo,hi-h),w,h]
         :choosePatch(lead,box[2]/box[3],analysis,used,plan.seed+i);
-      if(analysis.adjusted?.[i]||analysis.seams)used.push(field(lead.image).measure(uv));
+      if(analysis.adjusted?.[i])used.push(field(lead.image).measure(uv));
       add(lead,uv,box,i+1);
     }
   }
-  const slots=urban?[[201,227,169,166],[760,variant===2?535:425,174,212],[139,714,108,142]]:
-    [[190,222,148,160],[746,354,149,158],[703,812,133,156],[161,741,114,150]];
-  photos.forEach((a,i)=>{
+
+  const insetW=clamp(w*.34,158,208);
+  const slots=[
+    [left+w*.215,top+12,insetW,234],
+    [right+52,hinge-93,212,304],
+    [left+37,top+h*.588,144,164],
+    [cx+72,bottom-43,170,132]
+  ];
+  photos.forEach((asset,i)=>{
     const j=i-slots.length;
     const box=slots[i]||[169+(j%6)*112,j<6?93:1006,101,82];
-    const uv=choosePatch(a,box[2]/box[3],inspect(a),used,plan.seed+i);
-    // Keep some surroundings with the inserts in a three-exposure study.
+    const uv=choosePatch(asset,box[2]/box[3],inspect(asset),used,plan.seed+i);
     if(urban){
       const scale=Math.min(1.85,.88/uv[2],.84/uv[3]);
       for(let d=0;d<2;d++){
@@ -377,39 +401,43 @@ export function composeDetails(plan,lead,photos,inspect){
         uv[d+2]=size;
       }
     }
-    add(a,uv,box,i+(urban?4:0));
+    add(asset,uv,box,i+4);
   });
-  // Keep the centre clear and tie registration marks to the actual detail bounds.
-  const inset=pieces.slice(-photos.length).slice(0,2).map(l=>Collage.paper('取景线','#e6e7e6',l.x,l.y,l.w,l.h,'rect',0,{registration:true,opacity:44}));
 
-  const shadow=Collage.paper('留黑切口','#050608',0,0,1,1,'rect',0,{});
-  const notch=[cx+printW*.288,cy-printH*.335,Math.min(204,printW*.36),Math.min(163,printH*.25)];
-  place(shadow,...notch);
-  place(dots[0],...notch);
-  dots[0].opacity=76;
-  // A shifted sliver from the same print keeps the visual axis intact.
-  const fragment=(name,u,v,w,h,dx,dy,magnify)=>{
-    const sourceX=reverse?1-u-w:u;
-    const l=Collage.photo(lead,0,0,1,1,{fit:'contain',windowUV:[sourceX,v,w,h],signalVersion:1});
-    l.name=name;
-    place(l,cx+(u+w/2-.5+dx)*printW,cy+(v+h/2-.5+dy)*printH,
-      printW*w*magnify,printH*h*magnify);
-    return l;
-  };
-  const strip=fragment('错位窄片',.335,.49,.123,.44,-.022,.076,1.12);
-  const panes=[strip];
-  if(variant!==2&&photos.length<=4){
-    const close=fragment('主体 · 局部放大',.535,.374,.295,.353,.041,.036,1.24);
-    if(sequence){
-      const [,y,,h]=heroUV;
-      close.windowUV=[clamp(analysis.points[1][0]-.126,0,.748),y+.033,.252,h-.066];
-      place(close,cx+137,cy+42,247,303);
-    }
-    Object.assign(close,{asciiEdge:true,asciiMode:reverse?'right':'left',asciiAmount:12,asciiDensity:91,asciiFeather:65});
-    panes.push(close);
-  }
-  const foreground=panes.flatMap(l=>[l,Collage.paper('取景线','#e6e7e6',l.x,l.y,l.w,l.h,'rect',0,{registration:true,opacity:47})]);
-  plan.art=[...base.filter(l=>l!==dots[0]),...frames.slice(0,3),remote,...pieces.filter(l=>l.asset===lead.id),main,...pieces.filter(l=>l.asset!==lead.id),...inset,...foreground,shadow,dots[0],...captions];
+  // Bridge the seam with an offset panoramic cut, a narrow splice and a close view.
+  const crop=(u,v,a,b)=>[reverse?1-u-a:u,v,a,b];
+  const footH=h*(1-seam);
+  const foot=photo('主体 · 横向重组',lead,crop(.064,seam,.90,1-seam),
+    [cx-w*.019,bottom-footH*.53,w*.96,footH*1.06],{fit:'cover'});
+  const strip=photo('错位窄片',lead,crop(.312,.46,.132,.464),
+    [left+w*.398,top+h*.677,w*.155,h*.51],{fit:'cover'});
+  const focal=field(lead.image).axis;
+  const mag=clamp(292/lead.image.width,.345,.53);
+  const lensUV=sequence?[clamp(analysis.points[1][0]-.159,0,.682),heroUV[1]+.011,.318,heroUV[3]-.022]:
+    crop(clamp((reverse?1-focal:focal)-mag*.43,0,1-mag),.51-mag*.5,mag,mag);
+  const lensLeft=left+w*(variant===2 ? .407:.466);
+  const lensRight=right-w*(urban?.016:.06);
+  const lensTop=hinge-13,lensBottom=top+h*seam+9;
+  const close=photo('主体 · 局部放大',lead,lensUV,
+    [(lensLeft+lensRight)/2,(lensTop+lensBottom)/2,lensRight-lensLeft,lensBottom-lensTop],{
+      fit:'cover',asciiEdge:true,asciiMode:reverse?'right':'left',asciiAmount:24,asciiDensity:94,asciiFeather:49
+    });
+
+  const mask=paper('留黑切口',junction+notchW/2,hinge-notchH/2,notchW,notchH,{},'#050608');
+  const screen=paper('网点 · 负空间',junction+notchW*.45,hinge-notchH*.62,notchW+46,notchH+76,{screenDots:true,opacity:94});
+  const under=paper('网点 · 接缝',right-4,lensBottom-25,144,226,{screenDots:true,opacity:57});
+  const guides=[
+    line(left+22,top-90,178,246),
+    line(right+64,roofY+76,151,205),
+    line((left+right)/2+142,(roofY+hinge)/2,w*.86,hinge-roofY+54)
+  ];
+  const bridges=[
+    line(left+w*.324,top+46,w*.31,271),
+    line(left+w*.132,top+h*.504,w*.45,h*.495),
+    line((cx+right)/2,top+h*seam,w*.56,footH*1.92,36)
+  ];
+  plan.art=[...base,...guides,...pieces,under,...captions.filter(l=>!l.fineTitle),main,
+    foot,strip,close,...overlays,mask,screen,remote,...manual,...bridges,footer,...captions.filter(l=>l.fineTitle)];
   plan.supportIds=photos.map(a=>a.id);
-  plan.version=6;
+  plan.version=7;
 }
