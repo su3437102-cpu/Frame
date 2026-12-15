@@ -22,3 +22,14 @@ test('single-subject templates retain one exposure through every editable crop',
     }
   }
 });
+
+test('subject studies reserve the print edge for the hero and dispersion for one inset',()=>{
+  for(const theme of subjects)for(const seed of [0,1,2]){
+    const {art}=soloPlan(theme,'user',.84,seed);
+    const hero=art.find(l=>l.name==='主体 · 全貌');
+    assert.ok(hero.paperEdge>0&&!hero.split&&!hero.trail&&!hero.asciiEdge);
+    assert.equal(art.filter(l=>l.split).length,1);
+    assert.ok(art.every(l=>!l.trail&&!l.echo));
+    assert.ok(art.some(l=>l.name==='错位窄片'&&l.asset===hero.asset));
+  }
+});

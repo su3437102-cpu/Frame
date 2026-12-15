@@ -59,11 +59,11 @@ export function soloPlan(theme,source,aspect,seed=0){
   const aux=art.find(l=>l.asset===theme.accent);
   aux.soloAux=true;
   const narrow=art.find(l=>l.name==='上部切片');
-  Object.assign(narrow,{asciiEdge:true,asciiMode:['right','left','top','bottom'][seed%4],asciiDensity:93,asciiAmount:31,asciiFeather:48,asciiRough:65,split:68});
-  Object.assign(art.find(l=>l.name==='主体 · 全貌'),{split:42});
-  Object.assign(art.find(l=>l.name==='右缘切片'),{split:52,echo:26});
-  Object.assign(art.find(l=>l.name==='主体 · 近景'),{asciiEdge:true,asciiMode:['right','bottom','left','top'][seed%4],asciiDensity:90,asciiAmount:24,asciiFeather:64,asciiRough:74,split:24});
-  Object.assign(aux,{split:34,echo:43});
+  Object.assign(narrow,{asciiEdge:true,asciiMode:['right','left','top','bottom'][seed%4],asciiDensity:93,asciiAmount:19,asciiFeather:56,asciiRough:58,split:20});
+  Object.assign(art.find(l=>l.name==='主体 · 全貌'),{split:0,paperEdge:8});
+  Object.assign(art.find(l=>l.name==='右缘切片'),{split:0,echo:0});
+  Object.assign(art.find(l=>l.name==='主体 · 近景'),{asciiEdge:true,asciiMode:['right','bottom','left','top'][seed%4],asciiDensity:90,asciiAmount:12,asciiFeather:64,asciiRough:58,split:0});
+
   if(variant===1){
     for(const l of art)if(l.kind!=='type')l.x=1200-l.x;
     aux.rotation*=-1;
@@ -78,5 +78,5 @@ export function soloPlan(theme,source,aspect,seed=0){
   }
   const drift=(Math.floor(seed/3)%9-4)*4;
   if(seed)for(const l of art)if(l.kind!=='type'&&l.name!=='墨黑底纸')l.x+=drift;
-  return {schema:2,rule:'single-subject',version:2,theme:theme.key,source,seed,art};
+  return {schema:2,rule:'single-subject',version:3,theme:theme.key,source,seed,art};
 }
