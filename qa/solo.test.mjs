@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {subjects,soloPlan} from '../ai-web/colorboard/atelier/solo.mjs';
+import {subjects,soloPlan,nextLayoutSeed} from '../ai-web/colorboard/atelier/solo.mjs';
 import {additions} from '../ai-web/colorboard/atelier/journal-stock.mjs';
 
 test('single-subject templates retain one exposure through every editable crop',()=>{
@@ -21,6 +21,27 @@ test('single-subject templates retain one exposure through every editable crop',
       assert.equal(plan.art.filter(l=>l.asset===theme.accent).length,1);
     }
   }
+});
+
+test('shuffle avoids recent directions and replays a layout without changing the source',()=>{
+  let seed=0;
+  const history=[],centres=new Set();
+  for(let i=0;i<64;i++){
+    const next=nextLayoutSeed(seed,history,Math.imul(i,2654435761)>>>0);
+    assert.notEqual(next%3,seed%3);
+    history.push(seed%6);
+    assert.ok(!history.slice(-4).includes(next%6));
+    const plan=soloPlan(subjects[0],'photo',.8,next);
+    // Each new instance has its own editable layer IDs.
+    const contents=p=>p.art.map(({id,...layer})=>layer);
+    assert.deepEqual(contents(plan),contents(soloPlan(subjects[0],'photo',.8,next)));
+    const hero=plan.art.find(l=>l.name==='主体 · 全貌');
+    assert.equal(hero.asset,'photo');
+    assert.ok(hero.paperEdge&&!hero.split&&!hero.trail);
+    centres.add([Math.round(hero.x),Math.round(hero.y)].join());
+    seed=next;
+  }
+  assert.ok(centres.size>55);
 });
 
 test('subject studies reserve the print edge for the hero and dispersion for one inset',()=>{

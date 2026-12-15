@@ -1,4 +1,4 @@
-import {soloPlan,cityTheme} from './solo.mjs';
+import {soloPlan,cityTheme,layoutRandom} from './solo.mjs';
 import {Collage} from './artwork.mjs';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -123,7 +123,7 @@ function horizon(image,raw,[u,v,width,height]=[0,0,1,1]){
 }
 
 export function cityFragments(source,analysis,seed,kit,raw=false){
-  const plan=soloPlan(cityTheme,source.id,1,seed);
+  const plan=soloPlan(cityTheme,source.id,1,seed,Boolean(kit));
   const view=streetPlan(source.id,source.image.width/source.image.height,analysis,seed);
   const panes=plan.art.filter(l=>l.windowUV);
   const aux=plan.art.find(l=>l.soloAux);
@@ -171,7 +171,7 @@ export function cityFragments(source,analysis,seed,kit,raw=false){
     plan.art.find(l=>l.fineTitle).text='FUJI';
     plan.kit=kit.map(a=>a.id);
   }
-  return {...plan,version:3,details:view.details,extras:view.extras};
+  return {...plan,details:view.details,extras:view.extras};
 }
 
 
@@ -291,22 +291,27 @@ function choosePatch(asset,ratio,analysis,used,seed){
 export function composeDetails(plan,lead,photos,inspect){
   const art=plan.art,urban=plan.theme==='city',analysis=inspect(lead);
   const main=art.find(l=>l.name==='主体 · 全貌');
-  const variant=plan.seed%3;
-  const place=(l,x,y,w,h)=>Object.assign(l,{x:(variant===1?900-x:x)/.75,y:y/1.5,w:w/.75,h:h/.75});
+  const variant=plan.seed%3,rand=layoutRandom(plan.seed);
+  const low=variant===1,flank=variant===2,reverse=plan.seed%6>=3;
+  // Reflect placements about the print axes, never the pixels or lettering.
+  const place=(l,x,y,w,h)=>Object.assign(l,{x:(reverse?900-x:x)/.75,y:(low?1025-y:y)/1.5,w:w/.75,h:h/.75});
   const sequence=urban&&analysis.seams;
   const heroUV=sequence
     ?[clamp(analysis.points[1][0]-.29,0,.42),analysis.bands[1],.58,analysis.bands[2]-analysis.bands[1]]
     :[0,0,1,1];
-  const reverse=variant===1;
   const ratio=lead.image.width/lead.image.height;
   // All positions are in the 900 x 1200 print, before reflecting the composition.
-  const w=Math.min(556,666*ratio),h=w/ratio;
-  const cx=variant===2?426:397,bottom=Math.min(936,716+h*.34);
+  const w=Math.min(flank?rand(480,539):rand(511,602),rand(598,695)*ratio),h=w/ratio;
+  const cx=flank?rand(318,356):rand(Math.max(w/2+62,355),Math.min(460,730-w/2));
+  const bottom=flank?rand(796,862):Math.min(942,rand(664,741)+h*.35);
   const top=bottom-h,left=cx-w/2,right=cx+w/2;
-  const junction=left+w*(variant===2 ? .48:.56);
-  const hinge=top+h*(variant===2 ? .24:.29);
-  const notchW=clamp(right-junction+10,152,255),notchH=clamp(h*.27,112,178);
-  const seam=sequence?analysis.bands[2]:variant===2 ? .73 : .805;
+  const shoulder=flank?rand(.60,.73):rand(.39,.60);
+  const junction=left+w*shoulder;
+  const hinge=top+h*(flank?rand(.38,.46):rand(.23,.34));
+  const notchW=clamp(right-junction+rand(-42,35),130,249),notchH=clamp(h*rand(.19,.32),100,181);
+  const seam=sequence?(low?1-analysis.bands[1]:analysis.bands[2]):rand(.71,.86);
+  const lensStart=shoulder-rand(.075,.16);
+  const lensEnd=rand(.915,1.045);
   const paper=(name,x,y,width,height,props,color='#e6e7e6')=>{
     const layer=Collage.paper(name,color,0,0,1,1,'rect',0,props);
     place(layer,x,y,width,height);
@@ -323,8 +328,9 @@ export function composeDetails(plan,lead,photos,inspect){
   const captions=art.filter(l=>l.kind==='type');
   // Keep marginal type just inside the leading edge, clear of both inserts.
   const notes=captions.filter(l=>l.text.includes('\n'));
-  if(notes[0])place(notes[0],left*.54,top+h*.122,Math.min(121,left*.86),46);
-  if(notes[1])place(notes[1],left*.54,bottom-94,Math.min(130,left*.93),111);
+  const margin=Math.max(86,left);
+  if(notes[0])place(notes[0],margin*.54,top+h*.122,Math.min(121,margin*.86),46);
+  if(notes[1])place(notes[1],margin*.54,bottom-94,Math.min(130,margin*.93),111);
   const footer=art.find(l=>l.registration&&l.y>680);
   footer.x=538/.75;
   const used=[field(lead.image).measure(heroUV)];
@@ -334,22 +340,29 @@ export function composeDetails(plan,lead,photos,inspect){
   place(main,cx,top+h/2,w,h);
   if(urban){
     const ridge=horizon(lead.image,false).slice(0,-2);
-    const shoulder=variant===2 ? .47:.545;
     const crown=ridge.filter(([x])=>(reverse?1-x:x)<shoulder)
       .map(([x,y])=>[reverse?1-x:x,Math.min(.32,y*(sequence?1:.78))]);
     if(reverse)crown.reverse();
     const lip=(hinge-top)/h;
-    const boundary=[...crown,[shoulder,crown.at(-1)[1]],[shoulder,lip+.04],
-      [.62,lip+.04],[.62,seam-.035],[.957,seam-.035],[.957,lip],[1,lip],[1,1],[0,1]];
-    main.cutPath=boundary.map(([x,y])=>[reverse?1-x:x,y]);
+    // Keep the skyline above the upright photograph when the opening moves down.
+    const back=low?ridge.map(([x,y])=>[reverse?1-x:x,1-Math.min(.19,y*.65)]):[[1,1],[0,1]];
+    if(low&&!reverse)back.reverse();
+    const boundary=[...(low?[[0,0],[shoulder,0]]:[...crown,[shoulder,crown.at(-1)[1]]]),[shoulder,lip+.04],
+      [shoulder+.035,lip+.04],[shoulder+.035,seam-.035],[Math.min(.97,lensEnd-.02),seam-.035],
+      [Math.min(.97,lensEnd-.02),lip],[1,lip],...back];
+    main.cutPath=boundary.map(([x,y])=>[reverse?1-x:x,low?1-y:y]);
   }
 
   // Top exposure sits across the right insert and dissolves into it.
   const upper=[0,0,1,1];
-  const roofY=Math.max(75,hinge-notchH-236);
-  const roofH=hinge-notchH+43-roofY;
-  const roofW=clamp(w*.465,215,272);
-  const remote=photo('主体 · 远景',lead,upper,[junction+roofW*.56,roofY+roofH/2,roofW,roofH],{
+  const roofW=flank?rand(177,231):rand(218,312);
+  const roofEnd=hinge-notchH+(flank?notchH*.87:rand(notchH*.35,notchH*.70));
+  const roofY=Math.max(84,roofEnd-(flank?rand(281,373):rand(203,310)));
+  const roofH=roofEnd-roofY;
+  // Even the widest side layout has to cross the screened opening.
+  const roofX=Math.min(868-roofW/2,junction+notchW+roofW*.28,
+    flank?right+rand(30,74):junction+roofW*rand(.10,.52));
+  const remote=photo('主体 · 远景',lead,upper,[roofX,roofY+roofH/2,roofW,roofH],{
     fit:'cover',cutPath:urban?horizon(lead.image,false,upper).map(([x,y])=>[x,y===1?1:y*.52]):undefined,
     asciiEdge:true,asciiMode:reverse?'left':'right',asciiAmount:27,asciiDensity:96,asciiFeather:51,
     split:19,opacity:95
@@ -367,7 +380,7 @@ export function composeDetails(plan,lead,photos,inspect){
   };
   // The three numbered handles address three separate supporting details.
   if(urban){
-    const upperDetail=[junction+25,roofY+141,118,99];
+    const upperDetail=[roofX-roofW*.37,roofY+roofH*.58,118,99];
     const side=photos.length>=2?[right+12,hinge-85,115,119]:[right+24,hinge-56,222,277];
     for(const [i,box] of [upperDetail,side,[cx+11,bottom-5,163,139]].entries()){
       const [u,v]=analysis.points[i],ratio=box[2]/box[3]*lead.image.height/lead.image.width;
@@ -382,13 +395,18 @@ export function composeDetails(plan,lead,photos,inspect){
     }
   }
 
-  const insetW=clamp(w*.34,158,208);
+  const insetW=clamp(w*rand(.28,.5),148,240);
+  const sideW=rand(156,244),sideH=rand(210,321);
+  const sideY=flank?hinge+rand(53,108):hinge-rand(12,93);
+  const stagger=rand(0,1)<.5;
   const slots=[
-    [left+w*.215,top+12,insetW,234],
-    [right+52,hinge-93,212,304],
-    [left+37,top+h*.588,144,164],
-    [cx+72,bottom-43,170,132]
+    flank?[cx+rand(-72,27),Math.max(174,top+rand(-43,6)),rand(251,338),rand(192,241)]:
+      [left+w*rand(.12,.29),top+(low?rand(-61,-35):rand(-20,30)),insetW,rand(183,265)],
+    [Math.min(877-sideW/2,right+sideW*rand(.19,.36)),sideY,sideW,sideH],
+    [Math.max(99,left+rand(38,88)),top+h*rand(.54,.71),rand(114,168),rand(119,183)],
+    [cx+w*rand(-.04,.23),bottom-rand(33,67),rand(136,189),rand(97,148)]
   ];
+  if(stagger&&photos.length>1)[slots[0],slots[1]]=[slots[1],slots[0]];
   photos.forEach((asset,i)=>{
     const j=i-slots.length;
     const box=slots[i]||[169+(j%6)*112,j<6?93:1006,101,82];
@@ -405,18 +423,21 @@ export function composeDetails(plan,lead,photos,inspect){
   });
 
   // Bridge the seam with an offset panoramic cut, a narrow splice and a close view.
-  const crop=(u,v,a,b)=>[reverse?1-u-a:u,v,a,b];
+  const crop=(u,v,a,b)=>[reverse?Math.max(0,1-u-a):u,low?Math.max(0,1-v-b):v,a,b];
   const footH=h*(1-seam);
-  const foot=photo('主体 · 横向重组',lead,crop(.064,seam,.90,1-seam),
+  const footUV=crop(.064,seam,.90,1-seam);
+  const foot=photo('主体 · 横向重组',lead,footUV,
     [cx-w*.019,bottom-footH*.53,w*.96,footH*1.06],{fit:'cover'});
-  const strip=photo('错位窄片',lead,crop(.312,.46,.132,.464),
-    [left+w*.398,top+h*.677,w*.155,h*.51],{fit:'cover'});
+  if(low&&urban)foot.cutPath=horizon(lead.image,false,footUV);
+  const stripX=clamp(lensStart-rand(.01,.10),.16,.56);
+  const strip=photo('错位窄片',lead,crop(stripX-.09,.46,.132,.464),
+    [left+w*stripX,top+h*rand(.56,.69),w*rand(.112,.20),h*rand(.40,.58)],{fit:'cover'});
   const focal=field(lead.image).axis;
   const mag=clamp(292/lead.image.width,.345,.53);
   const lensUV=sequence?[clamp(analysis.points[1][0]-.159,0,.682),heroUV[1]+.011,.318,heroUV[3]-.022]:
     crop(clamp((reverse?1-focal:focal)-mag*.43,0,1-mag),.51-mag*.5,mag,mag);
-  const lensLeft=left+w*(variant===2 ? .407:.466);
-  const lensRight=right-w*(urban?.016:.06);
+  const lensLeft=left+w*lensStart;
+  const lensRight=left+w*lensEnd;
   const lensTop=hinge-13,lensBottom=top+h*seam+9;
   const close=photo('主体 · 局部放大',lead,lensUV,
     [(lensLeft+lensRight)/2,(lensTop+lensBottom)/2,lensRight-lensLeft,lensBottom-lensTop],{
@@ -427,17 +448,17 @@ export function composeDetails(plan,lead,photos,inspect){
   const screen=paper('网点 · 负空间',junction+notchW*.45,hinge-notchH*.62,notchW+46,notchH+76,{screenDots:true,opacity:94});
   const under=paper('网点 · 接缝',right-4,lensBottom-25,144,226,{screenDots:true,opacity:57});
   const guides=[
-    line(left+22,top-90,178,246),
-    line(right+64,roofY+76,151,205),
-    line((left+right)/2+142,(roofY+hinge)/2,w*.86,hinge-roofY+54)
+      line(Math.max(110,left+38),top-70,178,218),
+      line(Math.min(788,roofX+roofW*.42),roofY+76,151,195),
+      line((left+roofX)/2+64,(roofY+hinge)/2,roofX-left+73,hinge-roofY+54)
   ];
   const bridges=[
-    line(left+w*.324,top+46,w*.31,271),
-    line(left+w*.132,top+h*.504,w*.45,h*.495),
+      line(junction-w*.16,top+46,w*.31,271),
+      line(left+w*.17,top+h*.504,w*.45,h*.495),
     line((cx+right)/2,top+h*seam,w*.56,footH*1.92,36)
   ];
   plan.art=[...base,...guides,...pieces,under,...captions.filter(l=>!l.fineTitle),main,
     foot,strip,close,...overlays,mask,screen,remote,...manual,...bridges,footer,...captions.filter(l=>l.fineTitle)];
   plan.supportIds=photos.map(a=>a.id);
-  plan.version=7;
+  plan.version=8;
 }

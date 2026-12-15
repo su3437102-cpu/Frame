@@ -1,6 +1,6 @@
 import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
 import {cityTheme} from './solo.mjs';
-import {subjects,soloPlan} from './solo.mjs';
+import {subjects,soloPlan,nextLayoutSeed} from './solo.mjs';
 import {bloomPlan} from './bloom.mjs';
 import {printPlans} from './print-plans.mjs';
 import {finishStock} from './print-edge.mjs';
@@ -2006,7 +2006,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(task.signal.aborted||signal.aborted)return;
       kit.sort((a,b)=>a.image.width/a.image.height-b.image.width/b.image.height);
       if(kit.some(({image},i)=>Math.abs(image.width/image.height-[.598,.681,.8][i])>.012))return soloReset('请按海边、街角、山与列车三联图顺序导入原图。');
-      cityKit=kit;pendingPhotos=[];manualLead=true;localPhoto=kit[2];layoutSeed=0;populateSolo(localPhoto.id);previewSolo();
+      cityKit=kit;pendingPhotos=[];manualLead=true;localPhoto=kit[2];resetLayout(false);populateSolo(localPhoto.id);previewSolo();
     }catch{if(!task.signal.aborted)soloReset('三联原片读取失败。')}
   };
   const extracted=new WeakMap();
@@ -2014,7 +2014,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   $('solo-credit').href=assetRoot+'lily-real/SOURCES.txt';
   const nextSolo=$('solo-next'),map=$('solo-map');
   const streetSources=new WeakMap();
-  let layoutSeed=0,activePoint=0,remaining=[];
+  let layoutSeed=0,activePoint=0,recentLayouts=[];
+  function resetLayout(usePhotos){
+    layoutSeed=usePhotos?1+(crypto.getRandomValues(new Uint32Array(1))[0]>>>1):0;
+    recentLayouts=[];
+  }
   function drawMap(asset){
     const data=streetSources.get(asset);
     map.width=480;map.height=Math.round(480*asset.image.height/asset.image.width);
@@ -2053,8 +2057,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   };
   nextSolo.onclick=()=>{
     const n=crypto.getRandomValues(new Uint32Array(1))[0];
-    if(!remaining.length)remaining=[0,1,2].filter(v=>v!==layoutSeed%3);
-    layoutSeed=(n%1000)*3+remaining.splice((n>>>12)%remaining.length,1)[0];
+    const next=nextLayoutSeed(layoutSeed,recentLayouts,n);
+    recentLayouts=[...recentLayouts.slice(-2),layoutSeed%6];
+    layoutSeed=next;
     previewSolo();
   };
   function cityThumb(source,uv){
@@ -2167,7 +2172,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(city){
         if(kit){$('solo-status').textContent='富士山 · 山脊、列车、站钟、招牌与海边信号灯';return;}
         $('solo-focus').hidden=false;drawMap(source);
-        $('solo-status').textContent=count+[selected===ridge?'山脊断层':'城市切片','镜像错落','近景移位'][layoutSeed%3]+' · 选择取景编号后点原图调整。';return;
+          $('solo-status').textContent=count+[selected===ridge?'山脊断层':'城市切片','下沿交叠','侧向错落'][layoutSeed%3]+' · 选择取景编号后点原图调整。';return;
       }
       $('solo-status').textContent=original?count+'取面积最大的前景，请检查轮廓后套用。':'内置样片 · 可替换为你的照片';
     }catch{
@@ -2176,7 +2181,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
   for(const t of [...subjects,cityTheme,ridge]){
     const button=makeButton(t.name,'',()=>{
-      theme=t;populateSolo();layoutSeed=0;activePoint=0;remaining=[];
+      theme=t;populateSolo();resetLayout(picker.value&&!cityKit);activePoint=0;
       for(const b of $('solo-themes').children)b.setAttribute('aria-pressed',String(b===button));
       previewSolo();
     });
@@ -2192,10 +2197,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     await loaded;
     if(!signal.aborted&&solo.open){
       populateSolo(localPhoto?.id||smartSources()[0]?.id||'');
+      if(!layoutSeed&&picker.value&&!cityKit)resetLayout(true);
       previewSolo();
     }
   };
-  $('ridge-demo').onchange=()=>{manualLead=true;picker.value='';layoutSeed=0;previewSolo()};
+  $('ridge-demo').onchange=()=>{manualLead=true;picker.value='';resetLayout(false);previewSolo()};
   picker.onchange=()=>{manualLead=true;previewSolo()};
   $('solo-upload').onclick=()=>$('solo-file').click();
   $('solo-file').onchange=async e=>{
@@ -2208,7 +2214,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     try{
       const photos=await Promise.all(files.map(file=>prepareMaterial({id:nextMaterialId('solo-photo-'),name:file.name,kind:'source',blob:file})));
       if(signal.aborted||task.signal.aborted)return;
-      cityKit=null;pendingPhotos=photos;manualLead=false;
+      cityKit=null;pendingPhotos=photos;manualLead=false;resetLayout(true);
       localPhoto=photos[0];
       populateSolo();
       previewSolo();
