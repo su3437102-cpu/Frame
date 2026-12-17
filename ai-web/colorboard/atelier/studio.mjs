@@ -1,3 +1,4 @@
+import {supper} from './supper.mjs';
 import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
 import {cityTheme} from './solo.mjs';
 import {subjects,soloPlan,nextLayoutSeed} from './solo.mjs';
@@ -2128,11 +2129,14 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     picker.replaceChildren(new Option('内置示例',''),...photos.map(a=>new Option(a.name,a.id)));
     picker.value=photos.some(a=>a.id===id)?id:'';
   }
+  $( 'food-mode' ).onchange=()=>{resetLayout(false);previewSolo()};
   async function previewSolo(){
     soloReset(theme.key==='city'?'正在选取街景细节…':picker.value?'正在本机提取主体…':'正在载入样片…');
     const task=job=new AbortController();
     const cancel=AbortSignal.any([signal,task.signal]);
     const selected=theme;
+    const food=selected.key==='food';
+    $('food-kit').hidden=!food;
     const original=images.get(picker.value);
     const city=selected===cityTheme||selected===ridge;
     $('city-kit').hidden=selected!==cityTheme;
@@ -2144,6 +2148,42 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       await loadAssets([selected.accent,original?.id||selected.sample,...(trio?['ridge-sea','ridge-town']:[])]);
       cancel.throwIfAborted();
       let source=images.get(selected.sample);
+      if(food){
+        const all=original?[original,...photosForSolo().filter(a=>a!==original)]:[];
+        const mode=$('food-mode').value,bbq=mode==='bbq'&&original;
+        if(bbq&&(all.length!==3||all[1].image.width!==1707||all[1].image.height!==1280||all[2].image.width!==1280||all[2].image.height!==1707))return soloReset('请按顺序导入专用三张原片，其他照片请用整盘模式。');
+        if(all.length>5)return soloReset('整盘模板支持 1–5 张，请重新导入。');
+        const cup='journal-stock-solo-cup.webp';
+        await loadAssets(['city-street',cup]);
+        let items=[images.get(selected.sample),images.get(cup)];
+        if(original){
+          items=all.slice(all.length>1?1:0);
+          if(mode==='auto'){
+            const engine=createCutoutEngine(cancel),parts=[];
+            for(const a of items){
+              let part=extracted.get(a);
+              if(!part){
+                const [p]=await engine.extract(a.image);
+                cancel.throwIfAborted();
+                part=await prepareMaterial({id:nextMaterialId('solo-matte-'),kind:'cutout',blob:p.blob,name:'餐盘 · '+a.name});
+                extracted.set(a,part);
+              }
+              parts.push(part);
+            }
+            items=parts;
+          }
+        }
+        const plan=supper(original||images.get('city-street'),items,layoutSeed,bbq);
+        if(mode==='oval'&&original)for(const l of plan.art.slice(2))if(l.kind==='photo')Object.assign(l,{mask:'circle',fit:'cover'});
+        await loadArtworkFonts(plan.art);
+        cancel.throwIfAborted();
+        const scene=smartScene(plan);
+        Renderer.paint(proof,scene,images,{ratio:.6});
+        soloScene={scene,original,support:all.slice(1)};
+        proof.hidden=applySolo.disabled=nextSolo.disabled=false;
+        $('solo-status').textContent=bbq?'烤肉店 · 整盘、杯子、托盘分层':original?'检查盘沿是否完整，可切换椭圆餐盘。':'食物手记 · 导入环境照与餐盘照';
+        return;
+      }
       if(city)source=original||source;
       else if(original){
         source=extracted.get(original);
@@ -2176,6 +2216,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       }
       $('solo-status').textContent=original?count+'取面积最大的前景，请检查轮廓后套用。':'内置样片 · 可替换为你的照片';
     }catch{
+      if(!cancel.aborted&&food)return soloReset('未能完整提取餐盘，请切换椭圆餐盘。');
       if(!cancel.aborted)soloReset(original?'未能提取主体，请换用轮廓清晰的照片或透明 PNG。':'未能载入示例，请重试。');
     }finally{task.abort()}
   }
@@ -2214,7 +2255,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     try{
       const photos=await Promise.all(files.map(file=>prepareMaterial({id:nextMaterialId('solo-photo-'),name:file.name,kind:'source',blob:file})));
       if(signal.aborted||task.signal.aborted)return;
-      cityKit=null;pendingPhotos=photos;manualLead=false;resetLayout(true);
+      cityKit=null;pendingPhotos=photos;manualLead=false;resetLayout(theme.key!=='food');
       localPhoto=photos[0];
       populateSolo();
       previewSolo();

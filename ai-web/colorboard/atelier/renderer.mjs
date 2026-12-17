@@ -1,3 +1,4 @@
+import {clipSupper} from './supper.mjs';
 import {signal} from './signal.mjs';
 import {printEdge,printVectors} from './print-edge.mjs';
 import { Collage } from './artwork.mjs';
@@ -149,7 +150,7 @@ export const Renderer = (() => {
     if(!w||!h||x+w>1||y+h>1||(w===1&&h===1&&!l.cutPath))return image;
     let crops=windows.get(image);
     if(!crops)windows.set(image,crops=new Map());
-    const id=uv.join()+JSON.stringify(l.cutPath||[]);
+    const id=uv.join()+(l.supperCut||"")+JSON.stringify(l.cutPath||[]);
     if(!crops.has(id)){
       const c=document.createElement('canvas');
       c.width=Math.max(1,Math.round(w*image.width));c.height=Math.max(1,Math.round(h*image.height));
@@ -159,6 +160,7 @@ export const Renderer = (() => {
         for(const [u,v] of l.cutPath)pen.lineTo(u*c.width,v*c.height);
         pen.closePath();pen.clip();
       }
+      if(l.supperCut)clipSupper(pen,l.supperCut,c.width,c.height);
       pen.drawImage(image,x*image.width,y*image.height,w*image.width,h*image.height,0,0,c.width,c.height);
       crops.set(id,c);
     }
@@ -388,7 +390,7 @@ export const Renderer = (() => {
   const outlines=new WeakMap();
   function drawOutline(ctx,original,l,path,w,h){
     const image=photoWindow(original,l);
-    const key=JSON.stringify([w,h,l.fit,l.mask,l.points,l.focusX,l.focusY,l.paperEdge,alphaEdge(l)]);
+    const key=JSON.stringify([w,h,l.fit,l.mask,l.points,l.focusX,l.focusY,l.paperEdge,l.supperGold,alphaEdge(l)]);
     let rim=outlines.get(image);
     if(rim?.key!==key){
       const k=900/Math.max(w,h),pad=42;
@@ -422,7 +424,7 @@ export const Renderer = (() => {
         g.drawImage(mask,radius*Math.cos(angle),radius*Math.sin(angle));
       }
       g.globalCompositeOperation='destination-out';g.drawImage(mask,0,0);
-      g.globalCompositeOperation='source-in';g.fillStyle='#fffcf2';g.fillRect(0,0,width,height);
+      g.globalCompositeOperation='source-in';g.fillStyle=l.supperGold?'#ffba29':'#fffcf2';g.fillRect(0,0,width,height);
       rim={canvas,key,k,pad};outlines.set(image,rim);
     }
     const {canvas,k,pad}=rim;

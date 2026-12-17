@@ -107,6 +107,7 @@ export function atelierMarkup(assetRoot) {
                   <label class="color-row" id="ridge-examples" hidden>内置示例<select id="ridge-demo"><option value="single">山脊 · 单图</option><option value="trio">海岸与街角 · 三图</option></select></label>
                   <input type="file" id="solo-file" multiple accept="image/*" hidden>
                   <button class="button outline compact" type="button" id="solo-upload">导入照片 · 可多选</button>
+                  <div id="food-kit" hidden><label class="color-row">取景<select id="food-mode"><option value="auto">整盘 · 自动抠图</option><option value="oval">整盘 · 椭圆餐盘</option><option value="bbq">烤肉店 · 专用三图</option></select></label><p class="style-note">多图时主照片作背景。专用三图按店内、烤炉、杯与肉盘顺序导入。</p></div>
                   <div id="city-kit" hidden>
                     <button type="button" class="button outline compact" id="city-load">富士山三联 · 导入三张</button>
                     <input id="city-files" type="file" accept="image/*" multiple hidden>
