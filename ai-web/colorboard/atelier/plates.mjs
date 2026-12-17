@@ -39,7 +39,7 @@ export function plateBounds(image,box){
 }
 export function platePicker(root,refresh){
  let lead,rect,start;
- const boxes=new Map(),disabled=new Set();
+ const props=new Set(),boxes=new Map(),disabled=new Set();
  const strip=document.createElement('div'),panel=document.createElement('div');
  strip.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin:8px 0';
  root.prepend(strip,panel);
@@ -72,19 +72,20 @@ export function platePicker(root,refresh){
   row.append(use,add,button('恢复自动',()=>{boxes.delete(a);finish()}),button('取消',()=>{panel.replaceChildren()}));
   panel.replaceChildren('沿盘沿外侧拖框，金色椭圆为取景范围',c,row);draw();
  }
- return {boxes,render(all,choose,kit){
+ return {boxes,props,render(all,choose,kit){
   strip.replaceChildren();panel.replaceChildren();
   const dishes=all.slice(all.length>1?1:0);
   if(!dishes.includes(lead)||disabled.has(lead))lead=dishes.find(a=>!disabled.has(a));
-  if(kit)return dishes;
+  props.delete(lead);if(kit)return dishes;
   for(const a of all){
    const bg=!dishes.includes(a),off=disabled.has(a),cell=document.createElement('div');
-   const b=button(bg?'背景':off?'已停用':a===lead?'主菜':'配菜',()=>{if(!bg){lead=a;disabled.delete(a);refresh()}});
+   const b=button(bg?'背景':off?'已停用':a===lead?'主菜':props.has(a)?'杯具 / 餐具':'配菜',()=>{if(!bg){props.delete(a);lead=a;disabled.delete(a);refresh()}});
    b.style.height='auto';if(bg||a===lead)b.style.borderColor='#edb86e';
    const im=document.createElement('img');im.src=a.src;im.alt=a.name;im.style.cssText='display:block;width:100%;height:68px;object-fit:cover;margin-bottom:4px';
    b.prepend(im);cell.append(b);
    if(!bg){
-    cell.append(button('框选抠图'+(boxes.has(a)?' · '+boxes.get(a).length:''),()=>edit(a)));
+    if(a!==lead&&!off)cell.append(button(props.has(a)?'改为配菜':'设为杯具 / 餐具',()=>{if(props.has(a))props.delete(a);else props.add(a);refresh()}));
+    if(!props.has(a))cell.append(button('框选抠图'+(boxes.has(a)?' · '+boxes.get(a).length:''),()=>edit(a)));
     if(all.length>1)cell.append(button('设为背景',()=>{disabled.delete(all[0]);choose(a)}));
     if(dishes.length>1)cell.append(button(off?'启用':'停用',()=>{if(off)disabled.delete(a);else disabled.add(a);refresh()}));
    }

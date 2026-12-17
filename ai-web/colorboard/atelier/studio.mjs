@@ -487,7 +487,15 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         $(id).nextElementSibling.value=$(id).value+'%';
       }
     }
+    $('rim-tools').hidden=!printable;
+    $('add-spark').hidden=!state.layers.some(l=>l.supperGold!=null);
     if(printable){
+      $('rimColor').value=current.rimColor||(current.supperGold?'#ffba29':'#fffcf2');
+      $('rimPattern').value=current.rimPattern||'plain';
+      for(const id of ['rimStrength','rimTransparency']){
+        $(id).value=current[id]??(id==='rimStrength'?70:0);
+        $(id).nextElementSibling.value=$(id).value+'%';
+      }
       $('stock-edge-value').value=$('stock-edge').value=current.paperEdge||0;
 
     }
@@ -2166,15 +2174,16 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
           if(mode==='auto'){
             const engine=createCutoutEngine(cancel),parts=[];
             for(const a of items){
-              const boxes=plates.boxes.get(a);
+              const prop=plates.props.has(a);
+              const boxes=!prop&&plates.boxes.get(a);
               if(boxes){
                 for(const uv of boxes)parts.push({...a,plateUV:uv});
                 continue;
               }
               if(!detected.has(a))detected.set(a,plateBounds(a.image));
               const uv=detected.get(a);
-              if(uv==="transparent"){parts.push(a);continue}
-              if(uv){parts.push({...a,plateUV:uv});continue}
+              if(uv==="transparent"){parts.push(prop?{...a,prop}:a);continue}
+              if(!prop&&uv){parts.push({...a,plateUV:uv});continue}
               let part=extracted.get(a);
               if(!part){
                 const [p]=await engine.extract(a.image);
@@ -2182,7 +2191,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
                 part=await prepareMaterial({id:nextMaterialId('solo-matte-'),kind:'cutout',blob:p.blob,name:'餐盘 · '+a.name});
                 extracted.set(a,part);
               }
-              parts.push(part);
+              parts.push(prop?{...part,prop}:part);
             }
             items=parts;
           }
@@ -2356,6 +2365,22 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('asciiMode').value='random';
     $('asciiMode').dispatchEvent(new Event('change'));
   };
+  $('add-spark').onclick=()=>edit(()=>{
+    const points=Array.from({length:10},(_,i)=>{const t=i*Math.PI/5-1.57,r=i%2?.238:.5;return [.5+r*Math.cos(t),.5+r*Math.sin(t)]});
+    const layer=Collage.paper('星星','#ffda33',600,400,64,64,'polygon',10,{points,grain:true});
+    state.layers.push(layer);selectedId=layer.id;
+  });
+  for(const id of ['rimColor','rimPattern','rimStrength','rimTransparency']){
+    const el=$(id);
+    el.oninput=()=>{
+      const layer=currentLayer();if(layer?.kind!=='photo')return;
+      filterEdit??=structuredClone(state);
+      layer[id]=el.type==='range'?el.valueAsNumber:el.value;
+      if(el.type==='range')el.nextElementSibling.value=el.value+'%';
+      enqueuePaint();
+    };
+    el.onchange=el.onblur=finishFilter;
+  }
   $('stock-edge').oninput=()=>{
     const l=currentLayer();
     if(l?.kind!=='photo')return;

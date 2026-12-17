@@ -16,7 +16,7 @@ export function supper(bg,items,seed,kit){
  function sticker(a,key,x,y,width,height,rotation,name){
   const cut=cuts[key],r=cut?cut[2]/cut[3]:a.image.width/a.image.height*(a.plateUV?a.plateUV[2]/a.plateUV[3]:1);
   const w=Math.min(width,height*r);
-  const layer=Collage.photo(a,...box(x,y,w,w/r),{name,rotation,fit:'contain',paperEdge:gold?5:8,supperGold:gold,
+  const layer=Collage.photo(a,...box(x,y,w,w/r),{name:a.prop?'杯具 / 餐具':name,rotation,fit:'contain',paperEdge:gold?5:8,supperGold:gold,
    ...(cut?{supperCut:key,windowUV:cut.slice(0,4).map((v,i)=>v/(i%2?a.image.height:a.image.width))}:{} )});
   if(a.plateUV)Object.assign(layer,{mask:"circle",fit:"cover",windowUV:a.plateUV});
   art.push(layer);
@@ -25,21 +25,21 @@ export function supper(bg,items,seed,kit){
  let state=(seed*2654435761)>>>0;
   const jitter=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296-.5)*2;
   if(kit){
-  sticker(items[0],'tray',(left?660:240)+32*jitter(),536+28*jitter(),302,270,-11+13*jitter(),'餐具托盘');
+  sticker(items[0],'tray',(left?660:240)+32*jitter(),508+18*jitter(),302,270,-11+13*jitter(),'餐具托盘');
   sticker(items[1],'glass',(left?275:625)+46*jitter(),321+65*jitter(),321,312,57+14*jitter(),'冰饮');
   sticker(items[1],'plate',457+26*jitter(),723+15*jitter(),414,539,59+6*jitter(),'主体 · 全貌');
  }else if(items.length===3){
   const ratio=a=>a.image.width/a.image.height*(a.plateUV?a.plateUV[2]/a.plateUV[3]:1);
-  const [main,side,accent]=items;
+  const [main,side,accent]=items[2].prop?[items[0],items[2],items[1]]:items;
   const sign=left?1:-1;
   const width=590+32*jitter(),tilt=9*jitter();
   const height=Math.min(510,width/ratio(main));
   const center=715+26*jitter()-Math.max(0,height-350)*.38;
   const rise=Math.min(278,314/ratio(accent));
   const arc=seed%3;
-  const sx=[165,64,161][arc]+35*jitter(),sy=[315,280,center-height*.34-8][arc]+36*jitter();
+  const sx=[165,64,161][arc]+35*jitter(),sy=[315,280,center-height*.5-42][arc]+36*jitter();
   sticker(side,null,450-sign*sx,sy,296+40*jitter(),270,-sign*(10+12*jitter()),'搭配 · 上方');
-  sticker(accent,null,450+sign*(162+42*jitter()),center-height*.39-rise*(.31+.06*jitter())-(arc===2?86:0)+sign*tilt*2,314,278,sign*(12+12*jitter()),'搭配 · 后层');
+  sticker(accent,null,450+sign*(162+42*jitter()),center-height*.48-rise*(.39+.04*jitter())-(arc===2?86:0)+sign*tilt*2,314,278,sign*(12+12*jitter()),'搭配 · 后层');
   sticker(main,null,450+32*jitter(),center,width,510,tilt,'主体 · 全貌');
  }else{
   items.slice(1).forEach((a,i)=>sticker(a,null,(i%2===0)===left?230:670,270+Math.floor(i/2)*196,items.length>3?174:258,items.length>3?192:260,i%2?8:-9,'搭配'));

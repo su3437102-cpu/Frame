@@ -390,7 +390,7 @@ export const Renderer = (() => {
   const outlines=new WeakMap();
   function drawOutline(ctx,original,l,path,w,h){
     const image=photoWindow(original,l);
-    const key=JSON.stringify([w,h,l.fit,l.mask,l.points,l.focusX,l.focusY,l.paperEdge,l.supperGold,alphaEdge(l)]);
+    const key=JSON.stringify([w,h,l.fit,l.mask,l.points,l.focusX,l.focusY,l.paperEdge,l.supperGold,l.rimColor,l.rimPattern,l.rimStrength,alphaEdge(l)]);
     let rim=outlines.get(image);
     if(rim?.key!==key){
       const k=900/Math.max(w,h),pad=42;
@@ -424,7 +424,17 @@ export const Renderer = (() => {
         g.drawImage(mask,radius*Math.cos(angle),radius*Math.sin(angle));
       }
       g.globalCompositeOperation='destination-out';g.drawImage(mask,0,0);
-      g.globalCompositeOperation='source-in';g.fillStyle=l.supperGold?'#ffba29':'#fffcf2';g.fillRect(0,0,width,height);
+      g.globalCompositeOperation='source-in';g.fillStyle=l.rimColor||(l.supperGold?'#ffba29':'#fffcf2');g.fillRect(0,0,width,height);
+      if(['chalk','dots'].includes(l.rimPattern)){
+        const ink=g.getImageData(0,0,width,height),strength=(l.rimStrength??70)/100;
+        for(let i=3;i<ink.data.length;i+=4){
+          if(!ink.data[i])continue;
+          const p=i>>2,x=p%width,y=Math.floor(p/width);
+          const gap=l.rimPattern==='dots'?+(Math.hypot(x%7-3,y%7-3)>2.6):((Math.imul(p^(p>>>7),2654435761)>>>0)/4294967296);
+          ink.data[i]*=1-strength*gap;
+        }
+        g.putImageData(ink,0,0);
+      }
       rim={canvas,key,k,pad};outlines.set(image,rim);
     }
     const {canvas,k,pad}=rim;
@@ -450,7 +460,7 @@ export const Renderer = (() => {
       ctx.stroke(cutPath(layer.mask, w * 1.024, h * 1.024));
     } else {
       if(layer.kind==='photo'&&layer.paperEdge>0&&images.get(layer.asset)?.image){
-        drawOutline(ctx,images.get(layer.asset).image,layer,path,w,h);
+        ctx.save();ctx.globalAlpha*=1-(layer.rimTransparency??0)/100;drawOutline(ctx,images.get(layer.asset).image,layer,path,w,h);ctx.restore();
         layer={...layer,paperEdge:0};
       }
       if(!(layer.kind==='photo' && layer.mask==='rect' && layer.fit==='contain' && (layer.paperEdge||layer.asciiEdge||layer.trail||layer.echo||layer.split)))ctx.clip(path);
