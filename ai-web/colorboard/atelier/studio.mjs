@@ -1,3 +1,4 @@
+import {plateBounds,platePicker} from './plates.mjs';
 import {supper} from './supper.mjs';
 import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
 import {cityTheme} from './solo.mjs';
@@ -2130,6 +2131,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     picker.value=photos.some(a=>a.id===id)?id:'';
   }
   $( 'food-mode' ).onchange=()=>{resetLayout(false);previewSolo()};
+  const plates=platePicker($('food-kit'),previewSolo);
+  const detected=new WeakMap();
   async function previewSolo(){
     soloReset(theme.key==='city'?'正在选取街景细节…':picker.value?'正在本机提取主体…':'正在载入样片…');
     const task=job=new AbortController();
@@ -2151,16 +2154,27 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(food){
         const all=original?[original,...photosForSolo().filter(a=>a!==original)]:[];
         const mode=$('food-mode').value,bbq=mode==='bbq'&&original;
+        const chosen=plates.render(all,a=>{picker.value=a.id;manualLead=true;previewSolo()},bbq);
         if(bbq&&(all.length!==3||all[1].image.width!==1707||all[1].image.height!==1280||all[2].image.width!==1280||all[2].image.height!==1707))return soloReset('请按顺序导入专用三张原片，其他照片请用整盘模式。');
         if(all.length>5)return soloReset('整盘模板支持 1–5 张，请重新导入。');
         const cup='journal-stock-solo-cup.webp';
         await loadAssets(['city-street',cup]);
         let items=[images.get(selected.sample),images.get(cup)];
         if(original){
-          items=all.slice(all.length>1?1:0);
+          items=chosen;
+          if(!items.length)return soloReset('请启用至少一张餐盘照片。');
           if(mode==='auto'){
             const engine=createCutoutEngine(cancel),parts=[];
             for(const a of items){
+              const boxes=plates.boxes.get(a);
+              if(boxes){
+                for(const uv of boxes)parts.push({...a,plateUV:uv});
+                continue;
+              }
+              if(!detected.has(a))detected.set(a,plateBounds(a.image));
+              const uv=detected.get(a);
+              if(uv==="transparent"){parts.push(a);continue}
+              if(uv){parts.push({...a,plateUV:uv});continue}
               let part=extracted.get(a);
               if(!part){
                 const [p]=await engine.extract(a.image);
@@ -2173,6 +2187,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
             items=parts;
           }
         }
+        if(items.length>4)return soloReset('最多四盘，请停用一张配菜或重新框选。');
         const plan=supper(original||images.get('city-street'),items,layoutSeed,bbq);
         if(mode==='oval'&&original)for(const l of plan.art.slice(2))if(l.kind==='photo')Object.assign(l,{mask:'circle',fit:'cover'});
         await loadArtworkFonts(plan.art);
