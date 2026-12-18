@@ -1,3 +1,4 @@
+import {foodShelf} from './food-shelf.mjs';
 import {plateBounds,platePicker,localRegion,traceRim} from './plates.mjs';
 import {supper} from './supper.mjs';
 import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
@@ -339,6 +340,29 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   $('material-group').onchange=()=>{ $('material-list').scrollTop=0;renderMaterials(); };
+  const detected=new WeakMap();
+  function detect(a){
+    if(!detected.has(a)){
+      const extra=[],uv=plateBounds(a.image,null,extra);
+      detected.set(a,{extra,uv});
+    }
+    return detected.get(a);
+  }
+  const shelf=foodShelf({signal,canvas,detect,
+    prepare:(blob,name)=>prepareMaterial({blob,name,id:nextMaterialId('food-piece-'),kind:'cutout'}),
+    place(asset,event,replace){
+      const target=replace?currentLayer():null;
+      if(replace&&target?.kind!=='photo')return notice('先选中画布里要替换的照片。');
+      const [x,y]=event?canvasPoint(event):[canvas.width/2,canvas.height/2];
+      const layer=Collage.photo(asset,1200*x/canvas.width,800*y/canvas.height,390,350,{fit:'contain',mask:'rect',paperEdge:5});
+      edit(()=>{
+        if(target){
+          for(const key of ['points','windowUV','supperCut','cutPath','focusX','focusY'])delete target[key];
+          Object.assign(target,{asset:asset.id,fit:'contain',mask:'rect'});
+        }else{state.layers.push(layer);selectedId=layer.id}
+      },replace?'已替换选中照片。':'已添加独立图层。');
+    }
+  });
   function renderMaterials() {
     const list = $('material-list');
     const plan=state.journalPlan;
@@ -352,6 +376,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     upload.title = '添加图片素材';
     upload.append(svg('plus'));
     if(group==='all'||group==='mine')list.append(upload);
+    shelf(list,plan?.rule==='food-journal'&&state.style===smartDesign.id&&['all','mine'].includes(group)?state.uploads.filter(id=>state.uploads.length===1||id!==plan.art[0].asset).map(id=>images.get(id)).filter(a=>a?.image):[]);
     if(single&&['all','props'].includes(group)){
       for(const option of auxiliaryPool(plan)){
         const asset=images.get(option.asset);
@@ -2156,7 +2181,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       used.append(b);
     }
   }
-  const detected=new WeakMap();
   async function previewSolo(keep=false){
     if(keep===true&&!proof.hidden){job?.abort();soloScene=null;applySolo.disabled=true;}else
       soloReset(theme.key==='city'?'正在选取街景细节…':picker.value?'正在本机提取主体…':'正在载入样片…');
@@ -2194,8 +2218,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
           if(!bbq){
             const engine=createCutoutEngine(cancel),parts=[];
             for(const a of items){
-              if(!detected.has(a))detected.set(a,plateBounds(a.image));
-              const uv=detected.get(a);
+              const {uv}=detect(a);
               if(uv==="transparent"){parts.push(a);continue}
               if(uv){parts.push({...a,plateUV:uv});continue}
               let part=extracted.get(a);
