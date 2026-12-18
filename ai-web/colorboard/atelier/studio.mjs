@@ -1,4 +1,4 @@
-import {plateBounds,platePicker,localRegion} from './plates.mjs';
+import {plateBounds,platePicker,localRegion,traceRim} from './plates.mjs';
 import {supper} from './supper.mjs';
 import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
 import {cityTheme} from './solo.mjs';
@@ -2244,6 +2244,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
                 layer.h=layer.w/ratio;
                 Object.assign(layer,{asset:item.id,windowUV:item.plateUV,mask:item.plateUV?'circle':'rect',fit:item.plateUV?'cover':'contain'});
               }catch{cancel.throwIfAborted();delete plates.boxes.get(a)[key];entries.failed=true}
+            }
+            if(item.plateUV){
+              layer.points=traceRim(item.image,item.plateUV);
+              layer.mask='polygon';
             }
             entries.push({a,key,item});
           }

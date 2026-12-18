@@ -8,19 +8,40 @@ export function plateBounds(image,box){
  const data=g.getImageData(0,0,w,h).data;
  if(!box && data[3]<16 && data[data.length-1]<16)return "transparent";
  const angles=Array.from({length:48},(_,i)=>[Math.cos(i*Math.PI/24),Math.sin(i*Math.PI/24)]);
- let best=box?0:35,match=box;
+ let best=box?0:32,match=box;
+ const light=new Uint8Array(w*h);
+ for(let i=0;i<light.length;i++)light[i]=(data[i*4]+data[i*4+1]+data[i*4+2])/3;
+ const inner=new Int32Array(48),outer=new Int32Array(48);
+ let lastA,lastB;
  function score(x,y,a,b){
-  if(x-a<1||x+a>w-2||y-b<1||y+b>h-2)return;
-  let sum=0,min=Infinity,group=0;
+  if(b<a*.365||b>a*.88||x-a<1||x+a>w-2||y-b<1||y+b>h-2)return;
+  if(a!==lastA||b!==lastB){
+   lastA=a;lastB=b;
+   for(let i=0;i<48;i++){
+    const [u,v]=angles[i];
+    inner[i]=Math.round(u*(a-1.4))+w*Math.round(v*(b-1.4));
+    outer[i]=Math.round(u*(a+1.4))+w*Math.round(v*(b+1.4));
+   }
+  }
+  const base=Math.round(x)+w*Math.round(y);
+  let hits=0;
+  for(let i=0;i<48;i+=6)if(light[base+inner[i]]-light[base+outer[i]]>15)hits++;
+  if(hits<3)return;
+  let continuity=0,arc=0,support=0,positive=0,sum=0,min=Infinity,group=0;
   for(let i=0;i<48;i++){
-   const [u,v]=angles[i];
-   const p=4*(Math.round(x+u*(a-1.4))+w*Math.round(y+v*(b-1.4)));
-   const q=4*(Math.round(x+u*(a+1.4))+w*Math.round(y+v*(b+1.4)));
-   const diff=(data[p]-data[q]+data[p+1]-data[q+1]+data[p+2]-data[q+2])/3;
+   const diff=light[base+inner[i]]-light[base+outer[i]];
+   if(Math.abs(diff)>22)support++;
+   if(diff>22){positive++;arc++}
+   if(i%6===5){
+    if(arc>=4)continuity++;
+    arc=0;
+    if(continuity+(47-i)/6<5)return;
+   }
    group+=Math.min(86,Math.abs(diff))*(diff<0?.62:1);
    if(i%12===11){sum+=group;min=Math.min(min,group);group=0}
   }
-  const value=(sum+min*2)/72;
+  if(support<26||positive<23||continuity<5)return;
+  const value=(sum+min*2)/72 * Math.pow(a*b/1500,.24) * (.65+support/100)*(.46+continuity*.09);
   if(value>best){best=value;match=[(x-a)/w,(y-b)/h,2*a/w,2*b/h]}
  }
  function refine(rect,d){
@@ -31,8 +52,8 @@ export function plateBounds(image,box){
  }
  if(box)refine(box,2);
  else{
-  for(let a=29;a<97;a+=4)for(let b=13;b<=Math.min(a,h*.46);b+=3)
-   for(let x=a+2;x<w-a;x+=4)for(let y=Math.max(b+2,Math.round(h*.25));y<h-b;y+=3)score(x,y,a,b);
+  for(let a=29;a<97;a+=2)for(let b=13;b<=Math.min(a,h*.46);b+=2)
+   for(let x=a+2;x<w-a;x+=2)for(let y=Math.max(b+2,Math.round(h*.25));y<h-b;y+=2)score(x,y,a,b);
   if(match)refine(match,2);
  }
  return match;
@@ -96,4 +117,64 @@ export function localRegion(image,[x,y,w,h]){
  c.width=Math.max(1,Math.round(width*scale));c.height=Math.max(1,Math.round(height*scale));
  c.getContext('2d').drawImage(image,left*image.width,top*image.height,width,height,0,0,c.width,c.height);
  c.uv=[left,top,width/image.width,height/image.height];return c;
+}
+
+// Follow coherent light-to-dark transitions just inside the coarse ellipse.
+export function traceRim(image,[x,y,w,h]){
+ const c=document.createElement('canvas');
+ c.width=640;c.height=Math.max(1,Math.round(640*h*image.height/(w*image.width)));
+ const g=c.getContext('2d');
+ g.drawImage(image,x*image.width,y*image.height,w*image.width,h*image.height,0,0,c.width,c.height);
+ const data=g.getImageData(0,0,c.width,c.height).data;
+ const N=180;
+ const rays=Array.from({length:N},(_,i)=>[Math.cos(i*2*Math.PI/N),Math.sin(i*2*Math.PI/N)]);
+ const radii=rays.map(([u,v])=>{
+  function light(r){
+   const p=4*(Math.floor(320*(1+u*r))+640*Math.floor(c.height/2*(1+v*r)));
+   return (data[p]+data[p+1]+data[p+2])/3;
+  }
+  let best=22,radius=.985;
+  for(let r=.989;r>.893;r-=.004){
+   const score=light(r-.009)-light(r+.009)-260*(1-r);
+   if(score>best){best=score;radius=r-.012}
+  }
+  return radius;
+ });
+ const filtered=rays.map(([u,v],i)=>{
+  const a=Array.from({length:9},(_,j)=>radii[(i+j+N-4)%N]).sort((a,b)=>a-b);
+  const r=(a[1]+a[2]+a[3]+a[4]+a[5])/10;
+  return r;
+ });
+ // Reject a foreground glass only when a continuous bright lip crosses the lower edge.
+ let glass,quality=.78,reflection=false;
+ const H=c.height;
+ for(let rx=72;rx<=144;rx+=8)for(let ry=rx*.5;ry<=rx;ry+=8)
+ for(let cx=rx+30;cx<610-rx;cx+=6)for(let cy=H*.87;cy<H*1.12;cy+=5){
+  let score=0,cool=0;
+  for(let i=-12;i<=12;i++){
+   const dx=i/13,py=Math.round(cy-ry*Math.sqrt(1-dx*dx));
+   if(py<8||py>=H-8)continue;
+   const k=4*(py*640+Math.round(cx+rx*dx));
+   let peak=0;
+   for(let j=-3;j<=3;j++)peak=Math.max(peak,data[k+j*2560+2]);
+   for(let d=6;d<=40&&py+d<H;d+=4){
+    const below=k+d*2560;
+    if(data[below+2]>100&&data[below+2]>data[below]+6){cool++;break}
+   }
+   if(peak>127 && peak-data[k-7*2560+2]>29)score++;
+  }
+  if(cool>=8&&score>=20)reflection=true;
+  if(score/25>quality){quality=score/25;glass={cx,cy,rx,ry}}
+ }
+ return rays.map(([u,v],i)=>{
+  let r=0;
+  for(let j=-5;j<=5;j++)r+=filtered[(i+N+j)%N]*(6-Math.abs(j))/36;
+  if(reflection&&glass&&v>0){
+   const {cx,cy,rx,ry}=glass;
+   for(let t=.04;t<r;t+=.002){
+    if(Math.hypot((640*(.5+u*t)-cx)/(rx+5),(H*(.5+v*t)-cy)/(ry+6))<1){r=t;break}
+   }
+  }
+  return [.5+u*r,.5+v*r];
+ });
 }

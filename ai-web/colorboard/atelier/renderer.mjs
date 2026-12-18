@@ -423,6 +423,11 @@ export const Renderer = (() => {
         const angle=n*Math.PI/24;
         g.drawImage(mask,radius*Math.cos(angle),radius*Math.sin(angle));
       }
+      // Leave an underlap beneath the antialiased outer edge, preserving inner holes.
+      for(let i=width+1;i<outside.length-width-1;i++){
+        if(outside[i-1]||outside[i+1]||outside[i-width]||outside[i+width])data[i*4+3]=0;
+      }
+      m.putImageData(pixels,0,0);
       g.globalCompositeOperation='destination-out';g.drawImage(mask,0,0);
       g.globalCompositeOperation='source-in';g.fillStyle=l.rimColor||(l.supperGold?'#ffba29':'#fffcf2');g.fillRect(0,0,width,height);
       if(['chalk','dots'].includes(l.rimPattern)){
