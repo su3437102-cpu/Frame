@@ -41,7 +41,7 @@ export function platePicker(root,refresh){
  let lead,rect,start;
  const props=new Set(),boxes=new Map(),disabled=new Set();
  const strip=document.createElement('div'),panel=document.createElement('div');
- strip.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin:8px 0';
+ strip.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin:8px 0';
  root.prepend(strip,panel);
  const button=(text,fn)=>{
   const b=document.createElement('button');b.type='button';b.className='button outline';b.textContent=text;b.onclick=fn;
@@ -65,7 +65,7 @@ export function platePicker(root,refresh){
   c.onpointermove=e=>{if(!start)return;const [x,y]=point(e);rect=[Math.min(x,start[0]),Math.min(y,start[1]),Math.abs(x-start[0]),Math.abs(y-start[1])];draw()};
   c.onpointerup=c.onpointercancel=()=>{start=null};
   const finish=()=>{panel.replaceChildren();refresh()};
-  const save=more=>{root.getRootNode().querySelector("#food-mode").value="auto";boxes.set(a,[...(more?boxes.get(a)||[]:[]),plateBounds(a.image,rect)]);disabled.delete(a);finish()};
+  const save=more=>{root.getRootNode().querySelector("#food-mode").checked=false;boxes.set(a,[...(more?boxes.get(a)||[]:[]),plateBounds(a.image,rect)]);disabled.delete(a);finish()};
   const use=button('一键抠整盘',()=>save(false)),add=button('追加一盘',()=>save(true));
   use.className='button primary';
   const row=document.createElement('div');row.style.cssText='display:flex;gap:5px;margin:6px 0';
@@ -76,14 +76,14 @@ export function platePicker(root,refresh){
   strip.replaceChildren();panel.replaceChildren();
   const dishes=all.slice(all.length>1?1:0);
   if(!dishes.includes(lead)||disabled.has(lead))lead=dishes.find(a=>!disabled.has(a));
-  props.delete(lead);if(kit)return dishes;
+  props.delete(lead);
   for(const a of all){
-   const bg=!dishes.includes(a),off=disabled.has(a),cell=document.createElement('div');
-   const b=button(bg?'背景':off?'已停用':a===lead?'主菜':props.has(a)?'杯具 / 餐具':'配菜',()=>{if(!bg){props.delete(a);lead=a;disabled.delete(a);refresh()}});
-   b.style.height='auto';if(bg||a===lead)b.style.borderColor='#edb86e';
+   const bg=!dishes.includes(a),off=disabled.has(a),cell=document.createElement('div');cell.style.minWidth='0';
+   const b=button(bg?'背景':kit?(a===all[2]?'主图':'副图'):off?'未使用':a===lead?'主图':props.has(a)?'副图 · 杯具':'副图',()=>{if(!kit&&!bg){props.delete(a);lead=a;disabled.delete(a);refresh()}});
+   b.disabled=!!kit||bg;b.style.display='block';b.style.height='auto';if(bg||a===lead)b.style.borderColor='#edb86e';
    const im=document.createElement('img');im.src=a.src;im.alt=a.name;im.style.cssText='display:block;width:100%;height:68px;object-fit:cover;margin-bottom:4px';
    b.prepend(im);cell.append(b);
-   if(!bg){
+   if(!bg&&!kit){
     if(a!==lead&&!off)cell.append(button(props.has(a)?'改为配菜':'设为杯具 / 餐具',()=>{if(props.has(a))props.delete(a);else props.add(a);refresh()}));
     if(!props.has(a))cell.append(button('框选抠图'+(boxes.has(a)?' · '+boxes.get(a).length:''),()=>edit(a)));
     if(all.length>1)cell.append(button('设为背景',()=>{disabled.delete(all[0]);choose(a)}));
@@ -91,6 +91,6 @@ export function platePicker(root,refresh){
    }
    strip.append(cell);
   }
-  return lead?[lead,...dishes.filter(a=>a!==lead&&!disabled.has(a))]:[];
+  if(kit)return dishes;return lead?[lead,...dishes.filter(a=>a!==lead&&!disabled.has(a))]:[];
  }};
 }

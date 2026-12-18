@@ -2070,7 +2070,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const next=nextLayoutSeed(layoutSeed,recentLayouts,n);
     recentLayouts=[...recentLayouts.slice(-2),layoutSeed%6];
     layoutSeed=next;
-    previewSolo();
+    previewSolo(true);
   };
   function cityThumb(source,uv){
     const canvas=document.createElement('canvas');
@@ -2140,14 +2140,31 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
   $( 'food-mode' ).onchange=()=>{resetLayout(false);previewSolo()};
   const plates=platePicker($('food-kit'),previewSolo);
+  const used=document.createElement('div');
+  used.style.cssText='display:flex;gap:6px;overflow-x:auto';
+  picker.parentElement.after(used);
+  function showSources(list){
+    used.replaceChildren();
+    for(const a of new Set(list.filter(Boolean))){
+      const b=document.createElement('button'),img=document.createElement('img');
+      b.type='button';b.className='button outline';b.style.cssText='height:auto;flex:none;padding:4px';
+      img.src=a.src;img.alt=a.name;img.style.cssText='width:60px;height:48px;object-fit:cover;display:block';
+      b.append(img,a===list[0]?'主图':'副图');
+      b.onclick=()=>{picker.value=a.id;manualLead=true;previewSolo()};
+      used.append(b);
+    }
+  }
   const detected=new WeakMap();
-  async function previewSolo(){
-    soloReset(theme.key==='city'?'正在选取街景细节…':picker.value?'正在本机提取主体…':'正在载入样片…');
+  async function previewSolo(keep=false){
+    if(keep===true&&!proof.hidden){job?.abort();soloScene=null;applySolo.disabled=true;}else
+      soloReset(theme.key==='city'?'正在选取街景细节…':picker.value?'正在本机提取主体…':'正在载入样片…');
     const task=job=new AbortController();
     const cancel=AbortSignal.any([signal,task.signal]);
     const selected=theme;
     const food=selected.key==='food';
     $('food-kit').hidden=!food;
+    picker.parentElement.firstChild.textContent=food?'背景 / 示例':'主照片';
+    if(food)used.replaceChildren();
     const original=images.get(picker.value);
     const city=selected===cityTheme||selected===ridge;
     $('city-kit').hidden=selected!==cityTheme;
@@ -2161,9 +2178,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       let source=images.get(selected.sample);
       if(food){
         const all=original?[original,...photosForSolo().filter(a=>a!==original)]:[];
-        const mode=$('food-mode').value,bbq=mode==='bbq'&&original;
+        const eligible=all.length===3&&all[1].image.width===1707&&all[1].image.height===1280&&all[2].image.width===1280&&all[2].image.height===1707;
+        $('bbq-option').hidden=!eligible;
+        const bbq=eligible&&$('food-mode').checked;
         const chosen=plates.render(all,a=>{picker.value=a.id;manualLead=true;previewSolo()},bbq);
-        if(bbq&&(all.length!==3||all[1].image.width!==1707||all[1].image.height!==1280||all[2].image.width!==1280||all[2].image.height!==1707))return soloReset('请按顺序导入专用三张原片，其他照片请用整盘模式。');
         if(all.length>5)return soloReset('整盘模板支持 1–5 张，请重新导入。');
         const cup='journal-stock-solo-cup.webp';
         await loadAssets(['city-street',cup]);
@@ -2171,7 +2189,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         if(original){
           items=chosen;
           if(!items.length)return soloReset('请启用至少一张餐盘照片。');
-          if(mode==='auto'){
+          if(!bbq){
             const engine=createCutoutEngine(cancel),parts=[];
             for(const a of items){
               const prop=plates.props.has(a);
@@ -2186,7 +2204,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
               if(!prop&&uv){parts.push({...a,plateUV:uv});continue}
               let part=extracted.get(a);
               if(!part){
-                const [p]=await engine.extract(a.image);
+                let p;
+                try{[p]=await engine.extract(a.image)}catch{cancel.throwIfAborted()}
+                if(!p?.blob){parts.push({...a,fullFrame:true});continue}
                 cancel.throwIfAborted();
                 part=await prepareMaterial({id:nextMaterialId('solo-matte-'),kind:'cutout',blob:p.blob,name:'餐盘 · '+a.name});
                 extracted.set(a,part);
@@ -2198,14 +2218,13 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         }
         if(items.length>4)return soloReset('最多四盘，请停用一张配菜或重新框选。');
         const plan=supper(original||images.get('city-street'),items,layoutSeed,bbq);
-        if(mode==='oval'&&original)for(const l of plan.art.slice(2))if(l.kind==='photo')Object.assign(l,{mask:'circle',fit:'cover'});
         await loadArtworkFonts(plan.art);
         cancel.throwIfAborted();
         const scene=smartScene(plan);
         Renderer.paint(proof,scene,images,{ratio:.6});
         soloScene={scene,original,support:all.slice(1)};
         proof.hidden=applySolo.disabled=nextSolo.disabled=false;
-        $('solo-status').textContent=bbq?'烤肉店 · 整盘、杯子、托盘分层':original?'检查盘沿是否完整，可切换椭圆餐盘。':'食物手记 · 导入环境照与餐盘照';
+        $('solo-status').textContent=items.some(a=>a.fullFrame)?'未识别的照片保留原框，可框选抠图':bbq?'烤肉店 · 整盘、杯子、托盘分层':original?'自动抠图完成 · 点击副图可设为主图':'食物手记 · 导入环境照与餐盘照';
         return;
       }
       if(city)source=original||source;
@@ -2231,6 +2250,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const scene=smartScene(plan);
       Renderer.paint(proof,scene,images,{ratio:.6});
       soloScene={scene,original,kit,support:support.filter(a=>a.uploaded)};
+      const refs=new Set(plan.art.map(l=>l.asset));
+      showSources(original?[original,...(kit||support).filter(a=>a.uploaded&&refs.has(a.id))]:[]);
       const count=support.length?"1 张主图 · "+support.length+" 张辅助图 · ":"";
       proof.hidden=applySolo.disabled=nextSolo.disabled=false;
       if(city){
@@ -2240,7 +2261,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       }
       $('solo-status').textContent=original?count+'取面积最大的前景，请检查轮廓后套用。':'内置样片 · 可替换为你的照片';
     }catch{
-      if(!cancel.aborted&&food)return soloReset('未能完整提取餐盘，请切换椭圆餐盘。');
+      if(!cancel.aborted&&food)return soloReset('未识别到完整餐盘，请框选抠图或更换照片。');
       if(!cancel.aborted)soloReset(original?'未能提取主体，请换用轮廓清晰的照片或透明 PNG。':'未能载入示例，请重试。');
     }finally{task.abort()}
   }
