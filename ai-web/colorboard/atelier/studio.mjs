@@ -155,7 +155,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     activeTab = tab;
     if (tab === 'compose') {
       void onTemplates();
-      if(ready&&$('solo').open){populateSolo();previewSolo();}
+      if(ready&&$('solo').open)populateSolo();
     }
     for (const name of inspectorTabs) {
       const active = tab === name;
@@ -1695,10 +1695,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function showSmart() {
     const {plans,index} = smartDraft;
     smartDraft.scene = smartScene(plans[index]);
-    Renderer.paint(smartPreview,smartDraft.scene,images,{ratio:.3});
     smartPreview.dataset.rule = plans[index].rule; smartPreview.hidden = false;
     smartNext.disabled = plans.length<2;
     smartApply.disabled = false;
+    if(activeTab==='compose'&&!smartPreview.closest('details').hidden)smartApply.click();
     const message = plans.length===1 ? '当前照片只有一种合格排版。' : '预览 '+(index+1)+' / '+plans.length;
     smartStatus.textContent = smartDraft.fallback ? '主体提取未通过，已按完整照片重新排版。 '+message
       : plans[index].foreground ? '已添加独立主体图层。 '+message : plans[index].art ? (plans[index].name||'素材盘配图')+' · '+message : message;
@@ -1785,9 +1785,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     edit(()=>{
       state = {...state,...structuredClone(scene)};
       selectedId = null;
-      showTab('layers');
     },'已套用智能拼贴。');
-    showStudio();
   });
 
   const localSamples = lilyPhotoLibrary.filter(a=>a.privateSample);
@@ -1824,6 +1822,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('template-guide-text').textContent = recipe
       ? recipe.rule + (packReady()?' 样片已载入。':' 优先使用你的照片，剩余位置由素材盘补齐。') : '';
     $('apply-picked-template').disabled = false;
+    $('apply-picked-template').click();
   }
 
   const templateFilters = $('template-filters');
@@ -1831,7 +1830,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const button = event.target.closest('button[data-filter]');
     if (!button) return;
     const filter = button.dataset.filter;
-    $('solo').hidden=!['all','journal'].includes(filter);
+    smartPreview.closest('details').hidden=filter!=='journal';
+    $('solo').hidden=filter!=='all';
+    if(filter==='all')solo.open=true;
     if($('solo').hidden)$('solo').open=false;
     $('template-choices').hidden=$('apply-picked-template').hidden=filter==='all';
     $('template-choices').dataset.filter = filter;
@@ -1852,7 +1853,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const choice = pickedTemplate;
     if (!choice) return;
     if (!ready) await loaded;
-    if (signal.aborted || pickedTemplate !== choice) return;
+    if (signal.aborted || activeTab!=='compose' || pickedTemplate !== choice) return;
     const ids = state.uploads.filter(id => images.get(id)?.uploaded);
     if (choice.journal) {
       const recipe = styleById.get(choice.id);
@@ -1863,31 +1864,28 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         finishStock(layer,images.get(layer.asset));
       }
       const assets = await loadAssets(layers.map(layer => layer.asset));
-      if (signal.aborted || pickedTemplate !== choice) return;
+      if (signal.aborted || activeTab!=='compose' || pickedTemplate !== choice) return;
       if (assets.some(result => result.status === 'rejected')) {
         notice('部分模板照片未能载入，请重试。');
         return;
       }
       await loadArtworkFonts(layers);
-      if (signal.aborted || pickedTemplate !== choice) return;
+      if (signal.aborted || activeTab!=='compose' || pickedTemplate !== choice) return;
 
 
       edit(() => {
         state = {...state, style:recipe.id, aspect:recipe.aspect, regionCount:1, bg:recipe.background,
           flat:true, layers, example:false, journal:null, montage:null};
         selectedId = null;
-        showTab('layers');
       }, !ids.length ? '已套用素材盘样片。可在图层中替换照片。'
 
         : extra ? '已套用。其余照片保留在素材盘。' : '已套用' + recipe.name + '。');
-      showStudio();
     } else {
       if (!ids.length) {
         notice('请先导入或连入一张照片。');
         return;
       }
       applyDesign(choice.id, false, ids);
-      showTab('layers');
     }
   });
 
@@ -1986,12 +1984,16 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     savedState = JSON.stringify(state);
     render();
     mountStyles();
+    showTab('compose');
+    solo.open=true;
     if (problem) notice(problem);
     else if (results.some(item => item.status === 'rejected')) notice('有素材暂时加载失败，可重试打开这项素材。');
     else notice('');
   })();
 
   const solo=$('solo'), picker=$('solo-source'), proof=$('solo-preview'), applySolo=$('solo-apply');
+  for(const el of [proof,applySolo,smartPreview,smartApply,$('apply-picked-template')])el.style.setProperty('display','none','important');
+  smartPreview.closest('details').hidden=true;
   let cityKit,pendingPhotos=[],manualLead=false;
   const ridge={...cityTheme,key:'ridge',name:'山脊断层',sample:'ridge-rail'};
   const photosForSolo=()=>[...new Set([...smartSources(),...pendingPhotos])];
@@ -2251,9 +2253,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         await loadArtworkFonts(plan.art);
         cancel.throwIfAborted();
         const scene=smartScene(plan);
-        Renderer.paint(proof,scene,images,{ratio:.6});
         soloScene={scene,original,support:all.slice(1)};
         proof.hidden=applySolo.disabled=nextSolo.disabled=false;
+      if(activeTab==='compose'&&solo.open&&!solo.hidden)applySolo.click();
         $('solo-status').textContent=entries.failed?'未识别到主体，保留自动结果，请重新框选':entries.some(e=>e.item.fullFrame)?'未识别的照片保留原框，可框选抠图':bbq?'烤肉店 · 整盘、杯子、托盘分层':original?'原图 → 抠图 · 点缩略图可框选替换':'食物手记 · 导入环境照与餐盘照';
         return;
       }
@@ -2278,12 +2280,12 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       await loadArtworkFonts(plan.art);
       cancel.throwIfAborted();
       const scene=smartScene(plan);
-      Renderer.paint(proof,scene,images,{ratio:.6});
       soloScene={scene,original,kit,support:support.filter(a=>a.uploaded)};
       const refs=new Set(plan.art.map(l=>l.asset));
       showSources(original?[original,...(kit||support).filter(a=>a.uploaded&&refs.has(a.id))]:[]);
       const count=support.length?"1 张主图 · "+support.length+" 张辅助图 · ":"";
       proof.hidden=applySolo.disabled=nextSolo.disabled=false;
+      if(activeTab==='compose'&&solo.open&&!solo.hidden)applySolo.click();
       if(city){
         if(kit){$('solo-status').textContent='富士山 · 山脊、列车、站钟、招牌与海边信号灯';return;}
         $('solo-focus').hidden=false;drawMap(source);
@@ -2314,7 +2316,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if(!signal.aborted&&solo.open){
       populateSolo(localPhoto?.id||smartSources()[0]?.id||'');
       if(!layoutSeed&&picker.value&&!cityKit)resetLayout(true);
-      previewSolo();
     }
   };
   $('ridge-demo').onchange=()=>{manualLead=true;picker.value='';resetLayout(false);previewSolo()};
@@ -2350,9 +2351,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     edit(()=>{
       state={...state,...structuredClone(scene),uploads};
       selectedId=state.layers.find(l=>l.name==='主体 · 全貌')?.id;
-      showTab('layers');
     },'已套用单主体，可分别调整切片、文字和辅助元素。');
-    showStudio();
   };
 
   $('upload').addEventListener('click', openFilePicker);
