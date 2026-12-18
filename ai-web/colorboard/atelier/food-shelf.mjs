@@ -35,17 +35,9 @@ function content(image){
  return c;
 }
 
-export function foodShelf({signal,canvas,prepare,place,detect}){
+export function foodShelf({signal,canvas,prepare,place,detect,bindDrag}){
  const found=new WeakMap();
- let queue=Promise.resolve(),drag,visible;
- const type='application/x-frame-food';
- canvas.addEventListener('dragover',e=>{
-  if(drag&&e.dataTransfer.types.includes(type)){e.preventDefault();e.dataTransfer.dropEffect='copy'}
- });
- canvas.addEventListener('drop',e=>{
-  if(!drag||e.dataTransfer.getData(type)!==drag.id)return;
-  e.preventDefault();e.stopPropagation();place(drag,e);drag=null;
- });
+ let queue=Promise.resolve(),visible;
  function scan(a){
   const record={items:[],pending:true};found.set(a,record);
   queue=queue.then(async()=>{
@@ -95,19 +87,17 @@ export function foodShelf({signal,canvas,prepare,place,detect}){
   section.className='food-extracts';section.style.cssText='grid-column:1/-1;width:100%;min-width:0';
   list.append(section);
   visible=()=>{
-   if(signal.aborted||drag)return;
+   if(signal.aborted)return;
    const title=document.createElement('div'),items=records.flatMap(r=>r.items);
    title.style.cssText='font-size:12px;margin:4px 0 8px';
-   title.textContent='照片提取 · '+items.length+(records.some(r=>r.pending)?'　识别中…':items.length?'　点图添加或拖到画布':'　未找到独立物件');
+   title.textContent='照片提取 · '+items.length+(records.some(r=>r.pending)?'　识别中…':items.length?'　拖到画布添加':'　未找到独立物件');
    const grid=document.createElement('div');
    grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px;margin-bottom:10px';
    for(const asset of items){
     const cell=document.createElement('div'),b=document.createElement('button'),img=document.createElement('img');
-    b.className='material-item';b.type='button';b.draggable=true;b.title='添加 '+asset.name;b.style.width='100%';
+    b.className='material-item';b.type='button';b.draggable=true;b.title='拖到画布添加 '+asset.name;b.style.width='100%';
     img.src=asset.src;img.alt=asset.name;img.draggable=false;b.append(img);
-    b.onclick=()=>place(asset);
-    b.ondragstart=e=>{drag=asset;e.dataTransfer.setData(type,asset.id);e.dataTransfer.effectAllowed='copy'};
-    b.ondragend=()=>{drag=null;visible?.()};
+    bindDrag(b,event=>place(asset,event));
     const replace=document.createElement('button');
     replace.type='button';replace.textContent='替换选中';replace.className='button outline';
     replace.style.cssText='font-size:11px;width:100%;padding:2px;min-height:28px';

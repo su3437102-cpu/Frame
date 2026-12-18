@@ -298,13 +298,14 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }, '已载入可编辑的示例。素材仍保留在素材盘。');
   }
 
-  function addMaterial(asset,stock=false) {
+  function addMaterial(asset,stock=false,point) {
     const shape = Collage.photo(asset, state.regionCount > 1 ? 1200 : 603, 377, 396, 300, {
       rotation: stock?0:-7, mask: stock?'rect':'tear', fit: stock||asset.id==='head'?'contain':'cover',
       ...(stock&&asset.kind==='cutout'?{journalMatte:true,alphaEdge:0}:{})
     });
     edit(() => {
       if(stock)finishStock(shape,asset);
+      if(point)[shape.x,shape.y]=point;
       state.layers.push(shape);
       state.example = false;
       selectedId = shape.id;
@@ -348,7 +349,38 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }
     return detected.get(a);
   }
-  const shelf=foodShelf({signal,canvas,detect,
+  let dropMaterial;
+  const dropPoint=e=>{
+    const [x,y]=canvasPoint(e);
+    return [1200*x/canvas.width,800*y/canvas.height];
+  };
+  canvas.addEventListener('dragover',e=>{
+    if(dropMaterial){e.preventDefault();e.dataTransfer.dropEffect='copy'}
+  });
+  canvas.addEventListener('drop',e=>{
+    if(!dropMaterial)return;
+    e.preventDefault();e.stopPropagation();
+    const add=dropMaterial;dropMaterial=null;add(e);
+  });
+  function bindDrag(button,add){
+    button.draggable=true;button.style.cursor='grab';button.style.touchAction='none';
+    button.querySelectorAll('img').forEach(img=>img.draggable=false);
+    button.ondragstart=e=>{
+      dropMaterial=add;e.dataTransfer.setData('application/x-frame-material','local');e.dataTransfer.effectAllowed='copy';
+    };
+    button.ondragend=()=>{dropMaterial=null};
+    button.onpointerdown=e=>{
+      if(e.pointerType!=='touch'||!e.isPrimary)return;
+      e.preventDefault();button.setPointerCapture(e.pointerId);
+      button.onpointerup=end=>{
+        button.onpointerup=null;
+        if(end.pointerId!==e.pointerId||Math.hypot(end.clientX-e.clientX,end.clientY-e.clientY)<10)return;
+        if(root.getRootNode().elementFromPoint(end.clientX,end.clientY)===canvas)add(end);
+      };
+      button.onpointercancel=()=>{button.onpointerup=null};
+    };
+  }
+  const shelf=foodShelf({signal,canvas,detect,bindDrag,
     prepare:(blob,name)=>prepareMaterial({blob,name,id:nextMaterialId('food-piece-'),kind:'cutout'}),
     place(asset,event,replace){
       const target=replace?currentLayer():null;
@@ -381,8 +413,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       for(const option of auxiliaryPool(plan)){
         const asset=images.get(option.asset);
         if(!asset?.image&&option.windowUV)continue;
-        const b=makeButton('','material-item',()=>updateAux(true,option));
-        b.title='添加辅助 · '+option.name;b.setAttribute('aria-label',b.title);
+        const b=makeButton('','material-item',()=>{});
+        bindDrag(b,e=>updateAux(true,option,dropPoint(e)));b.title='拖入辅助 · '+option.name;b.setAttribute('aria-label',b.title);
         b.append(option.windowUV?cityThumb(asset.image,option.windowUV):imageElement(asset.src));
         list.append(b);
       }
@@ -396,9 +428,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const assets=group==='all'||group==='mine'?state.uploads.map(id=>images.get(id)):[];
     for (const asset of assets) {
       if (!asset) continue;
-      const button = makeButton('', 'material-item', () => addMaterial(asset));
-      button.setAttribute('aria-label', '贴上' + asset.name);
-      button.title = '贴上' + asset.name;
+      const button = makeButton('', 'material-item', ()=>{});
+      bindDrag(button,e=>addMaterial(asset,false,dropPoint(e)));button.setAttribute('aria-label', '拖入' + asset.name);
+      button.title = '拖入' + asset.name;
       button.append(imageElement(asset.preview || asset.src));
       if (!asset.uploaded) {
         list.append(button);
@@ -421,8 +453,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       heading.className='stock-title';heading.textContent=labels[key]+' · '+items.length;
       list.append(heading);
       for(const asset of items){
-        const button=makeButton('', 'material-item stock-item',()=>addMaterial(asset,key!=='other'));
-        button.setAttribute('aria-label','贴上'+asset.name);
+        const button=makeButton('', 'material-item stock-item',()=>{});
+        bindDrag(button,e=>addMaterial(asset,key!=='other',dropPoint(e)));button.setAttribute('aria-label','拖入'+asset.name);
         if(key!=='other')button.dataset.stock=asset.id;
         button.title=asset.name;
         button.append(imageElement(asset.preview||asset.src));
@@ -2118,7 +2150,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if(plan.theme==='city')return [...plan.details,...plan.extras].map((windowUV,i)=>({asset:plan.source,windowUV,name:(i<3?'街景取样':'局部放大')+' 0'+(1+i%3)}));
     return (pools[plan.theme]||[]).map(file=>({asset:'journal-stock-'+file,name:images.get('journal-stock-'+file).name}));
   }
-  async function updateAux(add,pick){
+  async function updateAux(add,pick,point){
     const plan=state.journalPlan;
     if(plan?.rule!=='single-subject'||state.style!==smartDesign.id)return;
     const items=state.layers.filter(l=>l.soloAux);
@@ -2137,13 +2169,13 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const replacing=!add&&old&&state.layers.includes(old);
     const slots=city?[[177,166],[1017,589],[1005,145],[195,590]]:[[196,617],[1013,342],[204,141],[1010,130]];
     const free=slots.filter(([x,y])=>items.every(i=>Math.hypot(i.x-x,2*(i.y-y))>159));
-    if(!replacing&&!free.length)return notice('辅助位置已满，请先替换或移除一个。');
+    if(!point&&!replacing&&!free.length)return notice('辅助位置已满，请先替换或移除一个。');
     edit(()=>{
       if(replacing){
         Object.assign(old,{asset:chosen.asset,name:layer.name,mask:layer.mask,windowUV:chosen.windowUV,fit:layer.fit,tone:'original'});
         selectedId=old.id;
       }else{
-        [layer.x,layer.y]=randomItem(free);state.layers.push(layer);selectedId=layer.id;
+        [layer.x,layer.y]=point||randomItem(free);state.layers.push(layer);selectedId=layer.id;
       }
       showTab('layers');
     },replacing?'已替换辅助元素。':'已添加独立辅助图层。');
