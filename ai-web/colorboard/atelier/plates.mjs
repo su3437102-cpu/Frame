@@ -38,17 +38,17 @@ export function plateBounds(image,box){
  return match;
 }
 export function platePicker(root,refresh){
- let lead,rect,start;
- const props=new Set(),boxes=new Map(),disabled=new Set();
+ let rect,start;
+ const boxes=new WeakMap();
  const strip=document.createElement('div'),panel=document.createElement('div');
- strip.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin:8px 0';
+ strip.style.cssText='display:flex;gap:6px;overflow:auto;margin:8px 0';
  root.prepend(strip,panel);
  const button=(text,fn)=>{
   const b=document.createElement('button');b.type='button';b.className='button outline';b.textContent=text;b.onclick=fn;
   b.style.cssText='min-height:32px;width:100%;padding:4px;font-size:12px;white-space:normal';return b;
  };
- function edit(a){
-  rect=boxes.get(a)?.[0];start=null;
+ function edit(a,key){
+  rect=boxes.get(a)?.[key]?.uv;start=null;
   const c=document.createElement('canvas'),g=c.getContext('2d');
   c.width=600;c.height=Math.round(600*a.image.height/a.image.width);
   c.style.cssText='display:block;width:auto;max-width:100%;max-height:48vh;margin:auto;cursor:crosshair;touch-action:none';
@@ -57,40 +57,43 @@ export function platePicker(root,refresh){
    g.drawImage(a.image,0,0,c.width,c.height);
    if(rect){
     const [x,y,w,h]=rect.map((n,i)=>n*(i%2?c.height:c.width));
-    g.strokeStyle='#ffcd78';g.lineWidth=4;g.strokeRect(x,y,w,h);g.beginPath();g.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,7);g.stroke();
+    g.strokeStyle='#ffcd78';g.lineWidth=4;g.strokeRect(x,y,w,h);
    }
-   use.disabled=!rect||rect[2]<.05||rect[3]<.035;add.disabled=use.disabled;
+   use.disabled=!rect||rect[2]<.05||rect[3]<.035;
   }
   c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);start=point(e)};
   c.onpointermove=e=>{if(!start)return;const [x,y]=point(e);rect=[Math.min(x,start[0]),Math.min(y,start[1]),Math.abs(x-start[0]),Math.abs(y-start[1])];draw()};
   c.onpointerup=c.onpointercancel=()=>{start=null};
-  const finish=()=>{panel.replaceChildren();refresh()};
-  const save=more=>{root.getRootNode().querySelector("#food-mode").checked=false;boxes.set(a,[...(more?boxes.get(a)||[]:[]),plateBounds(a.image,rect)]);disabled.delete(a);finish()};
-  const use=button('一键抠整盘',()=>save(false)),add=button('追加一盘',()=>save(true));
+  const use=button('自动抠主体',()=>{boxes.set(a,{...boxes.get(a),[key]:{uv:rect}});refresh()});
   use.className='button primary';
-  const row=document.createElement('div');row.style.cssText='display:flex;gap:5px;margin:6px 0';
-  row.append(use,add,button('恢复自动',()=>{boxes.delete(a);finish()}),button('取消',()=>{panel.replaceChildren()}));
-  panel.replaceChildren('沿盘沿外侧拖框，金色椭圆为取景范围',c,row);draw();
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;margin:6px 0';
+  row.append(use,button('恢复自动',()=>{delete (boxes.get(a)||{})[key];refresh()}),button('取消',()=>{panel.replaceChildren()}));
+  panel.replaceChildren('粗框主体，四周留一点空隙',c,row);draw();
  }
- return {boxes,props,render(all,choose,kit){
+ return {boxes,render(entries){
   strip.replaceChildren();panel.replaceChildren();
-  const dishes=all.slice(all.length>1?1:0);
-  if(!dishes.includes(lead)||disabled.has(lead))lead=dishes.find(a=>!disabled.has(a));
-  props.delete(lead);
-  for(const a of all){
-   const bg=!dishes.includes(a),off=disabled.has(a),cell=document.createElement('div');cell.style.minWidth='0';
-   const b=button(bg?'背景':kit?(a===all[2]?'主图':'副图'):off?'未使用':a===lead?'主图':props.has(a)?'副图 · 杯具':'副图',()=>{if(!kit&&!bg){props.delete(a);lead=a;disabled.delete(a);refresh()}});
-   b.disabled=!!kit||bg;b.style.display='block';b.style.height='auto';if(bg||a===lead)b.style.borderColor='#edb86e';
-   const im=document.createElement('img');im.src=a.src;im.alt=a.name;im.style.cssText='display:block;width:100%;height:68px;object-fit:cover;margin-bottom:4px';
-   b.prepend(im);cell.append(b);
-   if(!bg&&!kit){
-    if(a!==lead&&!off)cell.append(button(props.has(a)?'改为配菜':'设为杯具 / 餐具',()=>{if(props.has(a))props.delete(a);else props.add(a);refresh()}));
-    if(!props.has(a))cell.append(button('框选抠图'+(boxes.has(a)?' · '+boxes.get(a).length:''),()=>edit(a)));
-    if(all.length>1)cell.append(button('设为背景',()=>{disabled.delete(all[0]);choose(a)}));
-    if(dishes.length>1)cell.append(button(off?'启用':'停用',()=>{if(off)disabled.delete(a);else disabled.add(a);refresh()}));
-   }
-   strip.append(cell);
+  for(const {a,key,item} of entries){
+   const b=button('',()=>edit(a,key));
+   b.title=a.name;b.setAttribute('aria-label','框选替换 · '+a.name+' '+key);
+   b.style.cssText='display:flex;align-items:center;gap:3px;padding:3px;flex:none;height:54px';
+   const im=document.createElement('img');im.src=a.src;im.alt='';im.style.cssText='width:42px;height:44px;object-fit:cover';b.append(im,'→');
+   const c=document.createElement('canvas');c.width=104;c.height=88;
+   c.style.cssText='width:52px;height:44px';
+   const g=c.getContext('2d'),image=item.image,[x,y,w,h]=item.plateUV||[0,0,1,1];
+   const k=Math.min(104/(image.width*w),88/(image.height*h)),dw=image.width*w*k,dh=image.height*h*k;
+   if(item.plateUV){g.beginPath();g.ellipse(52,44,dw/2,dh/2,0,0,Math.PI*2);g.clip()}
+   g.drawImage(image,x*image.width,y*image.height,w*image.width,h*image.height,52-dw/2,44-dh/2,dw,dh);
+   b.append(c);strip.append(b);
   }
-  if(kit)return dishes;return lead?[lead,...dishes.filter(a=>a!==lead&&!disabled.has(a))]:[];
  }};
+}
+
+export function localRegion(image,[x,y,w,h]){
+ const left=Math.max(0,x-w*.06),top=Math.max(0,y-h*.06);
+ const width=(Math.min(1,x+w*1.06)-left)*image.width;
+ const height=(Math.min(1,y+h*1.06)-top)*image.height;
+ const c=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(width,height));
+ c.width=Math.max(1,Math.round(width*scale));c.height=Math.max(1,Math.round(height*scale));
+ c.getContext('2d').drawImage(image,left*image.width,top*image.height,width,height,0,0,c.width,c.height);
+ c.uv=[left,top,width/image.width,height/image.height];return c;
 }
