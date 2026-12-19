@@ -6,7 +6,7 @@ export const trailPens = new Map([
   ['table-spring',['粉色卷线','#e98194']],
   ['table-chain',['串星','#f7ce63']],
   ['table-comet',['流星尾迹','#f7d269']],
-  ['table-ivory',['白色双线','#fff5df']],
+  ['table-ivory',['手绘双圈','#fffcf2']],
   ['table-gold',['金色双线','#e2ba50']],
   ['table-loop',['跳跃卷线','#f3ce66']],
   ['table-pop',['漫画波线','#fff5df']]
@@ -72,8 +72,8 @@ export function trailGeometry({points,distance:length,style,size}){
       const {x,y,angle}=at(s,step*1.45),c=Math.cos(angle),d=Math.sin(angle);
       const point=(u,v)=>({x:x+c*u-d*v,y:y+d*u+c*v});
       if(double){
-        primary.push(point(0,-size*.44));
-        echo.push(point(0,size*(.42+.32*Math.sin(phase*.41)+.11*Math.sin(phase))));
+        primary.push(point(0,size*(-.22+.29*Math.cos(phase*.27))));
+        echo.push(point(0,size*(.23+.57*Math.sin(phase*.32)+.07*Math.sin(phase))));
       }else if(style==='table-pop'){
         primary.push(point(0,amplitude*(1.1-2.25*Math.abs(Math.sin(phase*.5)))));
       }else{

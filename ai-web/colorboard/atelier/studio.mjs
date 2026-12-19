@@ -1,6 +1,6 @@
 import {foodShelf} from './food-shelf.mjs';
 import {plateBounds,platePicker,localRegion,traceRim} from './plates.mjs';
-import {doubleRims,applyDoubleRim,tableArt,tableSticker,tableNotes,tableNote} from './table-art.mjs';
+import {rimInks,rimStyle,applyDoubleRim,tableArt,tableSticker,tableNotes,tableNote} from './table-art.mjs';
 import {supper} from './supper.mjs';
 import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
 import {cityTheme} from './solo.mjs';
@@ -368,14 +368,14 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
   for(const type of ['dragend','drop','blur'])window.addEventListener(type,endMaterialDrag,{signal});
   window.addEventListener('keydown',e=>{if(e.key==='Escape')endMaterialDrag()},{signal});
-  function dropRim(event,preset){
+  function dropRim(event){
     const [x,y]=canvasPoint(event);
     const layers=state.layers.filter(l=>l.kind==='photo'&&!l.tableAccent&&
       !(state.journalPlan?.rule==='food-journal'&&l.name==='店内环境'));
     const target=Renderer.hitTest(canvas.getContext('2d'),{...state,layers},x,y,images);
     if(!target)return notice('请把双圈拖到照片或抠图上。');
     edit(()=>{
-      applyDoubleRim(target,preset);
+      applyDoubleRim(target);
       selectedId=target.id;
       showTab('layers');
     },'双圈已沿轮廓外扩，可在描边中调整。');
@@ -479,9 +479,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const sampleMaterials = template
       ? [...new Set(state.layers.map(layer => layer.asset))].map(id => images.get(id)).filter(asset => asset && !asset.uploaded)
       : Collage.library.map(asset => images.get(asset.id));
-    const drawings=[...trailPens.keys(),...tableArt.filter(a=>!trailPens.has(a.id)).map(a=>a.id)];
+    const pens=[...trailPens.keys()].filter(id=>id!=='table-gold');
+    const drawings=[...pens,...tableArt.filter(a=>!trailPens.has(a.id)).map(a=>a.id)];
     const groups={accents:drawings.map(id=>images.get(id)),...materialGroups(images)};
-    const stockIds=new Set(Object.values(groups).flat().map(a=>a.id));
+    const stockIds=new Set(['table-gold',...Object.values(groups).flat().map(a=>a.id)]);
     const assets=group==='all'||group==='mine'?state.uploads.map(id=>images.get(id)):[];
     for (const asset of assets) {
       if (!asset) continue;
@@ -522,21 +523,21 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(!items.length || (group!=='all'&&key!==group))continue;
       const accents=key==='accents';
       let grid=accents
-        ?section('lines','线条与文字',trailPens.size+tableNotes.length,group==='accents')
+        ?section('lines','线条与文字',pens.length+tableNotes.length,group==='accents')
         :section(key,labels[key],items.length,group===key);
       for(const [index,asset] of items.entries()){
-        if(accents&&index===trailPens.size){
+        if(accents&&index===pens.length){
           appendNotes(grid);
           grid=section('stickers','手绘贴纸',items.length-index,group==='accents');
         }
         const button=makeButton('', 'material-item stock-item',()=>{});
-        const rim=doubleRims.get(asset.id);
-        bindDrag(button,e=>rim?dropRim(e,rim):addMaterial(asset,key!=='other',dropPoint(e)));
+        const rim=asset.id==='table-ivory';
+        bindDrag(button,e=>rim?dropRim(e):addMaterial(asset,key!=='other',dropPoint(e)));
         button.setAttribute('aria-label','拖入'+asset.name);
         if(key!=='other')button.dataset.stock=asset.id;
         button.title=asset.name;
         if(key==='accents'){
-          button.title=asset.name+(rim?' · 拖到照片描边，点击沿线画':' · 拖入摆放，点击沿线画');
+          button.title=rim?'手绘双圈 · 拖到照片描边，点击沿线画':asset.name+' · 拖入摆放，点击沿线画';
           button.setAttribute('aria-label',button.title);
           button.addEventListener('click',()=>activateMotif(asset));
           button.setAttribute('aria-pressed',String(brushMode&&$('brush-style').value===asset.id));
@@ -641,7 +642,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('add-spark').hidden=!state.layers.some(l=>l.supperGold!=null);
     if(printable){
       $('rimColor').value=current.rimColor||(current.supperGold?'#ffba29':'#fffcf2');
-      $('rimPattern').value=['hand','double-white','double-gold'].includes(current.rimPattern)?current.rimPattern:'plain';
+      $('rimPattern').value=rimStyle(current.rimPattern);
       showPenControls(current.rimPattern);
       const defaults={rimWave:initialWave(current),rimStrength:70,rimTransparency:0};
       for(const id of Object.keys(defaults)){
@@ -1516,7 +1517,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   const penMenu=$('brush-style'), penColor=$('brush-color');
   let ordinaryColor=penColor.value,previousStyle=penMenu.value;
-  for(const [id,[label]] of trailPens)penMenu.add(new Option(label,id));
+  for(const [id,[label]] of trailPens)if(id!=='table-gold')penMenu.add(new Option(label,id));
 
   function syncPenSelection(){
     for(const button of $('material-list').querySelectorAll('[data-stock^="table-"]')){
@@ -2620,7 +2621,23 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     return layer.rimPattern==='hand'?Math.round((layer.rimStrength??70)/2):65;
   }
   function showPenControls(pattern){
-    for(const id of ['rimWave','rimStrength'])$(id).parentElement.hidden=!['hand','double-white','double-gold'].includes(pattern);
+    for(const id of ['rimWave','rimStrength'])$(id).parentElement.hidden=rimStyle(pattern)==='plain';
+    $('rim-inks').hidden=rimStyle(pattern)!=='double';
+    syncInks();
+  }
+  const inkButtons=root.querySelectorAll('[data-rim-ink]');
+  function syncInks(){
+    for(const b of inkButtons)b.setAttribute('aria-pressed',String($('rimColor').value===rimInks[b.dataset.rimInk]));
+  }
+  for(const b of inkButtons){
+    const color=rimInks[b.dataset.rimInk];
+    b.style.setProperty('--rim-ink',color);
+    b.onclick=()=>{
+      const layer=currentLayer();
+      if(layer?.kind!=='photo'||layer.rimColor===color)return;
+      edit(()=>{layer.rimColor=color});
+      b.focus({preventScroll:true});
+    };
   }
   for(const id of ['rimColor','rimPattern','rimWave','rimStrength','rimTransparency']){
     const el=$(id);
@@ -2629,10 +2646,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       filterEdit??=structuredClone(state);
       if((id==='rimPattern'&&el.value==='hand')||id==='rimStrength')layer.rimWave??=initialWave(layer);
       layer[id]=el.type==='range'?el.valueAsNumber:el.value;
+      if(id==='rimColor')syncInks();
       if(id==='rimPattern'){
-        const preset=[...doubleRims.values()].find(p=>p.rimPattern===el.value);
-        if(preset){
-          applyDoubleRim(layer,preset);
+        if(el.value==='double'){
+          applyDoubleRim(layer);
           $('rimColor').value=layer.rimColor;
           $('stock-edge-value').value=$('stock-edge').value=layer.paperEdge;
           $('rimStrength').value=layer.rimStrength;

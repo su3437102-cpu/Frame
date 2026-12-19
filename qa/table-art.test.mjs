@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {supper} from '../ai-web/colorboard/atelier/supper.mjs';
-import {tableArt,tableNote,tableNotes} from '../ai-web/colorboard/atelier/table-art.mjs';
+import {tableArt,tableNote,tableNotes,applyDoubleRim,rimStyle,rimInks} from '../ai-web/colorboard/atelier/table-art.mjs';
 
 const image=id=>({id,name:id,image:{width:720,height:490}});
 const stock=new Map(tableArt.map(a=>[a.id,a]));
@@ -16,6 +16,17 @@ test('table art is transparent stock with muted pigment, separate from editable 
   }
   for(const n of tableNotes)assert.equal(tableNote(n).kind,'type');
 });
+test('double rim colour is independent of shape, pressure and width',()=>{
+  for(const legacy of ['double-gold','double-white','double'])assert.equal(rimStyle(legacy),'double');
+  const layer={paperEdge:17,rimColor:'#718654',rimStrength:28,rimWave:87,rimTransparency:30};
+  applyDoubleRim(layer);
+  assert.equal(layer.rimColor,'#718654');
+  for(const color of Object.values(rimInks)){
+    applyDoubleRim(layer,color);
+    assert.deepEqual(layer,{paperEdge:17,rimColor:color,rimStrength:28,rimWave:87,rimTransparency:30,rimPattern:'double'});
+  }
+});
+
 test('table settings keep the source sequence and place the backing below all dishes',()=>{
   const patterns=new Set();
   for(let count=1;count<=4;count++)for(let seed=0;seed<60;seed++){
@@ -27,7 +38,8 @@ test('table settings keep the source sequence and place the backing below all di
     assert.equal(art[0].asset,'room');
     const main=art.find(l=>l.name==="主体 · 全貌");
     if([2,4].includes(seed%6)){
-      assert.equal(main.rimPattern,seed%6===2?"double-gold":"double-white");
+      assert.equal(main.rimPattern,'double');
+      assert.equal(main.rimColor,seed%6===2?'#efc34e':'#fffcf2');
       assert(main.paperEdge>0);
       assert(!art.some(l=>["table-gold","table-ivory"].includes(l.asset)));
     }else assert(stock.has(art[2].asset));

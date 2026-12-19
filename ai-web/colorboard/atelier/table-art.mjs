@@ -79,14 +79,17 @@ const sets=[
   ['ivory','salud','toast','pink','orange','blue'],
   ['burst','trio','cutlery','pop','vine','star']
 ];
-export const doubleRims = new Map([
-  ['table-ivory', {rimPattern:'double-white', rimColor:'#fffcf2'}],
-  ['table-gold', {rimPattern:'double-gold', rimColor:'#efc34e'}]
-]);
+export const rimInks={ivory:'#fffcf2',gold:'#efc34e'};
+export function rimStyle(pattern){
+  // Both previously saved colour-specific patterns use the unified control.
+  if(['double','double-white','double-gold'].includes(pattern))return 'double';
+  return pattern==='hand'?'hand':'plain';
+}
 
-export function applyDoubleRim(layer, preset){
-  Object.assign(layer, preset);
-  if(!layer.paperEdge)layer.paperEdge=10;
+export function applyDoubleRim(layer, color){
+  layer.rimPattern='double';
+  layer.rimColor=color||layer.rimColor||(layer.supperGold?rimInks.gold:rimInks.ivory);
+  if(!layer.paperEdge)layer.paperEdge=12;
   layer.rimWave??=55;
   layer.rimStrength??=45;
 }
@@ -107,7 +110,7 @@ export function dressTable(art,seed){
   const {x,y,w,h,deg}=main;
   const rear=[],front=[];
   const stamp=(key,cx,cy,size,angle=0)=>tableSticker(byKey.get(key),cx,cy,size,angle);
-  const rim=doubleRims.get('table-'+back);
+  const rim=rimInks[back];
   if(rim){
     applyDoubleRim(art.at(-1),rim);
     art.at(-1).paperEdge=12;

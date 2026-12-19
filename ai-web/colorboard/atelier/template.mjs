@@ -212,8 +212,16 @@ export function atelierMarkup(assetRoot) {
                   <input id="stock-edge" type="range" min="0" max="24" step="1"><output id="stock-edge-value" for="stock-edge"></output>
                 </label>
                 <div id="rim-tools" hidden>
-                  <label class="color-row">描边颜色<input type="color" id="rimColor"></label>
-                  <label class="color-row">纹样<select id="rimPattern"><option value="plain">实线</option><option value="hand">手绘</option><option value="double-white">白色双圈</option><option value="double-gold">金黄双圈</option></select></label>
+                  <div class="color-row"><label for="rimColor">描边颜色</label>
+                    <div class="rim-palette">
+                      <div id="rim-inks" role="group" aria-label="双圈常用色" hidden>
+                        <button type="button" data-rim-ink="ivory" title="暖白" aria-label="暖白"></button>
+                        <button type="button" data-rim-ink="gold" title="金黄" aria-label="金黄"></button>
+                      </div>
+                      <input type="color" id="rimColor" title="自定义颜色">
+                    </div>
+                  </div>
+                  <label class="color-row">纹样<select id="rimPattern"><option value="plain">实线</option><option value="hand">手绘</option><option value="double">手绘双圈</option></select></label>
                   <label class="color-row" style="display:grid;grid-template-columns:max-content minmax(0,1fr) 4ch">起伏幅度<input style="min-width:0;width:100%" type="range" id="rimWave" min="0" max="100"><output></output></label>
                   <label class="color-row" style="display:grid;grid-template-columns:max-content minmax(0,1fr) 4ch">毛刺强度<input style="min-width:0;width:100%" type="range" id="rimStrength" min="0" max="100"><output></output></label>
                   <label class="color-row" style="display:grid;grid-template-columns:max-content minmax(0,1fr) 4ch">描边透明度<input style="min-width:0;width:100%" type="range" id="rimTransparency" min="0" max="100"><output></output></label>

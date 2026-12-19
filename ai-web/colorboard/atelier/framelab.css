@@ -303,6 +303,28 @@
   padding-block: 0 6px;
   overflow-anchor: none;
 }
+.atelier .rim-palette, .atelier #rim-inks:not([hidden]) { display: flex; align-items: center; gap: 4px; }
+.atelier [data-rim-ink] {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+}
+.atelier [data-rim-ink]::after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background: var(--rim-ink);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0002;
+}
+.atelier [data-rim-ink]:hover { background: var(--sand); }
+.atelier [data-rim-ink][aria-pressed="true"] { border-color: var(--ink); }
+.atelier [data-rim-ink]:focus-visible { outline: 2px solid var(--accent); }
+@media(pointer:coarse) { .atelier [data-rim-ink] { width: 40px; height: 40px; } }
 .atelier .material-fold { min-width: 0; }
 .atelier .material-fold + .material-fold { border-top: 1px solid var(--line); }
 .atelier .material-fold > summary {

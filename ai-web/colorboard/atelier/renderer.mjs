@@ -1,3 +1,4 @@
+import {rimStyle} from './table-art.mjs';
 import {clipSupper} from './supper.mjs';
 import {signal} from './signal.mjs';
 import {printEdge,printVectors} from './print-edge.mjs';
@@ -402,6 +403,29 @@ export const Renderer = (() => {
     const bottom=tooth(u,v+1)*(1-a)+tooth(u+1,v+1)*a;
     return top*(1-b)+bottom*b;
   }
+  // Two passes around the same silhouette. Phase drives hand pressure and
+  // sideways travel only. Actual coverage uses distance to the cutout.
+  function loopInk(dist,x,y,t,span,wave,rough){
+    const drift=.35+.65*wave;
+    const grain=rough*tooth(x,y);
+    const lean=.16*Math.sin(2*t+.7)+.065*Math.cos(3*t-1);
+    const flick=Math.max(0,Math.cos(t+1.1));
+    const sweep=.33*Math.sin(t-1.2)+.18*Math.cos(3*t+.45)+.52*flick**9;
+    const a=span*(.23+drift*lean)+.58*grain;
+    const b=span*(.55+drift*sweep)+.55*rough*tooth(y,x);
+    // The loaded stroke fans out on the left. Each pass lifts at a
+    // different point, leaving tapered ends and short separated fibres.
+    const load=.5-.5*Math.cos(t-.18);
+    const liftA=Math.min(1,14*(1-Math.cos(t+.43)));
+    const liftB=Math.min(1,5*(1-Math.cos(t-1.08)));
+    const wide=(.095+.175*load+.055*Math.sin(t*3+.6))*span*liftA;
+    const fine=(.092+.024*Math.sin(2*t+.24))*span*liftB;
+    const inkA=Math.min(1,Math.max(0,wide+.5+.72*grain-Math.abs(dist-a)))*liftA;
+    const inkB=Math.min(1,Math.max(0,fine+.5+.4*grain-Math.abs(dist-b)))*liftB;
+    const strand=Math.max(0,Math.min(1,span*.023+.5-Math.abs(dist-a-wide-span*.085)));
+    const dry=rough*strand*liftA*Math.max(0,Math.sin(4*t-.6))*(.7+.3*grain);
+    return Math.max(inkA,inkB,dry)*(.965+.035*Math.cos(5*t));
+  }
   const outlines=new WeakMap();
   function drawOutline(ctx,original,l,path,w,h){
     const image=photoWindow(original,l);
@@ -440,7 +464,7 @@ export const Renderer = (() => {
         d[i]=Math.min(d[i-1]+1,d[i-width]+1,d[i-width-1]+diag,d[i-width+1]+diag);
       for(let i=d.length-width-2;i>width;i--)if(d[i])
         d[i]=Math.min(d[i],d[i+1]+1,d[i+width]+1,d[i+width+1]+diag,d[i+width-1]+diag);
-      const double=l.rimPattern==='double-white'||l.rimPattern==='double-gold';
+      const double=rimStyle(l.rimPattern)==='double';
       const hand=l.rimPattern==='hand'||double;
       const rough=hand?Math.min(100,Math.max(0,l.rimStrength??70))/100:0;
       // Old projects used a single strength for both effects.
@@ -448,7 +472,7 @@ export const Renderer = (() => {
       const wave=legacy?rough:hand?Math.min(100,Math.max(0,l.rimWave))/50:0;
       const lift=Math.min(16,Math.min(10,radius*.88,Math.min(w,h,dw,dh)*k*.016)*wave);
       const fibre=Math.min(2.6,radius*.35)*rough;
-      const span=Math.max(5,radius);
+      const span=Math.max(6,1.06*radius+2);
       const reach=double?span*1.5+4:radius*(1+.30*wave)+lift+1.5*fibre+2;
       for(let i=width+1;i<d.length-width-1;i++){
         const boundary=!outside[i]&&(outside[i-1]||outside[i+1]||outside[i-width]||outside[i+width]);
@@ -457,17 +481,12 @@ export const Renderer = (() => {
         if((outside[i]||boundary)&&dist<reach){
           let gap=0,pen=radius,ink=1;
           if(double){
-            // Both strokes follow the same exterior field. The inner stroke
-            // touches the cutout, the second wanders with a narrow clear gap.
-            const x=i%width-pad,y=Math.floor(i/width)-pad;
-            const sway=wave*wobble(x,y,96);
-            const grain=fibre*.4*tooth(x,y);
-            const first=Math.max(1.4,span*(.40+.065*sway)+grain);
-            const second=first+Math.max(1.35,span*(.32+.077*wave*wobble(y,x,71)));
-            gap=dist<=first+.5?0:second;
-            pen=gap?Math.max(1.2,span*(.24-.045*sway)+grain):first;
-            ink=.96+.04*wobble(x,y+53,62);
-          }else if(hand){
+            const x=i%width,y=Math.floor(i/width);
+            const t=Math.atan2(y/height-.5,x/width-.5);
+            data[i*4+3]=255*loopInk(dist,x,y,t,span,wave,rough);
+            continue;
+          }
+          if(hand){
             // Anchor the old noise field to the silhouette, independent of padding.
             const x=i%width-pad+116,y=Math.floor(i/width)-pad+116;
             const drift=.47+.81*wobble(x+36,y,118)+.23*wobble(x,y,42);
