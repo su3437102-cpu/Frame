@@ -2052,7 +2052,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   for(const el of [proof,applySolo,smartPreview,smartApply,$('apply-picked-template')])el.style.setProperty('display','none','important');
   smartPreview.closest('details').hidden=true;
   let cityKit,pendingPhotos=[],manualLead=false;
-  const ridge={...cityTheme,key:'ridge',name:'山脊断层',sample:'ridge-rail'};
   const photosForSolo=()=>[...new Set([...smartSources(),...pendingPhotos])];
   function analysisOf(a){
     if(!streetSources.has(a))streetSources.set(a,inspectStreet(a.image));
@@ -2060,7 +2059,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
   function chooseLead(photos){
     if(!photos.length)return '';
-    if(theme!==ridge&&theme!==cityTheme)return photos[0].id;
+    if(theme!==cityTheme)return photos[0].id;
     return photos.reduce((best,a)=>analysisOf(a).score>analysisOf(best).score?a:best).id;
   }
 
@@ -2224,11 +2223,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     picker.parentElement.hidden=food;
     if(food)used.replaceChildren();
     const original=images.get(picker.value);
-    const city=selected===cityTheme||selected===ridge;
+    const city=selected===cityTheme;
     $('city-kit').hidden=selected!==cityTheme;
-    $('ridge-examples').hidden=selected!==ridge;
+    $('ridge-examples').hidden=!city;
     $('ridge-demo').selectedIndex=original?-1:Math.max(0,$('ridge-demo').selectedIndex);
-    const trio=selected===ridge&&!original&&$('ridge-demo').value==='trio';
+    const trio=city&&!original&&$('ridge-demo').value==='trio';
     const kit=selected===cityTheme&&cityKit?.[2]===original?cityKit:null;
     try{
       await loadAssets([selected.accent,original?.id||selected.sample,...(trio?['ridge-sea','ridge-town']:[])]);
@@ -2333,7 +2332,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(!source?.image||!images.get(selected.accent)?.image)throw Error();
       const aspect=source.image.width/source.image.height;
       const support=trio?['ridge-sea','ridge-town'].map(id=>images.get(id)):original&&!kit?photosForSolo().filter(a=>a!==original):[];
-      const plan=city?cityFragments(source,analysisOf(source),layoutSeed,kit,selected===ridge):soloPlan(selected,source.id,aspect,layoutSeed);
+      const plan=city?cityFragments(source,analysisOf(source),layoutSeed,kit,!kit):soloPlan(selected,source.id,aspect,layoutSeed);
       if(support.length&&!trio)composeDetails(plan,source,support,analysisOf);
       else supportingPhotos(plan,support,analysisOf);
       await loadArtworkFonts(plan.art);
@@ -2348,7 +2347,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(city){
         if(kit){$('solo-status').textContent='富士山 · 山脊、列车、站钟、招牌与海边信号灯';return;}
         $('solo-focus').hidden=false;drawMap(source);
-          $('solo-status').textContent=count+[selected===ridge?'山脊断层':'城市切片','下沿交叠','侧向错落'][layoutSeed%3]+' · 选择取景编号后点原图调整。';return;
+          $('solo-status').textContent=count+[cityTheme.name,'下沿交叠','侧向错落'][layoutSeed%3]+' · 选择取景编号后点原图调整。';return;
       }
       $('solo-status').textContent=original?count+'取面积最大的前景，请检查轮廓后套用。':'内置样片 · 可替换为你的照片';
     }catch{
@@ -2356,7 +2355,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(!cancel.aborted)soloReset(original?'未能提取主体，请换用轮廓清晰的照片或透明 PNG。':'未能载入示例，请重试。');
     }finally{task.abort()}
   }
-  for(const t of [...subjects,cityTheme,ridge]){
+  for(const t of [...subjects,cityTheme]){
     const button=makeButton(t.name,'',()=>{
       theme=t;populateSolo();resetLayout(picker.value&&!cityKit);activePoint=0;
       for(const b of $('solo-themes').children)b.setAttribute('aria-pressed',String(b===button));

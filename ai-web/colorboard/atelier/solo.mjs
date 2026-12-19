@@ -2,7 +2,7 @@ import {Collage} from './artwork.mjs';
 
 const stock=id=>'journal-stock-solo-'+id+'.webp';
 const specimen=id=>'journal-stock-specimen-'+id+'.webp';
-export const cityTheme={key:'city',name:'建筑',title:'CITY',note:'Street signs\npassing light\ncity fragments',tilt:0,sample:'city-street',accent:'city-church'};
+export const cityTheme={key:'city',name:'建筑',title:'CITY',note:'Street signs\npassing light\ncity fragments',tilt:0,sample:'ridge-rail',accent:'city-church'};
 export const subjects=[
   {key:'flower',name:'花朵',title:'BLOOM',sample:specimen('B'),accent:specimen('D'),note:'Petal folds\nsoft light\nlate spring',tilt:-19},
   {key:'cloud',name:'云彩',title:'CLOUD',sample:stock('cloud'),accent:stock('moon'),note:'Water vapour\nwind field\nblue hour',tilt:0},
