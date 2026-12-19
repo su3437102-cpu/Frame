@@ -1,3 +1,4 @@
+import {dressTable} from './table-art.mjs';
 import {Collage} from './artwork.mjs';
 
 // Stencils only for the explicitly selected, ordered restaurant set.
@@ -45,12 +46,9 @@ export function supper(bg,items,seed,kit){
   items.slice(1).forEach((a,i)=>sticker(a,null,(i%2===0)===left?230:670,270+Math.floor(i/2)*196,items.length>3?174:258,items.length>3?192:260,i%2?8:-9,'搭配'));
   sticker(items[0],null,450,items.length>1?666:595,610,525,0,'主体 · 全貌');
  }
- if(seed%3!==2)for(const [x,y,w] of [[133,515,42],[436,388,30],[772,434,38],[196,867,29],[655,944,35]]){
-  const points=Array.from({length:10},(_,i)=>{const t=i*Math.PI/5-1.57,r=i%2?.238:.5;return [.5+r*Math.cos(t),.5+r*Math.sin(t)]});
-  art.push(Collage.paper('星星','#ffda33',...box(x,y,w,w),'polygon',x%31-15,{points,grain:true}));
- }
- const caption=kit?'Yakiniku night.\nOne more bite.':'At the table.\nA little joy.';
+ dressTable(art,seed);
+ const caption=kit?'Yakiniku night.\nAround the grill.':'At the table.\nA little joy.';
  art.push(Collage.label(caption,'#fffaf0',...box(450,1050,650,94),0,{font:'courier-prime'}));
- if(seed%3===2&&items.length!==3)art.push(Collage.label(kit?'# charcoal grill':'# on the menu','#fffaf0',...box(450,475,476,52),-9,{curve:45,font:'courier-prime'}));
- return {theme:'food',rule:'food-journal',version:1,seed,art};
+
+ return {theme:'food',rule:'food-journal',version:2,seed,art};
 }

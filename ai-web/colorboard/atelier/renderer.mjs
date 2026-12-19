@@ -167,12 +167,12 @@ export const Renderer = (() => {
     return crops.get(id);
   }
 
-  function drawPhoto(ctx, image, layer, w, h) {
+  function drawPhoto(ctx, image, layer, w, h, inkFilter) {
     image=photoWindow(image,layer);
     if (!image) return;
     const [dw, dh] = photoDimensions(image, layer, w, h);
     if (!dw || !dh) return;
-    const tone = tones[layer.tone] || 'none';
+    const tone = [inkFilter,tones[layer.tone]].filter(f=>f&&f!=='none').join(' ')||'none';
     const blur = Number.isFinite(layer.blur) ? Math.min(12, Math.max(0,layer.blur)) : 0;
     if (blur) {
       const transform = ctx.getTransform();
@@ -504,7 +504,7 @@ export const Renderer = (() => {
       if(!(layer.kind==='photo' && layer.mask==='rect' && layer.fit==='contain' && (layer.paperEdge||layer.asciiEdge||layer.trail||layer.echo||layer.split)))ctx.clip(path);
       if (layer.kind === 'photo') {
         const image = images.get(layer.asset)?.image;
-        if (image || !layer.placeholder) drawPhoto(ctx, image, layer, w, h);
+        if (image || !layer.placeholder) drawPhoto(ctx, image, layer, w, h, images.get(layer.asset)?.inkFilter);
         else {
           ctx.fillStyle = '#444b41';
           ctx.fillRect(-w/2,-h/2,w,h);

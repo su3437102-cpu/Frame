@@ -1,5 +1,6 @@
 import {foodShelf} from './food-shelf.mjs';
 import {plateBounds,platePicker,localRegion,traceRim} from './plates.mjs';
+import {tableArt,tableSticker,tableNotes,tableNote} from './table-art.mjs';
 import {supper} from './supper.mjs';
 import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
 import {cityTheme} from './solo.mjs';
@@ -36,7 +37,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   const designs = [...Collage.designs, ...CollageTemplates.byId.values(), JournalArt.design, ...lilyTemplates, smartDesign];
   $('template-photo-credits').href = assetRoot + 'lily-real/SOURCES.txt';
   const ridgeStock=['rail','sea','town'].map((key,i)=>({id:'ridge-'+key,file:'ridge-'+key+'.webp',name:['山与列车','海边路口','街角'][i],kind:'source'}));
-  const library = [...ridgeStock,...Collage.library, ...CollageTemplates.library, ...JournalArt.library, ...additions, ...lilyPhotoLibrary.filter(a=>!a.privateSample)];
+  const library = [...tableArt,...ridgeStock,...Collage.library, ...CollageTemplates.library, ...JournalArt.library, ...additions, ...lilyPhotoLibrary.filter(a=>!a.privateSample)];
   const styleById = new Map(designs.map(design => [design.id, design]));
   const images = new Map();
   const history = [];
@@ -299,12 +300,12 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function addMaterial(asset,stock=false,point) {
-    const shape = Collage.photo(asset, state.regionCount > 1 ? 1200 : 603, 377, 396, 300, {
+    const shape = asset.group && asset.id.startsWith("table-") ? tableSticker(asset) : Collage.photo(asset, state.regionCount > 1 ? 1200 : 603, 377, 396, 300, {
       rotation: stock?0:-7, mask: stock?'rect':'tear', fit: stock||asset.id==='head'?'contain':'cover',
       ...(stock&&asset.kind==='cutout'?{journalMatte:true,alphaEdge:0}:{})
     });
     edit(() => {
-      if(stock)finishStock(shape,asset);
+      if(stock&&!shape.tableAccent)finishStock(shape,asset);
       if(point)[shape.x,shape.y]=point;
       state.layers.push(shape);
       state.example = false;
@@ -424,6 +425,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       ? [...new Set(state.layers.map(layer => layer.asset))].map(id => images.get(id)).filter(asset => asset && !asset.uploaded)
       : Collage.library.map(asset => images.get(asset.id));
     const groups=materialGroups(images);
+    const drawings=tableArt.map(a=>images.get(a.id));
+    groups.crayons=drawings.filter(a=>a.group==='crayons');
+    groups.doodles=drawings.filter(a=>a.group==='doodles');
     const stockIds=new Set(Object.values(groups).flat().map(a=>a.id));
     const assets=group==='all'||group==='mine'?state.uploads.map(id=>images.get(id)):[];
     for (const asset of assets) {
@@ -445,7 +449,23 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       wrapper.append(button, remove);
       list.append(wrapper);
     }
-    const labels={props:'抠图道具',paper:'纸张纹理',full:'完整照片',other:'其他素材'};
+    if(group==='all'||group==='tableNotes'){
+      const title=document.createElement('strong');
+      title.className='stock-title';title.textContent='手写标注 · '+tableNotes.length;list.append(title);
+      for(const note of tableNotes){
+        const button=makeButton(note.name,'material-item stock-item',()=>{});
+        button.title='拖入'+note.name;
+        button.setAttribute('aria-label',button.title);
+        bindDrag(button,e=>{
+          const layer=tableNote(note);
+          [layer.x,layer.y]=dropPoint(e);
+          edit(()=>{state.layers.push(layer);selectedId=layer.id;state.example=false;showTab('layers')});
+          void loadArtworkFonts([layer]).then(enqueuePaint);
+        });
+        list.append(button);
+      }
+    }
+    const labels={crayons:'餐桌蜡笔画',doodles:'星光涂鸦',props:'抠图道具',paper:'纸张纹理',full:'完整照片',other:'其他素材'};
     groups.other=sampleMaterials.filter(a=>!stockIds.has(a.id));
     for(const [key,items] of Object.entries(groups)){
       if(!items.length || (group!=='all'&&key!==group))continue;
@@ -457,7 +477,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         bindDrag(button,e=>addMaterial(asset,key!=='other',dropPoint(e)));button.setAttribute('aria-label','拖入'+asset.name);
         if(key!=='other')button.dataset.stock=asset.id;
         button.title=asset.name;
-        button.append(imageElement(asset.preview||asset.src));
+        if(asset.group==='crayons')button.style.background='#f5eedf';
+        if(asset.group==='doodles')button.style.background='#433830';
+        const preview=imageElement(asset.preview||asset.src);
+        if(asset.inkFilter)preview.style.filter=asset.inkFilter;
+        button.append(preview);
         list.append(button);
       }
     }
@@ -504,7 +528,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       item.classList.toggle('is-hidden', layer.hidden);
       item.setAttribute('aria-pressed', String(layer.id === selectedId));
       const asset = images.get(layer.asset);
-      if (asset) item.append(imageElement(asset.src));
+      if (asset) {
+        const icon=imageElement(asset.src);
+        if(asset.inkFilter)icon.style.filter=asset.inkFilter;
+        item.append(icon);
+      }
       else if (layer.color) {
         const color = document.createElement('i');
         color.setAttribute('aria-hidden', 'true');
@@ -2271,9 +2299,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         if(items.length>4)return soloReset('最多四盘，请停用一张配菜或重新框选。');
         const plan=supper(original||images.get('city-street'),items,layoutSeed,bbq);
         const entries=[];
+        await loadAssets(plan.art.filter(l=>l.tableAccent&&l.asset).map(l=>l.asset));
+        cancel.throwIfAborted();
         if(original){
           const engine=createCutoutEngine(cancel);
-          for(const layer of plan.art.slice(2).filter(l=>l.kind==='photo')){
+          for(const layer of plan.art.slice(2).filter(l=>l.kind==='photo'&&!l.tableAccent)){
             const index=items.findIndex(item=>item.id===layer.asset);
             const a=chosen[index],key=layer.supperCut||'auto';
             if(!a)continue;

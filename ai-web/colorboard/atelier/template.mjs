@@ -258,6 +258,7 @@ export function atelierMarkup(assetRoot) {
             <div class="atelier-pane-heading"><h2 id="material-browser-title">素材盘</h2>
               <select id="material-group" aria-label="素材分类">
                 <option value="all">全部素材</option><option value="mine">我的照片</option>
+                <option value="crayons">餐桌蜡笔画</option><option value="doodles">星光涂鸦</option><option value="tableNotes">手写标注</option>
                 <option value="props">抠图道具</option><option value="paper">纸张纹理</option><option value="full">完整照片</option>
               </select></div>
             <div id="solo-extras" hidden>
