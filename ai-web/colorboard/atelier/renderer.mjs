@@ -387,6 +387,21 @@ export const Renderer = (() => {
 
   // Trace exterior transparency after UV crop, subject alpha and frame mask.
   // Enclosed holes and gaps between ASCII glyphs are not sticker edges.
+  // Stable in mask coordinates, including at different export scales.
+  function tooth(x,y){
+    const h=Math.imul(x,0x51e57ac3)^Math.imul(y,0x68bc21eb);
+    const n=Math.imul(h^(h>>>13),0x85ebca6b);
+    return (Math.imul(n^(n>>>16),0xc2b2ae35)>>>0)/2147483648-1;
+  }
+  function wobble(x,y,span){
+    x/=span;y/=span;
+    const u=Math.floor(x),v=Math.floor(y);
+    let a=x-u,b=y-v;
+    a*=a*(3-2*a);b*=b*(3-2*b);
+    const top=tooth(u,v)*(1-a)+tooth(u+1,v)*a;
+    const bottom=tooth(u,v+1)*(1-a)+tooth(u+1,v+1)*a;
+    return top*(1-b)+bottom*b;
+  }
   const outlines=new WeakMap();
   function drawOutline(ctx,original,l,path,w,h){
     const image=photoWindow(original,l);
@@ -414,8 +429,7 @@ export const Renderer = (() => {
         if(p>=width)visit(p-width);
         if(p+width<outside.length)visit(p+width);
       }
-      for(let i=0;i<outside.length;i++)data[i*4+3]=outside[i]?0:255;
-      m.putImageData(pixels,0,0);
+
       const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
       const g=canvas.getContext('2d');
       const radius=Math.max(1,Math.min(w,h,dw,dh)*k*Math.min(24,l.paperEdge)/300);
@@ -426,21 +440,29 @@ export const Renderer = (() => {
         d[i]=Math.min(d[i-1]+1,d[i-width]+1,d[i-width-1]+diag,d[i-width+1]+diag);
       for(let i=d.length-width-2;i>width;i--)if(d[i])
         d[i]=Math.min(d[i],d[i+1]+1,d[i+width]+1,d[i+width+1]+diag,d[i+width-1]+diag);
-      const strength=l.rimPattern==='hand'?(l.rimStrength??70)/100:0;
-      // Fixed local coordinates keep the pen pressure and fibres stable across repaints.
+      const strength=l.rimPattern==='hand'?Math.min(100,Math.max(0,l.rimStrength??70))/100:0;
+      // A loose pass of the pen moves both edges. Keep the clearance bounded
+      // independently of pressure, even for a broad stroke or a small cutout.
+      const lift=Math.min(10,radius*.88,Math.min(w,h,dw,dh)*k*.016)*strength;
+      const fibre=Math.min(2.6,radius*.35)*strength;
+      const reach=radius*1.3+lift+fibre+2;
       for(let i=width+1;i<d.length-width-1;i++){
         const boundary=!outside[i]&&(outside[i-1]||outside[i+1]||outside[i-width]||outside[i+width]);
-        let a=boundary?1:0;
-        if(outside[i]&&d[i]<radius*1.5+3){
-          let r=radius;
+        const dist=d[i];
+        let a=0;
+        if((outside[i]||boundary)&&dist<reach){
+          let gap=0,pen=radius;
           if(strength){
             const x=i%width,y=Math.floor(i/width);
-            const seed=Math.imul(i^(i>>>13),0x85ebca6b);
-            const grain=(Math.imul(seed^(seed>>>16),0xc2b2ae35)>>>0)/4294967296-.5;
-            const wave=.13*Math.sin(x*.055+y*.041)+.10*Math.sin(y*.089-x*.062)+.055*Math.sin(x*.24+y*.32);
-            r+=strength*(radius*wave+grain*Math.min(radius*.95,8));
+            const drift=.47+.81*wobble(x+36,y,118)+.23*wobble(x,y,42);
+            const pressure=.24*wobble(x,y+29,64)+.06*wobble(x+12,y,16);
+            const grain=tooth(x,y);
+            gap=lift*Math.max(0,Math.min(1,drift))+.46*fibre*grain;
+            pen=Math.max(1,radius*(1+strength*pressure)+fibre*(tooth(y,x)-.3*grain));
           }
-          a=Math.min(1,Math.max(0,r+.5-d[i]));
+          const inner=Math.min(1,Math.max(0,dist+1-gap));
+          const outer=Math.min(1,Math.max(0,pen+gap+.5-dist));
+          a=inner*outer;
         }
         data[i*4+3]=255*a;
       }
