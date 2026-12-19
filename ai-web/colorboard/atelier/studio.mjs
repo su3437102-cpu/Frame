@@ -549,9 +549,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if(printable){
       $('rimColor').value=current.rimColor||(current.supperGold?'#ffba29':'#fffcf2');
       $('rimPattern').value=current.rimPattern==='hand'?'hand':'plain';
-      $('rimStrength').parentElement.hidden=current.rimPattern!=='hand';
-      for(const id of ['rimStrength','rimTransparency']){
-        $(id).value=current[id]??(id==='rimStrength'?70:0);
+      showPenControls(current.rimPattern);
+      const defaults={rimWave:initialWave(current),rimStrength:70,rimTransparency:0};
+      for(const id of Object.keys(defaults)){
+        $(id).value=current[id]??defaults[id];
         $(id).nextElementSibling.value=$(id).value+'%';
       }
       $('stock-edge-value').value=$('stock-edge').value=current.paperEdge||0;
@@ -2479,13 +2480,25 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const layer=Collage.paper('星星','#ffda33',600,400,64,64,'polygon',10,{points,grain:true});
     state.layers.push(layer);selectedId=layer.id;
   });
-  for(const id of ['rimColor','rimPattern','rimStrength','rimTransparency']){
+  // Preserve the old coupled setting when editing an existing hand-drawn layer.
+  function initialWave(layer){
+    return layer.rimPattern==='hand'?Math.round((layer.rimStrength??70)/2):65;
+  }
+  function showPenControls(pattern){
+    for(const id of ['rimWave','rimStrength'])$(id).parentElement.hidden=pattern!=='hand';
+  }
+  for(const id of ['rimColor','rimPattern','rimWave','rimStrength','rimTransparency']){
     const el=$(id);
     el.oninput=()=>{
       const layer=currentLayer();if(layer?.kind!=='photo')return;
       filterEdit??=structuredClone(state);
+      if((id==='rimPattern'&&el.value==='hand')||id==='rimStrength')layer.rimWave??=initialWave(layer);
       layer[id]=el.type==='range'?el.valueAsNumber:el.value;
-      if(id==='rimPattern')$('rimStrength').parentElement.hidden=el.value!=='hand';
+      if(id==='rimPattern'){
+        showPenControls(el.value);
+        $('rimWave').value=layer.rimWave??initialWave(layer);
+        $('rimWave').nextElementSibling.value=$('rimWave').value+'%';
+      }
       if(el.type==='range')el.nextElementSibling.value=el.value+'%';
       enqueuePaint();
     };

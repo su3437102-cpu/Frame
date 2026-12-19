@@ -405,10 +405,10 @@ export const Renderer = (() => {
   const outlines=new WeakMap();
   function drawOutline(ctx,original,l,path,w,h){
     const image=photoWindow(original,l);
-    const key=JSON.stringify([w,h,l.fit,l.mask,l.points,l.focusX,l.focusY,l.paperEdge,l.supperGold,l.rimColor,l.rimPattern,l.rimStrength,alphaEdge(l)]);
+    const key=JSON.stringify([w,h,l.fit,l.mask,l.points,l.focusX,l.focusY,l.paperEdge,l.supperGold,l.rimColor,l.rimPattern,l.rimWave,l.rimStrength,alphaEdge(l)]);
     let rim=outlines.get(image);
     if(rim?.key!==key){
-      const k=900/Math.max(w,h),pad=116;
+      const k=900/Math.max(w,h),pad=140;
       const width=Math.ceil(w*k)+2*pad,height=Math.ceil(h*k)+2*pad;
       const mask=document.createElement('canvas');mask.width=width;mask.height=height;
       const m=mask.getContext('2d');
@@ -440,29 +440,34 @@ export const Renderer = (() => {
         d[i]=Math.min(d[i-1]+1,d[i-width]+1,d[i-width-1]+diag,d[i-width+1]+diag);
       for(let i=d.length-width-2;i>width;i--)if(d[i])
         d[i]=Math.min(d[i],d[i+1]+1,d[i+width]+1,d[i+width+1]+diag,d[i+width-1]+diag);
-      const strength=l.rimPattern==='hand'?Math.min(100,Math.max(0,l.rimStrength??70))/100:0;
-      // A loose pass of the pen moves both edges. Keep the clearance bounded
-      // independently of pressure, even for a broad stroke or a small cutout.
-      const lift=Math.min(10,radius*.88,Math.min(w,h,dw,dh)*k*.016)*strength;
-      const fibre=Math.min(2.6,radius*.35)*strength;
-      const reach=radius*1.3+lift+fibre+2;
+      const hand=l.rimPattern==='hand';
+      const rough=hand?Math.min(100,Math.max(0,l.rimStrength??70))/100:0;
+      // Old projects used a single strength for both effects.
+      const legacy=hand&&l.rimWave==null;
+      const wave=legacy?rough:hand?Math.min(100,Math.max(0,l.rimWave))/50:0;
+      const lift=Math.min(16,Math.min(10,radius*.88,Math.min(w,h,dw,dh)*k*.016)*wave);
+      const fibre=Math.min(2.6,radius*.35)*rough;
+      const reach=radius*(1+.30*wave)+lift+1.5*fibre+2;
       for(let i=width+1;i<d.length-width-1;i++){
         const boundary=!outside[i]&&(outside[i-1]||outside[i+1]||outside[i-width]||outside[i+width]);
         const dist=d[i];
         let a=0;
         if((outside[i]||boundary)&&dist<reach){
-          let gap=0,pen=radius;
-          if(strength){
-            const x=i%width,y=Math.floor(i/width);
+          let gap=0,pen=radius,ink=1;
+          if(hand){
+            // Anchor the old noise field to the silhouette, independent of padding.
+            const x=i%width-pad+116,y=Math.floor(i/width)-pad+116;
             const drift=.47+.81*wobble(x+36,y,118)+.23*wobble(x,y,42);
             const pressure=.24*wobble(x,y+29,64)+.06*wobble(x+12,y,16);
             const grain=tooth(x,y);
             gap=lift*Math.max(0,Math.min(1,drift))+.46*fibre*grain;
-            pen=Math.max(1,radius*(1+strength*pressure)+fibre*(tooth(y,x)-.3*grain));
+            pen=Math.max(1,radius*(1+wave*pressure)+fibre*(tooth(y,x)-.3*grain));
+            // Slow pressure variation, at most 10% lighter, stable through redraws.
+            if(!legacy)ink=.95+.05*wobble(x+31,y-47,75);
           }
           const inner=Math.min(1,Math.max(0,dist+1-gap));
           const outer=Math.min(1,Math.max(0,pen+gap+.5-dist));
-          a=inner*outer;
+          a=inner*outer*ink;
         }
         data[i*4+3]=255*a;
       }
