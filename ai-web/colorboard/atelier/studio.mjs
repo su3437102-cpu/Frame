@@ -548,7 +548,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('add-spark').hidden=!state.layers.some(l=>l.supperGold!=null);
     if(printable){
       $('rimColor').value=current.rimColor||(current.supperGold?'#ffba29':'#fffcf2');
-      $('rimPattern').value=current.rimPattern||'plain';
+      $('rimPattern').value=current.rimPattern==='hand'?'hand':'plain';
+      $('rimStrength').parentElement.hidden=current.rimPattern!=='hand';
       for(const id of ['rimStrength','rimTransparency']){
         $(id).value=current[id]??(id==='rimStrength'?70:0);
         $(id).nextElementSibling.value=$(id).value+'%';
@@ -2484,6 +2485,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const layer=currentLayer();if(layer?.kind!=='photo')return;
       filterEdit??=structuredClone(state);
       layer[id]=el.type==='range'?el.valueAsNumber:el.value;
+      if(id==='rimPattern')$('rimStrength').parentElement.hidden=el.value!=='hand';
       if(el.type==='range')el.nextElementSibling.value=el.value+'%';
       enqueuePaint();
     };

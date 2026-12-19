@@ -16,7 +16,7 @@ export function supper(bg,items,seed,kit){
  function sticker(a,key,x,y,width,height,rotation,name){
   const cut=cuts[key],r=cut?cut[2]/cut[3]:a.image.width/a.image.height*(a.plateUV?a.plateUV[2]/a.plateUV[3]:1);
   const w=Math.min(width,height*r);
-  const layer=Collage.photo(a,...box(x,y,w,w/r),{name:a.prop?'杯具 / 餐具':name,rotation,fit:'contain',paperEdge:gold?5:8,supperGold:gold,
+  const layer=Collage.photo(a,...box(x,y,w,w/r),{name:a.prop?'杯具 / 餐具':name,rotation,fit:'contain',rimPattern:'hand',rimStrength:75,paperEdge:gold?5:8,supperGold:gold,
    ...(cut?{supperCut:key,windowUV:cut.slice(0,4).map((v,i)=>v/(i%2?a.image.height:a.image.width))}:{} )});
   if(a.plateUV)Object.assign(layer,{mask:"circle",fit:"cover",windowUV:a.plateUV});
   art.push(layer);

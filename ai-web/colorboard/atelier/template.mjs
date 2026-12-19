@@ -209,11 +209,11 @@ export function atelierMarkup(assetRoot) {
                 </div>
                 <button id="layer-replace" class="button outline compact layer-replace" type="button" hidden><svg aria-hidden="true"><use href="#i-image"/></svg>替换图片</button>
                 <label id="stock-edge-row" class="color-row" hidden>描边宽度
-                  <input id="stock-edge" type="range" min="0" max="12" step="1"><output id="stock-edge-value" for="stock-edge"></output>
+                  <input id="stock-edge" type="range" min="0" max="24" step="1"><output id="stock-edge-value" for="stock-edge"></output>
                 </label>
                 <div id="rim-tools" hidden>
                   <label class="color-row">描边颜色<input type="color" id="rimColor"></label>
-                  <label class="color-row">纹样<select id="rimPattern"><option value="plain">实线</option><option value="chalk">粉笔</option><option value="dots">网点</option></select></label>
+                  <label class="color-row">纹样<select id="rimPattern"><option value="plain">实线</option><option value="hand">手绘</option></select></label>
                   <label class="color-row" style="display:grid;grid-template-columns:max-content minmax(0,1fr) 4ch">纹样强度<input style="min-width:0;width:100%" type="range" id="rimStrength" min="0" max="100"><output></output></label>
                   <label class="color-row" style="display:grid;grid-template-columns:max-content minmax(0,1fr) 4ch">描边透明度<input style="min-width:0;width:100%" type="range" id="rimTransparency" min="0" max="100"><output></output></label>
                 </div>

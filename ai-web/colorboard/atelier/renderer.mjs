@@ -393,7 +393,7 @@ export const Renderer = (() => {
     const key=JSON.stringify([w,h,l.fit,l.mask,l.points,l.focusX,l.focusY,l.paperEdge,l.supperGold,l.rimColor,l.rimPattern,l.rimStrength,alphaEdge(l)]);
     let rim=outlines.get(image);
     if(rim?.key!==key){
-      const k=900/Math.max(w,h),pad=42;
+      const k=900/Math.max(w,h),pad=116;
       const width=Math.ceil(w*k)+2*pad,height=Math.ceil(h*k)+2*pad;
       const mask=document.createElement('canvas');mask.width=width;mask.height=height;
       const m=mask.getContext('2d');
@@ -418,28 +418,34 @@ export const Renderer = (() => {
       m.putImageData(pixels,0,0);
       const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
       const g=canvas.getContext('2d');
-      const radius=Math.max(1,Math.min(w,h,dw,dh)*k*Math.min(12,l.paperEdge)/300);
-      for(let n=0;n<48;n++){
-        const angle=n*Math.PI/24;
-        g.drawImage(mask,radius*Math.cos(angle),radius*Math.sin(angle));
-      }
-      // Leave an underlap beneath the antialiased outer edge, preserving inner holes.
-      for(let i=width+1;i<outside.length-width-1;i++){
-        if(outside[i-1]||outside[i+1]||outside[i-width]||outside[i+width])data[i*4+3]=0;
-      }
-      m.putImageData(pixels,0,0);
-      g.globalCompositeOperation='destination-out';g.drawImage(mask,0,0);
-      g.globalCompositeOperation='source-in';g.fillStyle=l.rimColor||(l.supperGold?'#ffba29':'#fffcf2');g.fillRect(0,0,width,height);
-      if(['chalk','dots'].includes(l.rimPattern)){
-        const ink=g.getImageData(0,0,width,height),strength=(l.rimStrength??70)/100;
-        for(let i=3;i<ink.data.length;i+=4){
-          if(!ink.data[i])continue;
-          const p=i>>2,x=p%width,y=Math.floor(p/width);
-          const gap=l.rimPattern==='dots'?+(Math.hypot(x%7-3,y%7-3)>2.6):((Math.imul(p^(p>>>7),2654435761)>>>0)/4294967296);
-          ink.data[i]*=1-strength*gap;
+      const radius=Math.max(1,Math.min(w,h,dw,dh)*k*Math.min(24,l.paperEdge)/300);
+      // Distance to the exterior silhouette. Inner holes stay transparent.
+      const d=new Float32Array(outside.length),diag=Math.SQRT2;
+      for(let i=0;i<d.length;i++)d[i]=outside[i]?1e4:0;
+      for(let i=width+1;i<d.length-width-1;i++)if(d[i])
+        d[i]=Math.min(d[i-1]+1,d[i-width]+1,d[i-width-1]+diag,d[i-width+1]+diag);
+      for(let i=d.length-width-2;i>width;i--)if(d[i])
+        d[i]=Math.min(d[i],d[i+1]+1,d[i+width]+1,d[i+width+1]+diag,d[i+width-1]+diag);
+      const strength=l.rimPattern==='hand'?(l.rimStrength??70)/100:0;
+      // Fixed local coordinates keep the pen pressure and fibres stable across repaints.
+      for(let i=width+1;i<d.length-width-1;i++){
+        const boundary=!outside[i]&&(outside[i-1]||outside[i+1]||outside[i-width]||outside[i+width]);
+        let a=boundary?1:0;
+        if(outside[i]&&d[i]<radius*1.5+3){
+          let r=radius;
+          if(strength){
+            const x=i%width,y=Math.floor(i/width);
+            const seed=Math.imul(i^(i>>>13),0x85ebca6b);
+            const grain=(Math.imul(seed^(seed>>>16),0xc2b2ae35)>>>0)/4294967296-.5;
+            const wave=.13*Math.sin(x*.055+y*.041)+.10*Math.sin(y*.089-x*.062)+.055*Math.sin(x*.24+y*.32);
+            r+=strength*(radius*wave+grain*Math.min(radius*.95,8));
+          }
+          a=Math.min(1,Math.max(0,r+.5-d[i]));
         }
-        g.putImageData(ink,0,0);
+        data[i*4+3]=255*a;
       }
+      g.putImageData(pixels,0,0);
+      g.globalCompositeOperation='source-in';g.fillStyle=l.rimColor||(l.supperGold?'#ffba29':'#fffcf2');g.fillRect(0,0,width,height);
       rim={canvas,key,k,pad};outlines.set(image,rim);
     }
     const {canvas,k,pad}=rim;
