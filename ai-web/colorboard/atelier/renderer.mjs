@@ -440,21 +440,34 @@ export const Renderer = (() => {
         d[i]=Math.min(d[i-1]+1,d[i-width]+1,d[i-width-1]+diag,d[i-width+1]+diag);
       for(let i=d.length-width-2;i>width;i--)if(d[i])
         d[i]=Math.min(d[i],d[i+1]+1,d[i+width]+1,d[i+width+1]+diag,d[i+width-1]+diag);
-      const hand=l.rimPattern==='hand';
+      const double=l.rimPattern==='double-white'||l.rimPattern==='double-gold';
+      const hand=l.rimPattern==='hand'||double;
       const rough=hand?Math.min(100,Math.max(0,l.rimStrength??70))/100:0;
       // Old projects used a single strength for both effects.
       const legacy=hand&&l.rimWave==null;
       const wave=legacy?rough:hand?Math.min(100,Math.max(0,l.rimWave))/50:0;
       const lift=Math.min(16,Math.min(10,radius*.88,Math.min(w,h,dw,dh)*k*.016)*wave);
       const fibre=Math.min(2.6,radius*.35)*rough;
-      const reach=radius*(1+.30*wave)+lift+1.5*fibre+2;
+      const span=Math.max(5,radius);
+      const reach=double?span*1.5+4:radius*(1+.30*wave)+lift+1.5*fibre+2;
       for(let i=width+1;i<d.length-width-1;i++){
         const boundary=!outside[i]&&(outside[i-1]||outside[i+1]||outside[i-width]||outside[i+width]);
         const dist=d[i];
         let a=0;
         if((outside[i]||boundary)&&dist<reach){
           let gap=0,pen=radius,ink=1;
-          if(hand){
+          if(double){
+            // Both strokes follow the same exterior field. The inner stroke
+            // touches the cutout, the second wanders with a narrow clear gap.
+            const x=i%width-pad,y=Math.floor(i/width)-pad;
+            const sway=wave*wobble(x,y,96);
+            const grain=fibre*.4*tooth(x,y);
+            const first=Math.max(1.4,span*(.40+.065*sway)+grain);
+            const second=first+Math.max(1.35,span*(.32+.077*wave*wobble(y,x,71)));
+            gap=dist<=first+.5?0:second;
+            pen=gap?Math.max(1.2,span*(.24-.045*sway)+grain):first;
+            ink=.96+.04*wobble(x,y+53,62);
+          }else if(hand){
             // Anchor the old noise field to the silhouette, independent of padding.
             const x=i%width-pad+116,y=Math.floor(i/width)-pad+116;
             const drift=.47+.81*wobble(x+36,y,118)+.23*wobble(x,y,42);

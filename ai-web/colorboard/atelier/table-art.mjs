@@ -79,6 +79,18 @@ const sets=[
   ['ivory','salud','toast','pink','orange','blue'],
   ['burst','trio','cutlery','pop','vine','star']
 ];
+export const doubleRims = new Map([
+  ['table-ivory', {rimPattern:'double-white', rimColor:'#fffcf2'}],
+  ['table-gold', {rimPattern:'double-gold', rimColor:'#efc34e'}]
+]);
+
+export function applyDoubleRim(layer, preset){
+  Object.assign(layer, preset);
+  if(!layer.paperEdge)layer.paperEdge=10;
+  layer.rimWave??=55;
+  layer.rimStrength??=45;
+}
+
 export function dressTable(art,seed){
   const variant=seed%sets.length;
   const [back,top,right,left,foot,spark]=sets[variant];
@@ -95,10 +107,10 @@ export function dressTable(art,seed){
   const {x,y,w,h,deg}=main;
   const rear=[],front=[];
   const stamp=(key,cx,cy,size,angle=0)=>tableSticker(byKey.get(key),cx,cy,size,angle);
-  if(back==='gold'||back==='ivory'){
-    const halo=stamp(back,x,y,w+44,deg-4);
-    halo.scaleY=(h+42)/(halo.h*.75);
-    rear.push(halo);
+  const rim=doubleRims.get('table-'+back);
+  if(rim){
+    applyDoubleRim(art.at(-1),rim);
+    art.at(-1).paperEdge=12;
   }else{
     const sign=back==='burst'?-1:1;
     rear.push(stamp(back,x+sign*w*.36,y-h*.32,Math.min(400,Math.max(198,w*.62)),sign*12));

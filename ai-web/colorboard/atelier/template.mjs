@@ -26,7 +26,7 @@ export function atelierMarkup(assetRoot) {
   </header>
   <main class="page">
     <section id="studio" aria-labelledby="studio-title">
-      <div class="workspace resizable-workbench">
+      <div class="workspace">
         <div class="board">
           <div class="toolbar">
             <div class="editor-tool-actions">
@@ -213,7 +213,7 @@ export function atelierMarkup(assetRoot) {
                 </label>
                 <div id="rim-tools" hidden>
                   <label class="color-row">描边颜色<input type="color" id="rimColor"></label>
-                  <label class="color-row">纹样<select id="rimPattern"><option value="plain">实线</option><option value="hand">手绘</option></select></label>
+                  <label class="color-row">纹样<select id="rimPattern"><option value="plain">实线</option><option value="hand">手绘</option><option value="double-white">白色双圈</option><option value="double-gold">金黄双圈</option></select></label>
                   <label class="color-row" style="display:grid;grid-template-columns:max-content minmax(0,1fr) 4ch">起伏幅度<input style="min-width:0;width:100%" type="range" id="rimWave" min="0" max="100"><output></output></label>
                   <label class="color-row" style="display:grid;grid-template-columns:max-content minmax(0,1fr) 4ch">毛刺强度<input style="min-width:0;width:100%" type="range" id="rimStrength" min="0" max="100"><output></output></label>
                   <label class="color-row" style="display:grid;grid-template-columns:max-content minmax(0,1fr) 4ch">描边透明度<input style="min-width:0;width:100%" type="range" id="rimTransparency" min="0" max="100"><output></output></label>
@@ -272,8 +272,6 @@ export function atelierMarkup(assetRoot) {
             </div>
           </section>
         </aside>
-        <div class="workbench-divider" data-workbench-side="left" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="collage-inspector" aria-label="拼贴设置宽度" title="拖动调整宽度，双击恢复默认"></div>
-        <div class="workbench-divider" data-workbench-side="right" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="collage-browser" aria-label="图层和素材宽度" title="拖动调整宽度，双击恢复默认"></div>
       </div>
     </section>
     <section id="cutouts" class="editorial cutout-workspace" aria-labelledby="cutout-title" hidden>

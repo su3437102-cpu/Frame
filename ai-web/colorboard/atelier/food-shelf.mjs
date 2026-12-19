@@ -79,20 +79,17 @@ export function foodShelf({signal,canvas,prepare,place,detect,bindDrag}){
   }).catch(()=>{record.failed=true}).finally(()=>{record.pending=false;if(!signal.aborted)visible?.()});
   return record;
  }
- return (list,sources)=>{
+ return (grid,sources)=>{
   visible=null;
   if(!sources.length)return;
   const records=sources.map(a=>found.get(a)||scan(a));
-  const section=document.createElement('div');
-  section.className='food-extracts';section.style.cssText='grid-column:1/-1;width:100%;min-width:0';
-  list.append(section);
+  grid.classList.add('food-extracts');
+  const count=grid.previousElementSibling.querySelector('span');
   visible=()=>{
    if(signal.aborted)return;
-   const title=document.createElement('div'),items=records.flatMap(r=>r.items);
-   title.style.cssText='font-size:12px;margin:4px 0 8px';
-   title.textContent='照片提取 · '+items.length+(records.some(r=>r.pending)?'　识别中…':items.length?'　拖到画布添加':'　未找到独立物件');
-   const grid=document.createElement('div');
-   grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px;margin-bottom:10px';
+   const items=records.flatMap(r=>r.items);
+   count.textContent=records.some(r=>r.pending)?items.length+' · 识别中…':items.length||'暂无';
+   grid.replaceChildren();
    for(const asset of items){
     const cell=document.createElement('div'),b=document.createElement('button'),img=document.createElement('img');
     b.className='material-item';b.type='button';b.draggable=true;b.title='拖到画布添加 '+asset.name;b.style.width='100%';
@@ -104,7 +101,6 @@ export function foodShelf({signal,canvas,prepare,place,detect,bindDrag}){
     replace.onclick=()=>place(asset,null,true);
     cell.append(b,replace);grid.append(cell);
    }
-   section.replaceChildren(title,grid);
   };
   visible();
  };

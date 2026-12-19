@@ -43,7 +43,7 @@
 .atelier #studio .workspace {
   min-height: 450px;
   height: calc(100dvh - var(--header-height));
-  grid-template-columns: var(--workbench-columns);
+  grid-template-columns: minmax(0, 30.3fr) minmax(0, 45.8fr) minmax(0, 23.9fr);
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "controls canvas browser";
   gap: 0;
@@ -297,6 +297,51 @@
   padding: 6px 9px;
   scrollbar-width: thin;
 }
+.atelier #material-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding-block: 0 6px;
+  overflow-anchor: none;
+}
+.atelier .material-fold { min-width: 0; }
+.atelier .material-fold + .material-fold { border-top: 1px solid var(--line); }
+.atelier .material-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  list-style: none;
+  min-height: 34px;
+  padding-inline: 4px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.atelier .material-fold > summary::-webkit-details-marker { display: none; }
+.atelier .material-fold > summary::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  margin-right: 2px;
+}
+.atelier .material-fold[open] > summary::before { transform: rotate(45deg) translate(-1px,-1px); }
+.atelier .material-fold > summary:hover { background: var(--sand); }
+.atelier .material-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.atelier .material-fold > summary span {
+  color: var(--muted);
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.atelier .material-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 6px;
+  padding: 2px 2px 10px;
+}
+@media(pointer:coarse) { .atelier .material-fold > summary { min-height: 44px; } }
 .atelier .material-unload { min-width: 0; display: block; }
 .atelier .material-item { width: 100%; height: auto; aspect-ratio: 3 / 2; background: var(--white); }
 .atelier .material-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 9px; border-top: 1px solid var(--line); }

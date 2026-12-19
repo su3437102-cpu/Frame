@@ -25,7 +25,12 @@ test('table settings keep the source sequence and place the backing below all di
     const kinds=a=>a.map(l=>[l.asset,l.text,l.x,l.y,l.w,l.h,l.rotation]);
     assert.deepEqual(kinds(art),kinds(generate()));
     assert.equal(art[0].asset,'room');
-    assert(stock.has(art[2].asset));
+    const main=art.find(l=>l.name==="主体 · 全貌");
+    if([2,4].includes(seed%6)){
+      assert.equal(main.rimPattern,seed%6===2?"double-gold":"double-white");
+      assert(main.paperEdge>0);
+      assert(!art.some(l=>["table-gold","table-ivory"].includes(l.asset)));
+    }else assert(stock.has(art[2].asset));
     const dishes=art.slice(2).filter(l=>l.kind==='photo'&&!l.tableAccent);
     assert.deepEqual(dishes.map(l=>l.asset).sort(),items.map(i=>i.id));
     assert.equal(dishes.at(-1).name,'主体 · 全貌');

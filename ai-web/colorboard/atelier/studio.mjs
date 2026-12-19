@@ -1,6 +1,6 @@
 import {foodShelf} from './food-shelf.mjs';
 import {plateBounds,platePicker,localRegion,traceRim} from './plates.mjs';
-import {tableArt,tableSticker,tableNotes,tableNote} from './table-art.mjs';
+import {doubleRims,applyDoubleRim,tableArt,tableSticker,tableNotes,tableNote} from './table-art.mjs';
 import {supper} from './supper.mjs';
 import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
 import {cityTheme} from './solo.mjs';
@@ -189,6 +189,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   function imageElement(src, alt = '') {
     const img = new Image();
+    img.draggable = false;
     img.alt = alt;
     img.decoding = 'async';
     img.loading = 'lazy';
@@ -352,6 +353,33 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     return detected.get(a);
   }
   let dropMaterial;
+  const materialType='application/x-frame-material';
+  function fileDrag(event){
+    const types=event.dataTransfer?.types;
+    return !dropMaterial && types?.includes('Files') && !types.includes(materialType);
+  }
+  function clearOverlay(){
+    stageDragDepth=0;
+    stage.classList.remove('drop-active');
+  }
+  function endMaterialDrag(){
+    dropMaterial=null;
+    clearOverlay();
+  }
+  for(const type of ['dragend','drop','blur'])window.addEventListener(type,endMaterialDrag,{signal});
+  window.addEventListener('keydown',e=>{if(e.key==='Escape')endMaterialDrag()},{signal});
+  function dropRim(event,preset){
+    const [x,y]=canvasPoint(event);
+    const layers=state.layers.filter(l=>l.kind==='photo'&&!l.tableAccent&&
+      !(state.journalPlan?.rule==='food-journal'&&l.name==='店内环境'));
+    const target=Renderer.hitTest(canvas.getContext('2d'),{...state,layers},x,y,images);
+    if(!target)return notice('请把双圈拖到照片或抠图上。');
+    edit(()=>{
+      applyDoubleRim(target,preset);
+      selectedId=target.id;
+      showTab('layers');
+    },'双圈已沿轮廓外扩，可在描边中调整。');
+  }
   const dropPoint=e=>{
     const [x,y]=canvasPoint(e);
     return [1200*x/canvas.width,800*y/canvas.height];
@@ -362,24 +390,30 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   canvas.addEventListener('drop',e=>{
     if(!dropMaterial)return;
     e.preventDefault();e.stopPropagation();
-    const add=dropMaterial;dropMaterial=null;add(e);
+    const add=dropMaterial;endMaterialDrag();add(e);
   });
   function bindDrag(button,add){
     button.draggable=true;button.style.cursor='grab';button.style.touchAction='none';
     button.querySelectorAll('img').forEach(img=>img.draggable=false);
     button.ondragstart=e=>{
-      dropMaterial=add;e.dataTransfer.setData('application/x-frame-material','local');e.dataTransfer.effectAllowed='copy';
+      clearOverlay();dropMaterial=add;e.dataTransfer.setData(materialType,'local');e.dataTransfer.effectAllowed='copy';
     };
-    button.ondragend=()=>{dropMaterial=null};
+    button.ondragend=endMaterialDrag;
     button.onpointerdown=e=>{
       if(e.pointerType!=='touch'||!e.isPrimary)return;
       e.preventDefault();button.setPointerCapture(e.pointerId);
+      // On stacked screens the drop target can be several panels above the tray.
+      button.onpointermove=move=>{
+        if(move.pointerId!==e.pointerId||e.clientY-move.clientY<32)return;
+        button.onpointermove=null;
+        if(canvas.getBoundingClientRect().top<0)canvas.scrollIntoView({block:'center'});
+      };
       button.onpointerup=end=>{
-        button.onpointerup=null;
+        button.onpointermove=button.onpointerup=null;
         if(end.pointerId!==e.pointerId||Math.hypot(end.clientX-e.clientX,end.clientY-e.clientY)<10)return;
         if(root.getRootNode().elementFromPoint(end.clientX,end.clientY)===canvas)add(end);
       };
-      button.onpointercancel=()=>{button.onpointerup=null};
+      button.onpointercancel=()=>{button.onpointermove=button.onpointerup=null};
     };
   }
   const shelf=foodShelf({signal,canvas,detect,bindDrag,
@@ -397,6 +431,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       },replace?'已替换选中照片。':'已添加独立图层。');
     }
   });
+  const foldState=new Map();
   function renderMaterials() {
     const list = $('material-list');
     const plan=state.journalPlan;
@@ -404,21 +439,40 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('solo-extras').hidden=!single;
     const group=$('material-group').value;
     const scroll=list.scrollTop;
+    for(const fold of list.querySelectorAll('details'))foldState.set(fold.dataset.key,fold.open);
     list.replaceChildren();
+    function section(key,label,count,expanded=false){
+      const fold=document.createElement('details'),title=document.createElement('summary');
+      const grid=document.createElement('div'),counter=document.createElement('span');
+      fold.className='material-fold';
+      fold.dataset.key=group+'-'+key;
+      fold.open=foldState.get(fold.dataset.key)??expanded;
+      grid.className='material-grid';
+      counter.textContent=count;
+      title.append(label,counter);
+      // Keep Space on the disclosure instead of starting canvas pan.
+      title.addEventListener('keydown',e=>{if(e.code==='Space')e.stopPropagation()});
+      fold.append(title,grid);
+      list.append(fold);
+      return grid;
+    }
     const upload = makeButton('', 'material-item material-add', openFilePicker);
     upload.setAttribute('aria-label', '添加图片素材');
     upload.title = '添加图片素材';
     upload.append(svg('plus'));
-    if(group==='all'||group==='mine')list.append(upload);
-    shelf(list,plan?.rule==='food-journal'&&state.style===smartDesign.id&&['all','mine'].includes(group)?state.uploads.filter(id=>state.uploads.length===1||id!==plan.art[0].asset).map(id=>images.get(id)).filter(a=>a?.image):[]);
+    const sources=plan?.rule==='food-journal'&&state.style===smartDesign.id&&['all','mine'].includes(group)?state.uploads.filter(id=>state.uploads.length===1||id!==plan.art[0].asset).map(id=>images.get(id)).filter(a=>a?.image):[];
+    shelf(sources.length?section('extract','照片提取','',true):null,sources);
+    const mine=['all','mine'].includes(group)?section('mine','我的照片',state.uploads.length,!sources.length):null;
+    mine?.append(upload);
     if(single&&['all','props'].includes(group)){
-      for(const option of auxiliaryPool(plan)){
+      const options=auxiliaryPool(plan).filter(o=>!o.windowUV||images.get(o.asset)?.image);
+      const grid=options.length&&section('extras','当前搭配',options.length,true);
+      for(const option of options){
         const asset=images.get(option.asset);
-        if(!asset?.image&&option.windowUV)continue;
         const b=makeButton('','material-item',()=>{});
         bindDrag(b,e=>updateAux(true,option,dropPoint(e)));b.title='拖入辅助 · '+option.name;b.setAttribute('aria-label',b.title);
         b.append(option.windowUV?cityThumb(asset.image,option.windowUV):imageElement(asset.src));
-        list.append(b);
+        grid.append(b);
       }
     }
     const template = state.journal || CollageTemplates.byId.get(state.style) || lilySamples.has(state.style);
@@ -436,7 +490,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       button.title = '拖入' + asset.name;
       button.append(imageElement(asset.preview || asset.src));
       if (!asset.uploaded) {
-        list.append(button);
+        mine.append(button);
         continue;
       }
       const wrapper = document.createElement('span');
@@ -446,9 +500,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       remove.title = '从当前拼贴移除素材及其图层';
       remove.append(svg('close'));
       wrapper.append(button, remove);
-      list.append(wrapper);
+      mine.append(wrapper);
     }
-    function appendNotes(){
+    function appendNotes(grid){
       for(const note of tableNotes){
         const button=makeButton(note.name,'material-item stock-item',()=>{});
         button.title='拖入'+note.name;
@@ -459,27 +513,30 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
           edit(()=>{state.layers.push(layer);selectedId=layer.id;state.example=false;showTab('layers')});
           void loadArtworkFonts([layer]).then(enqueuePaint);
         });
-        list.append(button);
+        grid.append(button);
       }
     }
-    const labels={accents:'辅助元素',props:'抠图道具',paper:'纸张纹理',full:'完整照片',other:'其他素材'};
     groups.other=sampleMaterials.filter(a=>!stockIds.has(a.id));
+    const labels={props:'抠图道具',paper:'纸张纹理',full:'完整照片',other:'其他素材'};
     for(const [key,items] of Object.entries(groups)){
       if(!items.length || (group!=='all'&&key!==group))continue;
-      const heading=document.createElement('strong');
-      heading.className='stock-title';heading.textContent=labels[key]+' · '+items.length;
-      if(key==='accents'){
-        heading.textContent='辅助元素 · '+(items.length+tableNotes.length)+'　拖入摆放，点图案沿线画';
-      }
-      list.append(heading);
+      const accents=key==='accents';
+      let grid=accents
+        ?section('lines','线条与文字',trailPens.size+tableNotes.length,group==='accents')
+        :section(key,labels[key],items.length,group===key);
       for(const [index,asset] of items.entries()){
-        if(key==='accents'&&index===trailPens.size)appendNotes();
+        if(accents&&index===trailPens.size){
+          appendNotes(grid);
+          grid=section('stickers','手绘贴纸',items.length-index,group==='accents');
+        }
         const button=makeButton('', 'material-item stock-item',()=>{});
-        bindDrag(button,e=>addMaterial(asset,key!=='other',dropPoint(e)));button.setAttribute('aria-label','拖入'+asset.name);
+        const rim=doubleRims.get(asset.id);
+        bindDrag(button,e=>rim?dropRim(e,rim):addMaterial(asset,key!=='other',dropPoint(e)));
+        button.setAttribute('aria-label','拖入'+asset.name);
         if(key!=='other')button.dataset.stock=asset.id;
         button.title=asset.name;
         if(key==='accents'){
-          button.title=asset.name+' · 拖入摆放，点击沿线画';
+          button.title=asset.name+(rim?' · 拖到照片描边，点击沿线画':' · 拖入摆放，点击沿线画');
           button.setAttribute('aria-label',button.title);
           button.addEventListener('click',()=>activateMotif(asset));
           button.setAttribute('aria-pressed',String(brushMode&&$('brush-style').value===asset.id));
@@ -490,7 +547,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         const preview=imageElement(asset.preview||asset.src);
         if(asset.inkFilter)preview.style.filter=asset.inkFilter;
         button.append(preview);
-        list.append(button);
+        grid.append(button);
       }
     }
     list.scrollTop=scroll;
@@ -584,7 +641,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('add-spark').hidden=!state.layers.some(l=>l.supperGold!=null);
     if(printable){
       $('rimColor').value=current.rimColor||(current.supperGold?'#ffba29':'#fffcf2');
-      $('rimPattern').value=current.rimPattern==='hand'?'hand':'plain';
+      $('rimPattern').value=['hand','double-white','double-gold'].includes(current.rimPattern)?current.rimPattern:'plain';
       showPenControls(current.rimPattern);
       const defaults={rimWave:initialWave(current),rimStrength:70,rimTransparency:0};
       for(const id of Object.keys(defaults)){
@@ -2563,7 +2620,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     return layer.rimPattern==='hand'?Math.round((layer.rimStrength??70)/2):65;
   }
   function showPenControls(pattern){
-    for(const id of ['rimWave','rimStrength'])$(id).parentElement.hidden=pattern!=='hand';
+    for(const id of ['rimWave','rimStrength'])$(id).parentElement.hidden=!['hand','double-white','double-gold'].includes(pattern);
   }
   for(const id of ['rimColor','rimPattern','rimWave','rimStrength','rimTransparency']){
     const el=$(id);
@@ -2573,6 +2630,14 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if((id==='rimPattern'&&el.value==='hand')||id==='rimStrength')layer.rimWave??=initialWave(layer);
       layer[id]=el.type==='range'?el.valueAsNumber:el.value;
       if(id==='rimPattern'){
+        const preset=[...doubleRims.values()].find(p=>p.rimPattern===el.value);
+        if(preset){
+          applyDoubleRim(layer,preset);
+          $('rimColor').value=layer.rimColor;
+          $('stock-edge-value').value=$('stock-edge').value=layer.paperEdge;
+          $('rimStrength').value=layer.rimStrength;
+          $('rimStrength').nextElementSibling.value=layer.rimStrength+'%';
+        }
         showPenControls(el.value);
         $('rimWave').value=layer.rimWave??initialWave(layer);
         $('rimWave').nextElementSibling.value=$('rimWave').value+'%';
@@ -2740,13 +2805,13 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   canvas.addEventListener('pointercancel', event => endDrag(event, true));
   canvas.addEventListener('lostpointercapture', event => endDrag(event, true));
   stage.addEventListener('dragenter', event => {
-    if (!event.dataTransfer.types.includes('Files')) return;
+    if (!fileDrag(event)) return;
     event.preventDefault();
     stageDragDepth++;
     stage.classList.add('drop-active');
   });
   stage.addEventListener('dragover', event => {
-    if (!event.dataTransfer.types.includes('Files')) return;
+    if (!fileDrag(event)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
   });
@@ -2755,10 +2820,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (!stageDragDepth) stage.classList.remove('drop-active');
   });
   stage.addEventListener('drop', event => {
-    if (!event.dataTransfer.types.includes('Files')) return;
+    clearOverlay();
+    if (!fileDrag(event)) return;
     event.preventDefault();
-    stageDragDepth = 0;
-    stage.classList.remove('drop-active');
     queueFiles(event.dataTransfer.files);
   });
   $('export').addEventListener('click', () => openExport());
