@@ -522,7 +522,7 @@ export const Renderer = (() => {
           JournalMarks.draw(ctx,layer,box.w,box.h,visiblePatternBounds(box,width,height));
         } else JournalMarks.draw(ctx, layer, w, h);
       }
-      if (layer.kind === 'stroke') BrushArt.draw(ctx, layer, w, h);
+      if (layer.kind === 'stroke') BrushArt.draw(ctx, layer, w, h, images.get(layer.asset));
       if (layer.kind === 'paper') {
         ctx.fillStyle = layer.color;
         if(layer.registration){

@@ -1,3 +1,4 @@
+import {trailPens,motifs,trailGeometry,paintTrail,hitTrail} from './pen-trails.mjs';
 import { Collage } from './artwork.mjs';
 export const BrushArt = (() => {
   'use strict';
@@ -74,8 +75,10 @@ export const BrushArt = (() => {
     const size = Number.isFinite(options.size) && options.size > 0 ? options.size : 12;
     const curve = centerline(samples, size);
     if (!curve.length) return null;
-    const brushStyle = brushes.has(options.style) ? options.style : 'ink';
-    const padding = Math.max(8, size * .69 + 2);
+    const motif=motifs.get(options.style);
+    const brushStyle = motif || brushes.has(options.style) ? options.style : 'ink';
+    const stamp=motif&&!trailPens.has(brushStyle);
+    const padding = Math.max(8, size * (motif?4.6:.69) + 2);
     let left = curve[0].x;
     let right = left;
     let top = curve[0].y;
@@ -96,7 +99,7 @@ export const BrushArt = (() => {
     return {
       kind: 'stroke',
       id: options.id ?? ('stroke-' + ++nextId),
-      name: '笔刷笔迹',
+      name: motif ? (trailPens.get(brushStyle)?.[0]||motif.name)+' · 笔迹' : '笔刷笔迹',
       x: x * 1200 / canvasWidth,
       y: y * 800 / canvasHeight,
       w: width / scale,
@@ -107,7 +110,7 @@ export const BrushArt = (() => {
       mask: 'rect',
       blend: 'source-over',
       hidden: false,
-      color: options.color || '#262018',
+      ...(stamp?{asset:motif.id}:{color:options.color||trailPens.get(brushStyle)?.[1]||'#262018'}),
       brushStyle,
       brushSize: size / scale,
       seed,
@@ -175,6 +178,7 @@ export const BrushArt = (() => {
     }
     const geometry = {points, distance, source: layer.points, w: layer.w, h: layer.h,
       style: layer.brushStyle, size: layer.brushSize, seed: layer.seed};
+    if(motifs.has(layer.brushStyle))geometry.trail=trailGeometry(geometry);
     cachedGeometry.set(layer, geometry);
     return geometry;
   }
@@ -255,7 +259,7 @@ export const BrushArt = (() => {
     return path;
   }
 
-  function draw(ctx, layer, w, h) {
+  function draw(ctx, layer, w, h, asset) {
     if (!layer.points?.length || w <= 0 || h <= 0 || layer.w <= 0 || layer.h <= 0) return;
     const geometry = strokeGeometry(layer);
     const {points, distance} = geometry;
@@ -263,7 +267,9 @@ export const BrushArt = (() => {
     ctx.scale(w / layer.w, h / layer.h);
     ctx.fillStyle = layer.color;
     const opacity = ctx.globalAlpha;
-    if (layer.brushStyle === 'pencil') {
+    if(geometry.trail){
+      paintTrail(ctx,geometry.trail,asset);
+    } else if (layer.brushStyle === 'pencil') {
       ctx.globalAlpha = opacity * .57;
       geometry.outline ??= outline(points, .61);
       ctx.fill(geometry.outline);
@@ -284,13 +290,14 @@ export const BrushArt = (() => {
 
   function hit(layer, w, h, x, y) {
     if (!layer.points?.length || w <= 0 || h <= 0 || layer.w <= 0 || layer.h <= 0) return false;
-    const {points} = strokeGeometry(layer);
+    const {points,trail} = strokeGeometry(layer);
     const sx = w / layer.w;
     const sy = h / layer.h;
     let px = x / sx;
     let py = y / sy;
     if (layer.brushStyle === 'marker') [px, py] = nibSpace(px, py);
     const tolerance = 3.5 / Math.min(sx, sy);
+    if(trail)return hitTrail(trail,px,py,tolerance);
     let previous;
     for (const point of points) {
       if (Math.hypot(px - point.x, py - point.y) <= point.radius + tolerance) return true;

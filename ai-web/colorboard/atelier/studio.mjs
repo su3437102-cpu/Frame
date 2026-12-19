@@ -22,6 +22,7 @@ import { createCutoutEngine } from './extract.mjs';
 import { lilyPhotoLibrary, lilySamples } from './lily-photo-pack.mjs';
 import { JournalMarks } from './journal-marks.mjs';
 import { LayerTransform } from './layer-transform.mjs';
+import {trailPens,motifs} from './pen-trails.mjs';
 import { BrushArt } from './brush.mjs';
 import { packProject, unpackProject } from '../framelab-project.mjs';
 import { installCanvasViewport } from '../canvas-viewport.mjs';
@@ -424,10 +425,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const sampleMaterials = template
       ? [...new Set(state.layers.map(layer => layer.asset))].map(id => images.get(id)).filter(asset => asset && !asset.uploaded)
       : Collage.library.map(asset => images.get(asset.id));
-    const groups=materialGroups(images);
-    const drawings=tableArt.map(a=>images.get(a.id));
-    groups.crayons=drawings.filter(a=>a.group==='crayons');
-    groups.doodles=drawings.filter(a=>a.group==='doodles');
+    const drawings=[...trailPens.keys(),...tableArt.filter(a=>!trailPens.has(a.id)).map(a=>a.id)];
+    const groups={accents:drawings.map(id=>images.get(id)),...materialGroups(images)};
     const stockIds=new Set(Object.values(groups).flat().map(a=>a.id));
     const assets=group==='all'||group==='mine'?state.uploads.map(id=>images.get(id)):[];
     for (const asset of assets) {
@@ -449,9 +448,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       wrapper.append(button, remove);
       list.append(wrapper);
     }
-    if(group==='all'||group==='tableNotes'){
-      const title=document.createElement('strong');
-      title.className='stock-title';title.textContent='手写标注 · '+tableNotes.length;list.append(title);
+    function appendNotes(){
       for(const note of tableNotes){
         const button=makeButton(note.name,'material-item stock-item',()=>{});
         button.title='拖入'+note.name;
@@ -465,18 +462,29 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         list.append(button);
       }
     }
-    const labels={crayons:'餐桌蜡笔画',doodles:'星光涂鸦',props:'抠图道具',paper:'纸张纹理',full:'完整照片',other:'其他素材'};
+    const labels={accents:'辅助元素',props:'抠图道具',paper:'纸张纹理',full:'完整照片',other:'其他素材'};
     groups.other=sampleMaterials.filter(a=>!stockIds.has(a.id));
     for(const [key,items] of Object.entries(groups)){
       if(!items.length || (group!=='all'&&key!==group))continue;
       const heading=document.createElement('strong');
       heading.className='stock-title';heading.textContent=labels[key]+' · '+items.length;
+      if(key==='accents'){
+        heading.textContent='辅助元素 · '+(items.length+tableNotes.length)+'　拖入摆放，点图案沿线画';
+      }
       list.append(heading);
-      for(const asset of items){
+      for(const [index,asset] of items.entries()){
+        if(key==='accents'&&index===trailPens.size)appendNotes();
         const button=makeButton('', 'material-item stock-item',()=>{});
         bindDrag(button,e=>addMaterial(asset,key!=='other',dropPoint(e)));button.setAttribute('aria-label','拖入'+asset.name);
         if(key!=='other')button.dataset.stock=asset.id;
         button.title=asset.name;
+        if(key==='accents'){
+          button.title=asset.name+' · 拖入摆放，点击沿线画';
+          button.setAttribute('aria-label',button.title);
+          button.addEventListener('click',()=>activateMotif(asset));
+          button.setAttribute('aria-pressed',String(brushMode&&$('brush-style').value===asset.id));
+          if(brushMode&&$('brush-style').value===asset.id)button.style.borderColor='var(--accent)';
+        }
         if(asset.group==='crayons')button.style.background='#f5eedf';
         if(asset.group==='doodles')button.style.background='#433830';
         const preview=imageElement(asset.preview||asset.src);
@@ -611,6 +619,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('tone').value = current.tone;
     $('tone-row').hidden = current.kind !== 'photo';
     $('color-row').hidden = !current.color;
+    $('color-row').firstChild.textContent=current.kind==='stroke'?'笔迹颜色':'纸片颜色';
     $('text-row').hidden = current.kind !== 'type';
     if (current.color) $('layer-color').value = current.color;
     $('font-row').hidden = current.kind !== 'type';
@@ -1448,6 +1457,44 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     edit(()=>{useTransformPatch(layer,patch);});
   }
 
+  const penMenu=$('brush-style'), penColor=$('brush-color');
+  let ordinaryColor=penColor.value,previousStyle=penMenu.value;
+  for(const [id,[label]] of trailPens)penMenu.add(new Option(label,id));
+
+  function syncPenSelection(){
+    for(const button of $('material-list').querySelectorAll('[data-stock^="table-"]')){
+      const on=brushMode&&button.dataset.stock===penMenu.value;
+      button.setAttribute('aria-pressed',String(on));
+      button.style.borderColor=on?'var(--accent)':'';
+    }
+  }
+  function choosePen(){
+    const id=penMenu.value,pen=trailPens.get(id);
+    const stamp=motifs.has(id)&&!pen;
+    if(!motifs.has(previousStyle))ordinaryColor=penColor.value;
+    penColor.parentElement.hidden=stamp;
+    if(pen)penColor.value=pen[1];
+    else if(!stamp)penColor.value=ordinaryColor;
+    if(stamp)void loadAssets([id]).then(enqueuePaint);
+    previousStyle=id;
+    syncPenSelection();
+  }
+  penMenu.addEventListener('change',choosePen);
+
+  function activateMotif(asset){
+    if(!ready||saving||transformDrag||brushDraft)return;
+    if(!trailPens.has(asset.id)){
+      penMenu.querySelector('option[data-stamp]')?.remove();
+      const option=new Option(asset.name,asset.id);
+      option.dataset.stamp='';penMenu.add(option);
+    }
+    penMenu.value=asset.id;
+    choosePen();
+    toggleBrush(true);
+    if(canvas.getBoundingClientRect().bottom<100||canvas.getBoundingClientRect().top>innerHeight-100)
+      canvas.scrollIntoView({block:'center'});
+  }
+
   function toggleBrush(enabled) {
     if (enabled && pathDrawing) toggleTextPath(false);
     brushMode=enabled;
@@ -1455,6 +1502,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('tool-brush').setAttribute('aria-pressed',String(enabled));
     $('brush-options').hidden=!enabled;
     if (!enabled) brushDraft=null;
+    syncPenSelection();
     notice(enabled ? '在画布上画线，完成后再次点画笔或按 Esc。' : '已切回图层编辑。');
     enqueuePaint();
   }
@@ -1514,7 +1562,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         state.layers.push(layer);
         selectedId=layer.id;
         showTab('layers');
-      },'已添加笔刷笔迹。退出画笔即可缩放、旋转和改色。');
+      },layer.asset?'已添加图案笔迹。退出画笔即可缩放和旋转。':'已添加笔刷笔迹。退出画笔即可缩放、旋转和改色。');
     } else enqueuePaint();
   }
 
