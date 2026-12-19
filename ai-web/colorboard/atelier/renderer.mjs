@@ -1,3 +1,4 @@
+import {sketchRim} from './rim-sketch.mjs';
 import {rimStyle} from './table-art.mjs';
 import {clipSupper} from './supper.mjs';
 import {signal} from './signal.mjs';
@@ -429,7 +430,7 @@ export const Renderer = (() => {
   const outlines=new WeakMap();
   function drawOutline(ctx,original,l,path,w,h){
     const image=photoWindow(original,l);
-    const key=JSON.stringify([w,h,l.fit,l.mask,l.points,l.focusX,l.focusY,l.paperEdge,l.supperGold,l.rimColor,l.rimPattern,l.rimWave,l.rimStrength,alphaEdge(l)]);
+    const key=JSON.stringify([w,h,l.fit,l.mask,l.points,l.focusX,l.focusY,l.paperEdge,l.supperGold,l.rimColor,l.rimPattern,l.rimSeed,l.rimWave,l.rimStrength,alphaEdge(l)]);
     let rim=outlines.get(image);
     if(rim?.key!==key){
       const k=900/Math.max(w,h),pad=140;
@@ -455,8 +456,17 @@ export const Renderer = (() => {
       }
 
       const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-      const g=canvas.getContext('2d');
+      const sketch=rimStyle(l.rimPattern)==='double'&&Number.isInteger(l.rimSeed);
+      const g=canvas.getContext('2d',{willReadFrequently:sketch});
       const radius=Math.max(1,Math.min(w,h,dw,dh)*k*Math.min(24,l.paperEdge)/300);
+      if(sketch){
+        g.fillStyle=l.rimColor||'#fffcf2';
+        sketchRim(g,outside,l.rimSeed,radius,(l.rimWave??55)/65,(l.rimStrength??45)/100);
+        outlines.set(image,{canvas,key,k,pad});
+        ctx.drawImage(canvas,-w/2-pad/k,-h/2-pad/k,width/k,height/k);
+        return;
+      }
+      // Unseeded double strokes keep the appearance of saved projects.
       // Distance to the exterior silhouette. Inner holes stay transparent.
       const d=new Float32Array(outside.length),diag=Math.SQRT2;
       for(let i=0;i<d.length;i++)d[i]=outside[i]?1e4:0;

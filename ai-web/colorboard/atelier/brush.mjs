@@ -112,6 +112,7 @@ export const BrushArt = (() => {
       hidden: false,
       ...(stamp?{asset:motif.id}:{color:options.color||trailPens.get(brushStyle)?.[1]||'#262018'}),
       brushStyle,
+      ...(brushStyle==='table-ivory'?{sketch:true}:{}),
       brushSize: size / scale,
       seed,
       points: curve.map(point => ({
@@ -177,7 +178,7 @@ export const BrushArt = (() => {
       for (const point of points) [point.x, point.y] = nibSpace(point.x, point.y);
     }
     const geometry = {points, distance, source: layer.points, w: layer.w, h: layer.h,
-      style: layer.brushStyle, size: layer.brushSize, seed: layer.seed};
+      style: layer.brushStyle, size: layer.brushSize, seed: layer.seed, sketch:layer.sketch};
     if(motifs.has(layer.brushStyle))geometry.trail=trailGeometry(geometry);
     cachedGeometry.set(layer, geometry);
     return geometry;

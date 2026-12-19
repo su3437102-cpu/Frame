@@ -1,3 +1,4 @@
+import {sketchPasses} from './rim-sketch.mjs';
 import {tableArt} from './table-art.mjs';
 
 // These continuous marks are constructed in arc-length space. All other
@@ -6,7 +7,7 @@ export const trailPens = new Map([
   ['table-spring',['粉色卷线','#e98194']],
   ['table-chain',['串星','#f7ce63']],
   ['table-comet',['流星尾迹','#f7d269']],
-  ['table-ivory',['手绘双圈','#fffcf2']],
+  ['table-ivory',['随形速写','#fffcf2']],
   ['table-gold',['金色双线','#e2ba50']],
   ['table-loop',['跳跃卷线','#f3ce66']],
   ['table-pop',['漫画波线','#fff5df']]
@@ -32,7 +33,7 @@ function sampler(points,length){
   };
 }
 
-export function trailGeometry({points,distance:length,style,size}){
+export function trailGeometry({points,distance:length,style,size,seed,sketch}){
   const at=sampler(points,length);
   const marks=[],lines=[],path=(thickness)=>{
     const line={thickness,vertices:[]};
@@ -54,6 +55,19 @@ export function trailGeometry({points,distance:length,style,size}){
     }
   }else if(length<size*.75){
     marks.push({...at(0,step),radius:size*(dotted||comet?1.7:.45),kind:dotted||comet?'star':'dot'});
+  }else if(double&&sketch){
+    // The freehand pen uses the same loaded sweep and short return marks.
+    for(const [i,p] of sketchPasses(seed).entries()){
+      const len=i?Math.min(.93,p.length):1;
+      const start=Math.abs(p.start%1)*(1-len);
+      const line=path(size*p.weight);
+      const steps=Math.max(2,Math.ceil(len*length/Math.max(step*.2,length/1800)));
+      for(let j=0;j<=steps;j++){
+        const t=j/steps,{x,y,angle}=at((start+t*len)*length,step);
+        const v=size*p.direction*((i?p.offset:0)+p.swing*Math.sin(t*8+p.phase)+p.throwOut*t**6);
+        line.push({x:x-v*Math.sin(angle),y:y+v*Math.cos(angle)});
+      }
+    }
   }else if(dotted){
     const count=Math.floor(length/(step*2));
     for(let i=0;i<=count;i++){

@@ -86,7 +86,15 @@ export function rimStyle(pattern){
   return pattern==='hand'?'hand':'plain';
 }
 
-export function applyDoubleRim(layer, color){
+export function redrawRim(layer){
+  const old=layer.rimSeed;
+  layer.rimSeed=Math.floor(Math.random()*4294967296);
+  if(layer.rimSeed===old)layer.rimSeed=(old+1)>>>0;
+}
+
+export function applyDoubleRim(layer, color, seed){
+  if(seed!==undefined)layer.rimSeed=seed>>>0;
+  else if(layer.rimSeed==null)redrawRim(layer);
   layer.rimPattern='double';
   layer.rimColor=color||layer.rimColor||(layer.supperGold?rimInks.gold:rimInks.ivory);
   if(!layer.paperEdge)layer.paperEdge=12;
@@ -112,7 +120,13 @@ export function dressTable(art,seed){
   const stamp=(key,cx,cy,size,angle=0)=>tableSticker(byKey.get(key),cx,cy,size,angle);
   const rim=rimInks[back];
   if(rim){
-    applyDoubleRim(art.at(-1),rim);
+    const strokeSeed=Math.imul(seed+1,0x9e3779b1);
+    applyDoubleRim(art.at(-1),rim,strokeSeed);
+    if(dishes.length>1){
+      const side=art.at(-2);
+      applyDoubleRim(side,back==='gold'?rimInks.ivory:rimInks.gold,strokeSeed^0x68bc21eb);
+      side.paperEdge=7;
+    }
     art.at(-1).paperEdge=12;
   }else{
     const sign=back==='burst'?-1:1;

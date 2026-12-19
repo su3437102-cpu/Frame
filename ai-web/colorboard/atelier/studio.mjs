@@ -1,6 +1,6 @@
 import {foodShelf} from './food-shelf.mjs';
 import {plateBounds,platePicker,localRegion,traceRim} from './plates.mjs';
-import {rimInks,rimStyle,applyDoubleRim,tableArt,tableSticker,tableNotes,tableNote} from './table-art.mjs';
+import {rimInks,rimStyle,redrawRim,applyDoubleRim,tableArt,tableSticker,tableNotes,tableNote} from './table-art.mjs';
 import {supper} from './supper.mjs';
 import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
 import {cityTheme} from './solo.mjs';
@@ -373,12 +373,12 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const layers=state.layers.filter(l=>l.kind==='photo'&&!l.tableAccent&&
       !(state.journalPlan?.rule==='food-journal'&&l.name==='店内环境'));
     const target=Renderer.hitTest(canvas.getContext('2d'),{...state,layers},x,y,images);
-    if(!target)return notice('请把双圈拖到照片或抠图上。');
+    if(!target)return notice('请把随形速写拖到照片或抠图上。');
     edit(()=>{
       applyDoubleRim(target);
       selectedId=target.id;
       showTab('layers');
-    },'双圈已沿轮廓外扩，可在描边中调整。');
+    },'已沿轮廓绘制，可在纹样旁换笔迹。');
   }
   const dropPoint=e=>{
     const [x,y]=canvasPoint(e);
@@ -537,7 +537,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         if(key!=='other')button.dataset.stock=asset.id;
         button.title=asset.name;
         if(key==='accents'){
-          button.title=rim?'手绘双圈 · 拖到照片描边，点击沿线画':asset.name+' · 拖入摆放，点击沿线画';
+          button.title=rim?'随形速写 · 拖到照片描边，点击沿线画':asset.name+' · 拖入摆放，点击沿线画';
           button.setAttribute('aria-label',button.title);
           button.addEventListener('click',()=>activateMotif(asset));
           button.setAttribute('aria-pressed',String(brushMode&&$('brush-style').value===asset.id));
@@ -2622,9 +2622,16 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
   function showPenControls(pattern){
     for(const id of ['rimWave','rimStrength'])$(id).parentElement.hidden=rimStyle(pattern)==='plain';
-    $('rim-inks').hidden=rimStyle(pattern)!=='double';
+    $('rim-redraw').hidden=$('rim-inks').hidden=rimStyle(pattern)!=='double';
     syncInks();
   }
+  $('rim-redraw').onclick=()=>{
+    const layer=currentLayer();
+    if(layer?.kind!=='photo'||rimStyle(layer.rimPattern)!=='double')return;
+    if(!layer.paperEdge)return notice('请先增加描边宽度。');
+    edit(()=>redrawRim(layer));
+    $('rim-redraw').focus({preventScroll:true});
+  };
   const inkButtons=root.querySelectorAll('[data-rim-ink]');
   function syncInks(){
     for(const b of inkButtons)b.setAttribute('aria-pressed',String($('rimColor').value===rimInks[b.dataset.rimInk]));

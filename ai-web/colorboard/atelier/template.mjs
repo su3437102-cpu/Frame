@@ -214,14 +214,20 @@ export function atelierMarkup(assetRoot) {
                 <div id="rim-tools" hidden>
                   <div class="color-row"><label for="rimColor">描边颜色</label>
                     <div class="rim-palette">
-                      <div id="rim-inks" role="group" aria-label="双圈常用色" hidden>
+                      <div id="rim-inks" role="group" aria-label="随形速写常用色" hidden>
                         <button type="button" data-rim-ink="ivory" title="暖白" aria-label="暖白"></button>
                         <button type="button" data-rim-ink="gold" title="金黄" aria-label="金黄"></button>
                       </div>
                       <input type="color" id="rimColor" title="自定义颜色">
                     </div>
                   </div>
-                  <label class="color-row">纹样<select id="rimPattern"><option value="plain">实线</option><option value="hand">手绘</option><option value="double">手绘双圈</option></select></label>
+                  <div class="color-row">
+                    <label for="rimPattern">纹样</label>
+                    <div class="rim-palette">
+                      <button type="button" id="rim-redraw" class="button compact outline" hidden>换笔迹</button>
+                      <select id="rimPattern"><option value="plain">实线</option><option value="hand">手绘</option><option value="double">随形速写</option></select>
+                    </div>
+                  </div>
                   <label class="color-row" style="display:grid;grid-template-columns:max-content minmax(0,1fr) 4ch">起伏幅度<input style="min-width:0;width:100%" type="range" id="rimWave" min="0" max="100"><output></output></label>
                   <label class="color-row" style="display:grid;grid-template-columns:max-content minmax(0,1fr) 4ch">毛刺强度<input style="min-width:0;width:100%" type="range" id="rimStrength" min="0" max="100"><output></output></label>
                   <label class="color-row" style="display:grid;grid-template-columns:max-content minmax(0,1fr) 4ch">描边透明度<input style="min-width:0;width:100%" type="range" id="rimTransparency" min="0" max="100"><output></output></label>
