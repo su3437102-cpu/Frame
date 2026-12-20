@@ -1,7 +1,22 @@
 import {Collage} from './artwork.mjs';
 
 // Original crayon and pen sprites. Bounds keep the tray, drag and render ratios identical.
+// Keep the original IDs loadable for placed layers and saved brush strokes.
+const archived=new Set(['tomato','olive','martini','skewer','opener','violet','candles','poppy','cutlery']);
+const cafe = [
+  ['espresso','咖啡杯碟',312,268],
+  ['croissant','牛角包',341,262],
+  ['moka','摩卡壶',301,345],
+  ['cake','樱桃蛋糕',333,350],
+  ['machine','意式咖啡机',326,333],
+  ['fork-spoon','交叉叉勺',286,328],
+  ['flan','焦糖布丁',349,266],
+  ['fish','柠檬鱼盘',389,257],
+  ['donut','甜甜圈',345,275]
+];
+const cafeKeys=new Set(cafe.map(([key])=>key));
 export const tableArt = [
+  ...cafe,
   ['wine','红酒杯',167,218],
   ['tomato','番茄',189,206],
   ['opener','开瓶器',195,214],
@@ -49,7 +64,8 @@ export const tableArt = [
   group:['burst','bigstar','ivory','gold','comet','trio','heart','spring','rays','drops','pink','pop','star','twinkle','chain','loop'].includes(key)?'doodles':'crayons'
 }));
 
-const byKey=new Map(tableArt.map(item=>[item.id.slice(6),item]));
+export const trayArt=tableArt.filter(item=>!archived.has(item.id.slice(6)));
+const byKey=new Map(trayArt.map(item=>[item.id.slice(6),item]));
 const box=(x,y,w,h)=>[x/.75,y/1.5,w/.75,h/.75];
 const pen='#fffae9';
 export const tableNotes=[
@@ -72,12 +88,12 @@ export function tableSticker(asset,x=450,y=600,size=150,rotation=0){
 // A large mark goes under the dish. Smaller marks touch the rim or
 // occupy the nearest clear space. Never put the large motif on top of food.
 const sets=[
-  ['burst','comet','heart','pink','chain','star'],
+  ['burst','comet','espresso','pink','chain','star'],
   ['bigstar','cheers','wine','twinkle','grape','sun'],
   ['gold','trio','spring','rays','loop','star'],
   ['bigstar','daisy','lemon','drops','herb','twinkle'],
   ['ivory','salud','toast','pink','orange','blue'],
-  ['burst','trio','cutlery','pop','vine','star']
+  ['burst','trio','fork-spoon','pop','vine','star']
 ];
 export const rimInks={ivory:'#fffcf2',gold:'#efc34e'};
 export function rimStyle(pattern){
@@ -107,17 +123,25 @@ export function dressTable(art,seed){
   const [back,top,right,left,foot,spark]=sets[variant];
   // Vary small accents within a palette, keeping the same plate hierarchy.
   const details={
-    wine:['wine','martini','candles'],grape:['grape','olive','skewer'],
-    daisy:['daisy','poppy','candle'],lemon:['lemon','berry','cheese'],
-    herb:['herb','vine','bread'],orange:['orange','tomato','grape'],
-    vine:['vine','opener','bread'],blue:['blue','violet','sun']
+    espresso:['espresso','heart','moka'],chain:['chain','chain','croissant'],
+    grape:['grape','cheese','orange'],
+    trio:['trio','espresso','machine'],
+    spring:['spring','flan','donut'],
+    daisy:['cake','daisy','candle'],lemon:['lemon','berry','cheese'],
+    herb:['herb','vine','bread'],orange:['orange','lemon','grape'],
+    vine:['fish','vine','bread'],blue:['blue','twinkle','sun']
   };
-  const detail=key=>details[key]?.[Math.floor(seed/6)%3]||key;
+  const detail=key=>key==='trio'&&variant!==2?key:details[key]?.[Math.floor(seed/6)%3]||key;
   const dishes=art.slice(2).map(l=>({x:l.x*.75,y:l.y*1.5,w:l.w*.75,h:l.h*.75,deg:l.rotation}));
   const main=dishes.at(-1);
   const {x,y,w,h,deg}=main;
   const rear=[],front=[];
-  const stamp=(key,cx,cy,size,angle=0)=>tableSticker(byKey.get(key),cx,cy,size,angle);
+  function stamp(key,cx,cy,size,angle=0){
+    const layer=tableSticker(byKey.get(key),cx,cy,size,angle);
+    // Keep fine ink visible over the journal's darkened dining room.
+    if(cafeKeys.has(key))layer.blend='screen';
+    return layer;
+  }
   const rim=rimInks[back];
   if(rim){
     const strokeSeed=Math.imul(seed+1,0x9e3779b1);

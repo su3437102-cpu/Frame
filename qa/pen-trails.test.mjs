@@ -9,7 +9,7 @@ function sample(style,distance){
 }
 
 test('continuous pens and repeating motifs follow the path, with stable spacing',()=>{
-  assert.equal(motifs.size,41);
+  assert.equal(motifs.size,50); // includes nine legacy stamps for saved drawings
   assert.equal(trailPens.size,7);
   for(const id of motifs.keys()){
     const a=sample(id,360),b=sample(id,580);

@@ -1,14 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {contours,sketchPasses} from '../ai-web/colorboard/atelier/rim-sketch.mjs';
 import {supper} from '../ai-web/colorboard/atelier/supper.mjs';
-import {tableArt,tableNote,tableNotes,applyDoubleRim,rimStyle,rimInks} from '../ai-web/colorboard/atelier/table-art.mjs';
+import {tableArt,trayArt,tableNote,tableNotes,applyDoubleRim,rimStyle,rimInks} from '../ai-web/colorboard/atelier/table-art.mjs';
 
 const image=id=>({id,name:id,image:{width:720,height:490}});
 const stock=new Map(tableArt.map(a=>[a.id,a]));
 test('table art is transparent stock with muted pigment, separate from editable notes',()=>{
-  assert.equal(stock.size,41);
+  assert.equal(stock.size,50);
+  const newIds=['espresso','croissant','moka','cake','machine','fork-spoon','flan','fish','donut'];
+  assert.deepEqual(trayArt.slice(0,newIds.length).map(a=>a.id),newIds.map(id=>'table-'+id));
+  for(const a of trayArt.slice(0,newIds.length)){
+    const png=readFileSync(new URL('../ai-web/colorboard/atelier/assets/'+a.file,import.meta.url));
+    assert.equal(png[25],6); // RGBA
+    assert.equal(png.readUInt32BE(16)/png.readUInt32BE(20),a.ratio);
+  }
+  assert.equal(trayArt.length,41);
+  assert.equal(new Set(trayArt.map(a=>a.id)).size,41);
   for(const a of tableArt){
     assert(existsSync(new URL('../ai-web/colorboard/atelier/assets/'+a.file,import.meta.url)));
     assert.equal(a.kind,'cutout');
@@ -45,7 +54,8 @@ test('sketch follows concavities and separate islands, with fixed pressure for a
 });
 
 test('table settings keep the source sequence and place the backing below all dishes',()=>{
-  const patterns=new Set();
+  const patterns=new Set(),seen=new Set();
+  const active=new Set(trayArt.map(a=>a.id));
   for(let count=1;count<=4;count++)for(let seed=0;seed<60;seed++){
     const items=Array.from({length:count},(_,i)=>image('dish'+i));
     const generate=()=>supper(image('room'),items,seed,false).art;
@@ -71,10 +81,13 @@ test('table settings keep the source sequence and place the backing below all di
     patterns.add(decor.map(l=>l.asset).join('/'));
     assert(decor.length>=2&&decor.length<=6);
     for(const l of decor){
-      assert(stock.has(l.asset));
+      assert(active.has(l.asset));
+      seen.add(l.asset);
+      if(trayArt.slice(0,9).some(a=>a.id===l.asset))assert.equal(l.blend,'screen');
       assert(l.x>=0&&l.x<=1200&&l.y>=0&&l.y<=800);
       assert.equal(l.paperEdge,undefined);
     }
   }
   assert(patterns.size>=6);
+  for(const item of trayArt.slice(0,9))assert(seen.has(item.id),item.id);
 });

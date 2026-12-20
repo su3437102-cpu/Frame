@@ -1,6 +1,6 @@
 import {foodShelf} from './food-shelf.mjs';
 import {plateBounds,platePicker,localRegion,traceRim} from './plates.mjs';
-import {rimInks,rimStyle,redrawRim,applyDoubleRim,tableArt,tableSticker,tableNotes,tableNote} from './table-art.mjs';
+import {rimInks,rimStyle,redrawRim,applyDoubleRim,tableArt,trayArt,tableSticker,tableNotes,tableNote} from './table-art.mjs';
 import {supper} from './supper.mjs';
 import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
 import {cityTheme} from './solo.mjs';
@@ -480,9 +480,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       ? [...new Set(state.layers.map(layer => layer.asset))].map(id => images.get(id)).filter(asset => asset && !asset.uploaded)
       : Collage.library.map(asset => images.get(asset.id));
     const pens=[...trailPens.keys()].filter(id=>id!=='table-gold');
-    const drawings=[...pens,...tableArt.filter(a=>!trailPens.has(a.id)).map(a=>a.id)];
+    const drawings=[...pens,...trayArt.filter(a=>!trailPens.has(a.id)).map(a=>a.id)];
     const groups={accents:drawings.map(id=>images.get(id)),...materialGroups(images)};
-    const stockIds=new Set(['table-gold',...Object.values(groups).flat().map(a=>a.id)]);
+    const stockIds=new Set([...tableArt.map(a=>a.id),...Object.values(groups).flat().map(a=>a.id)]);
     const assets=group==='all'||group==='mine'?state.uploads.map(id=>images.get(id)):[];
     for (const asset of assets) {
       if (!asset) continue;
