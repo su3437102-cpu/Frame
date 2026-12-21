@@ -1,6 +1,6 @@
 // Sample both sides of the rim. Reward a continuous boundary in all quadrants,
 // rather than selecting the highest contrast garnish in the centre.
-export function plateBounds(image,box,extra){
+export function plateBounds(image,box,extra,overhead=false){
  const candidates=[];
  const w=200,h=Math.round(w*image.height/image.width);
  if(h>600||h<60)return box;
@@ -15,7 +15,7 @@ export function plateBounds(image,box,extra){
  const inner=new Int32Array(48),outer=new Int32Array(48);
  let lastA,lastB;
  function score(x,y,a,b){
-  if(b<a*.365||b>a*.88||x-a<1||x+a>w-2||y-b<1||y+b>h-2)return;
+  if(b<a*.365||b>a*(overhead ? 1.04 : .88)||x-a<1||x+a>w-2||y-b<1||y+b>h-2)return;
   if(a!==lastA||b!==lastB){
    lastA=a;lastB=b;
    for(let i=0;i<48;i++){
@@ -55,7 +55,7 @@ export function plateBounds(image,box,extra){
  if(box)refine(box,2);
  else{
   for(let a=29;a<97;a+=2)for(let b=13;b<=Math.min(a,h*.46);b+=2)
-   for(let x=a+2;x<w-a;x+=2)for(let y=Math.max(b+2,Math.round(h*.25));y<h-b;y+=2)score(x,y,a,b);
+   for(let x=a+2;x<w-a;x+=2)for(let y=Math.max(b+2,Math.round(h*(overhead ? .08 : .25)));y<h-b;y+=2)score(x,y,a,b);
   if(match)refine(match,2);
  }
  if(extra&&match){

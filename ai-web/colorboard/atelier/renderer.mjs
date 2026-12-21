@@ -1,3 +1,4 @@
+import {paintDish} from './dish-drawing.mjs';
 import {sketchRim} from './rim-sketch.mjs';
 import {rimStyle} from './table-art.mjs';
 import {clipSupper} from './supper.mjs';
@@ -170,6 +171,7 @@ export const Renderer = (() => {
   }
 
   function drawPhoto(ctx, image, layer, w, h, inkFilter) {
+    if(layer.dishInk&&image)return paintDish(ctx,image,layer.dishInk,w,h);
     image=photoWindow(image,layer);
     if (!image) return;
     const [dw, dh] = photoDimensions(image, layer, w, h);
@@ -207,6 +209,10 @@ export const Renderer = (() => {
   }
 
   function textFont(ctx, layer, lineHeight) {
+    if(layer.dishFace&&!layer.font){
+      ctx.font=layer.dishFace==='script'?'italic '+lineHeight*1.17+'px "Times New Roman", serif':'400 '+lineHeight*1.08+'px Arial, sans-serif';
+      return false;
+    }
     const artistic = layer.font && JournalArt.fonts.find(font => font.id === layer.font);
     const brush = layer.style === 'brush';
     const family = layer.fineTitle ? "Georgia, serif" : artistic?.family || (brush ? '"Template Brush", KaiTi, STKaiti, "Noto Serif CJK SC", serif'
@@ -675,7 +681,7 @@ export const Renderer = (() => {
       if(layer.registration)return Math.min(box.contentW/2-Math.abs(localX),box.contentH/2-Math.abs(localY))<7;
       if (layer.kind === 'stroke') return BrushArt.hit(layer, box.contentW, box.contentH, localX, localY);
       const asset = images?.get(layer.asset);
-      if (!asset?.alpha) return true;
+      if (layer.dishInk || !asset?.alpha) return true;
       const [dw, dh] = photoDimensions(photoWindow(asset.image,layer), layer, box.contentW, box.contentH);
       if (!dw || !dh) return false;
       const {width: aw, height: ah, pixels} = asset.alpha;

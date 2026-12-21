@@ -103,10 +103,29 @@ export function atelierMarkup(assetRoot) {
                 <details id="solo">
                   <summary>单主体 · 智能切片</summary>
                   <div id="solo-themes" role="group" aria-label="单主体主题"></div>
+                  <div id="dish-modes" hidden role="group" aria-label="食物模板">
+                    <button type="button" class="button compact outline" id="dish-table" aria-pressed="true">餐桌手记</button>
+                    <button type="button" class="button compact outline" id="dish-ink" aria-pressed="false">半幅手绘</button>
+                  </div>
                   <label class="color-row">主照片<select id="solo-source"></select></label>
                   <label class="color-row" id="ridge-examples" hidden>内置示例<select id="ridge-demo"><option value="single">山脊 · 单图</option><option value="trio">海岸与街角 · 三图</option></select></label>
                   <input type="file" id="solo-file" multiple accept="image/*" hidden>
                   <button class="button outline compact" type="button" id="solo-upload">导入照片 · 可多选</button>
+                  <section id="dish-controls" hidden>
+                    <label class="color-row">整体布局<select id="dish-layout"></select></label>
+                    <div id="dish-adjust"></div>
+                    <div id="dish-tools"><label><input id="dish-caption" type="checkbox"> 标题与小字</label>
+                      <label>纸色 <input id="dish-bg" type="color"></label>
+                      <button type="button" class="button compact outline" id="dish-reset">恢复取景</button>
+                    </div>
+                    <p id="dish-hint" class="style-note"></p>
+                    <details id="dish-area"><summary>调整餐盘与线条</summary>
+                      <div id="dish-lines"></div>
+                      <p class="style-note">拖框添加或修正盘沿，轻点盘内移除。最多 6 个。</p>
+                      <canvas id="dish-source" aria-label="框选餐盘"></canvas>
+                      <button type="button" class="button compact outline" id="dish-clear">移除盘沿</button>
+                    </details>
+                  </section>
                   <div id="food-kit" hidden><label id="bbq-option" hidden><input type="checkbox" id="food-mode"> 烤肉店专用三图</label></div>
                   <div id="city-kit" hidden>
                     <button type="button" class="button outline compact" id="city-load">富士山三联 · 导入三张</button>

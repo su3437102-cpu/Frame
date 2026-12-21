@@ -13,10 +13,11 @@ async function dish(image,uv){
 }
 
 // Trim phone chrome only when two broad horizontal cuts enclose a photograph.
-function content(image){
+export function content(image,rangeOnly=false){
  const c=document.createElement('canvas'),g=c.getContext('2d');
- c.width=160;c.height=Math.round(160*image.height/image.width);
- if(c.height<290||c.height>500)return image;
+ const height=Math.round(160*image.height/image.width);
+ if(height<290||height>500)return image;
+ c.width=160;c.height=height;
  g.drawImage(image,0,0,c.width,c.height);
  const data=g.getImageData(0,0,c.width,c.height).data;
  const edges=[];
@@ -27,10 +28,22 @@ function content(image){
    if(Math.abs(data[i-640]-data[i+640])+Math.abs(data[i-639]-data[i+641])+Math.abs(data[i-638]-data[i+642])>75)votes++;
   }
   if(votes>120)edges.push(y);
+  else if(rangeOnly&&votes>64){
+   // A screenshot can have dark bars meeting a dark photo. Require
+   // a near-uniform strip on the outside before accepting a weak edge.
+   const row=y+(y<c.height/2?-2:2);
+   let flat=0;
+   for(let x=1;x<160;x++){
+    const i=4*(row*160+x);
+    if(Math.abs(data[i]-data[i-4])+Math.abs(data[i+1]-data[i-3])+Math.abs(data[i+2]-data[i-2])<12)flat++;
+   }
+   if(flat>148)edges.push(y);
+  }
  }
  const top=edges.filter(y=>y<c.height*.28).pop(),bottom=edges.find(y=>y>c.height*.68);
  if(!top||!bottom)return image;
  const y=(top+1)*image.height/c.height,h=(bottom-top-2)*image.height/c.height;
+ if(rangeOnly)return [0,y/image.height,1,h/image.height];
  c.width=image.width;c.height=Math.round(h);g.drawImage(image,0,y,image.width,h,0,0,c.width,c.height);
  return c;
 }

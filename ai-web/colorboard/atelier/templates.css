@@ -372,3 +372,16 @@
 #solo-extras{margin:6px 0}
 
 #material-list .material-item canvas{width:100%;height:100%;object-fit:cover}
+
+#dish-modes:not([hidden]), #dish-tools {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+#dish-modes button{flex:1;min-height:36px}
+#dish-modes button[aria-pressed=true]{background:var(--accent-ink);color:#221b14;border-color:transparent}
+#dish-controls{margin-block:10px}
+#dish-adjust label,#dish-lines label{display:grid;grid-template-columns:5em 1fr 3em;align-items:center;min-height:34px}
+#dish-controls input[type=range]{width:100%;min-width:0}
+#dish-controls output{text-align:right;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+#dish-tools label{display:flex;gap:5px;align-items:center}
+#dish-tools input[type=color]{width:36px;height:26px}
+#dish-tools button{margin-left:auto}
+#dish-area{border-block:1px solid var(--line)}
+#dish-source{display:block;width:auto;height:auto;max-width:100%;max-height:390px;cursor:crosshair;touch-action:none;margin:8px auto}
