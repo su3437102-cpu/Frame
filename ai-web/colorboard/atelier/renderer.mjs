@@ -1,3 +1,4 @@
+import {drawInk} from './art-ink.mjs';
 import {paintDish} from './dish-drawing.mjs';
 import {sketchRim} from './rim-sketch.mjs';
 import {rimStyle} from './table-art.mjs';
@@ -174,7 +175,7 @@ export const Renderer = (() => {
     if(layer.dishInk&&image)return paintDish(ctx,image,layer.dishInk,w,h);
     image=photoWindow(image,layer);
     if (!image) return;
-    const [dw, dh] = photoDimensions(image, layer, w, h);
+    let [dw, dh] = photoDimensions(image, layer, w, h);
     if (!dw || !dh) return;
     const tone = [inkFilter,tones[layer.tone]].filter(f=>f&&f!=='none').join(' ')||'none';
     const blur = Number.isFinite(layer.blur) ? Math.min(12, Math.max(0,layer.blur)) : 0;
@@ -183,7 +184,12 @@ export const Renderer = (() => {
       const radius = blur * Math.hypot(transform.a, transform.b);
       ctx.filter = (tone === 'none' ? '' : tone + ' ') + 'blur(' + radius + 'px)';
     } else ctx.filter = tone;
-    const [dx, dy] = photoOffset(layer, dw, dh, w, h);
+    let [dx, dy] = photoOffset(layer, dw, dh, w, h);
+    if(layer.artUV){
+      const [u,v,a,b]=layer.artUV;
+      dw=w/a;dh=h/b;
+      dx=dw*(.5-u)-w/2;dy=dh*(.5-v)-h/2;
+    }
     const matte=matteImage(image,alphaEdge(layer));
     if(layer.signalVersion && (layer.asciiEdge||layer.echo||layer.trail||layer.split)){
       ctx.save();
@@ -206,6 +212,12 @@ export const Renderer = (() => {
       ctx.restore();
     }else ctx.drawImage(matte,dx-dw/2,dy-dh/2,dw,dh);
     ctx.filter = 'none';
+    if(layer.artInk)drawInk(ctx,image,layer.artInk,dx-dw/2,dy-dh/2,dw,dh,layer.artPass);
+    if(layer.artBorder){
+      ctx.lineWidth=layer.artBorder*2;
+      ctx.strokeStyle='#fffefa';
+      ctx.strokeRect(-w/2,-h/2,w,h);
+    }
   }
 
   function textFont(ctx, layer, lineHeight) {

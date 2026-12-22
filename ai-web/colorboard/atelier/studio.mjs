@@ -14,6 +14,7 @@ import {stockStudies,studies} from './studies.mjs';
 import {additions,materialGroups,fillJournal,resolveStock,stockResolver,localPack} from './journal-stock.mjs';
 import {compositions,validStudy} from './composition.mjs';
 import { Collage } from './artwork.mjs';
+import {autoLevel,composeArt,editions,panels} from './art-panels.mjs';
 import { MontageArt } from './montage.mjs';
 import { CollageTemplates } from './templates.mjs';
 import { Renderer } from './renderer.mjs';
@@ -289,6 +290,15 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function resetExample() {
+    if(activeArt()){
+      const opts=activeArt();
+      void loadAssets(samples).then(()=>{
+        if(signal.aborted||opts!==activeArt())return;
+        const sample=images.get(samples[opts.shape]);
+        if(sample.image)edit(()=>buildArt([sample],opts),'已载入示例。');
+      });
+      return;
+    }
     if (state.journal) {
       loadJournalExample(state.journal.profile);
       return;
@@ -341,7 +351,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   function removeMaterial(asset) {
     edit(() => {
+      const plan=activeArt();
       state.uploads = state.uploads.filter(id => id !== asset.id);
+      if(plan&&plan.auto&&!artPanel.hidden&&artSources().length){
+        return buildArt(artSources(),settingsFor(artSources()));
+      }
       state.layers = state.layers.filter(layer => layer.asset !== asset.id);
     }, '已从当前拼贴移除素材及其图层。');
   }
@@ -428,7 +442,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const layer=Collage.photo(asset,1200*x/canvas.width,800*y/canvas.height,390,350,{fit:'contain',mask:'rect',paperEdge:5});
       edit(()=>{
         if(target){
-          for(const key of ['points','windowUV','supperCut','cutPath','focusX','focusY'])delete target[key];
+          for(const key of ['points','windowUV','artUV','supperCut','cutPath','focusX','focusY'])delete target[key];
           if(target.dishInk)Object.assign(target.dishInk,studyDish(asset.image));
           Object.assign(target,{asset:asset.id,fit:'contain',mask:'rect'});
         }else{state.layers.push(layer);selectedId=layer.id}
@@ -764,7 +778,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const design = styleById.get(state.style);
     const [w, h] = Renderer.dimensions(state);
     if (!currentLayer()) selectedId = null;
-    $('work-title').textContent = state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
+    $('work-title').textContent = activeArt() ? '艺术拼贴 · '+(state.artPlan.level<80?panels[state.artPlan.shape]:design.title) : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
     $('work-subtitle').textContent = state.example ? (design.group ? '可编辑模板' : '工作室示例') : w + ' × ' + h + ' px';
     $('style-note').textContent = design.action;
     $('variation').value = state.variation;
@@ -791,6 +805,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     syncMontageMaterials();
     syncJournalControls();
     syncDish();
+    syncArt();
     enqueuePaint();
     const pending = state.layers.map(layer => layer.asset).filter(id => images.has(id) && !images.get(id).image);
     if (pending.length) void loadAssets(pending).then(enqueuePaint);
@@ -936,6 +951,12 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }
     edit(() => {
       state.example = false;
+      if(append&&activeTab==='compose'&&!artPanel.hidden&&materials.every(a=>a.kind==='source')){
+        state.uploads=combined;
+        const photos=artSources();
+        buildArt(photos,settingsFor(photos));
+        return;
+      }
       if (append) {
         state.uploads = combined;
         for (const [index, asset] of materials.entries()) {
@@ -1005,6 +1026,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         }
         layer.asset = asset.id;
         delete layer.windowUV;
+        delete layer.artUV;
         if(!hasTransparency){delete layer.paperEdge;delete layer.asciiEdge;}
         if (state.journal?.photos.includes(target.asset) && layer.journalRole === 'photo-' + target.asset) {
           state.journal.photos = state.journal.photos.map(id => id === target.asset ? asset.id : id);
@@ -2018,7 +2040,108 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }catch{notice('无法读取样片包，请选择完整的 .journal 文件。')}
   };
 
+  const artPanel=$('art-studio'),levelControl=$('art-level');
+  const artSources=()=>state.uploads.map(id=>images.get(id)).filter(a=>a?.uploaded&&a.image);
+  const samples=['ridge-town','ridge-sea','city-street'];
+  const defaultArt={shape:0,edition:editions[0],seed:0,auto:true,poster:false,color:false,lines:false};
+  let previewKey='', sliding=false;
+  const activeArt=()=>state.artPlan&&state.layers.some(l=>l.artPart)?state.artPlan:null;
+  function settingsFor(photos){
+    const opts=activeArt()||defaultArt;
+    return {...opts,level:opts.auto?autoLevel(photos.length):opts.level};
+  }
+
+  function syncArt(){
+    if(artPanel.hidden)return;
+    const photos=artSources(),opts=settingsFor(photos);
+    const used=new Set(state.layers.map(l=>l.asset));
+    const n=photos.filter(p=>used.has(p.id)).length;
+    $('art-count').textContent=!photos.length?'内置样片':activeArt()&&n<photos.length?n+' / '+photos.length+' 张':photos.length+' 张';
+    levelControl.value=opts.level;
+    $('art-value').value=opts.level+'%';
+    $('art-auto').setAttribute('aria-pressed',String(opts.auto));
+    for(const b of artPanel.querySelectorAll('[data-art-fx]'))b.setAttribute('aria-pressed',String(opts[b.dataset.artFx]));
+    for(const b of $('art-panels').children)b.setAttribute('aria-pressed',String(opts.level<80&&opts.shape===+b.dataset.shape));
+    for(const b of root.querySelectorAll('[data-template-group="art"]'))b.setAttribute('aria-pressed',String(opts.level>=80&&opts.edition===b.dataset.templateId));
+    const key=photos[0]?.id||'samples';
+    if(previewKey===key)return;
+    previewKey=key;
+    const draw=()=>{
+      if(signal.aborted||key!==previewKey)return;
+      for(const b of $('art-panels').children){
+        const shape=+b.dataset.shape;
+        const photo=photos[0]||images.get(samples[shape]);
+        if(!photo?.image)continue;
+        const scene=composeArt([photo],{...defaultArt,shape,level:12});
+        Renderer.paint(b.firstChild,{...scene,aspect:'journal',flat:true},images,{ratio:.25});
+      }
+    };
+    if(photos.length)draw();else void loadAssets(samples).then(draw);
+  }
+
+  function buildArt(photos,opts){
+    const {layers,bg,aspect='journal'}=composeArt(photos,opts);
+    for(const layer of layers)layer.artPart=true;
+    state={...state,style:opts.edition,aspect,regionCount:1,bg,flat:true,layers,
+      journal:null,journalPlan:null,montage:null,example:!photos[0].uploaded,artPlan:opts};
+    selectedId=null;
+  }
+  function applyArt(change,dragging=false){
+    if(!ready||saving)return;
+    const photos=artSources();
+    const opts={...settingsFor(photos),...change};
+    if(opts.auto)opts.level=autoLevel(photos.length);
+    if(!photos.length){
+      if(change.shape!==undefined&&!change.seed)opts.sample=samples[opts.shape];
+      opts.sample??=samples[opts.shape];
+      const sample=images.get(opts.sample);
+      if(!sample?.image)return notice('样片尚未载入，可直接导入自己的照片。');
+      photos.push(sample);
+    }
+    if(!sliding){finishFilter();checkpoint()}
+    sliding=dragging;
+    buildArt(photos,opts);
+    if(dragging&&viewportLayout===Renderer.dimensions(state).join('×')){syncArt();enqueuePaint()}
+    else render();
+    notice('已重组画面，可单独移动和调整每个裁片。');
+  }
+  function shuffleArt(){
+    const opts=settingsFor(artSources());
+    const seed=crypto.getRandomValues(new Uint32Array(1))[0]||1;
+    const next=(index,n)=>(index+1+seed%(n-1))%n;
+    applyArt({seed,shape:next(opts.shape,3),edition:editions[next(editions.indexOf(opts.edition),4)]});
+  }
+
+  for(const [shape,name] of panels.entries()){
+    const b=document.createElement('button');
+    b.type='button';b.dataset.shape=shape;
+    b.append(document.createElement('canvas'),name);
+    b.addEventListener('click',()=>{
+      const {auto,level}=settingsFor(artSources());
+      applyArt({shape,seed:0,...(level>=80?{auto:false,level:12}:{auto})});
+    });
+    $('art-panels').append(b);
+  }
+  $('art-import').addEventListener('click',openFilePicker);
+  $('art-shuffle').addEventListener('click',shuffleArt);
+  $('art-auto').addEventListener('click',()=>applyArt({auto:!settingsFor(artSources()).auto}));
+  for(const b of artPanel.querySelectorAll('[data-art-fx]')){
+    const key=b.dataset.artFx;
+    b.addEventListener('click',()=>applyArt({[key]:!settingsFor(artSources())[key]}));
+  }
+  levelControl.addEventListener('input',()=>applyArt({level:+levelControl.value,auto:false},true));
+  function endSlide(){
+    if(!sliding)return;
+    sliding=false;render();
+  }
+  levelControl.addEventListener('change',endSlide);
+  levelControl.addEventListener('blur',endSlide);
+
   function pickTemplate(id, journal = false) {
+    if(editions.includes(id)){
+      pickedTemplate=undefined;
+      return applyArt({edition:id,level:100,auto:false,seed:0});
+    }
     pickedTemplate = {id, journal};
     for (const button of root.querySelectorAll('#template-choices button')) {
       button.setAttribute('aria-pressed', String((button.dataset.templateId || button.dataset.journalLayout) === id));
@@ -2037,6 +2160,13 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const button = event.target.closest('button[data-filter]');
     if (!button) return;
     const filter = button.dataset.filter;
+    artPanel.hidden=filter!=='art';
+    if(!artPanel.hidden){
+      syncArt();
+      const uncomposed=state.layers.length>0 && !styleById.get(state.style).group &&
+        state.layers.every(l=>l.kind==='photo'&&state.uploads.includes(l.asset)&&l.fit==='contain');
+      if(ready&&uncomposed&&!activeArt()&&artSources().length)applyArt({});
+    }
     smartPreview.closest('details').hidden=filter!=='journal';
     $('solo').hidden=filter!=='all';
     if(filter==='all')solo.open=true;
@@ -2100,6 +2230,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     TemplateGallery.create({
       designs: [...lilyTemplates, ...CollageTemplates.designs], onPick:pickTemplate
     });
+    syncArt();
     const montageForm = $('montage-rules');
     for (const [key,choices] of Object.entries(MontageArt.choices)) {
       montageForm.elements.namedItem(key).append(...choices.map(([id,label])=>new Option(label,id)));
@@ -2194,6 +2325,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     mountStyles();
     showTab('compose');
     solo.open=true;
+    if(activeArt())root.querySelector('button[data-filter="art"]').click();
     if (problem) notice(problem);
     else if (results.some(item => item.status === 'rejected')) notice('有素材暂时加载失败，可重试打开这项素材。');
     else notice('');
@@ -2704,6 +2836,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   });
   $('restore').addEventListener('click', resetExample);
   $('remix').addEventListener('click', () => {
+    if(activeArt())return shuffleArt();
     if (state.style !== smartDesign.id) return applyDesign(state.style, true);
     showTab('compose');
     $('journal-smart-generate').closest('details').open = true;
