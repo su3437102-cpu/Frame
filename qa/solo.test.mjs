@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {subjects,soloPlan,nextLayoutSeed} from '../ai-web/colorboard/atelier/solo.mjs';
+import {subjects,soloPlan,nextLayoutSeed,general,generalExtras,pickExtra} from '../ai-web/colorboard/atelier/solo.mjs';
 import {additions} from '../ai-web/colorboard/atelier/journal-stock.mjs';
 
 test('single-subject templates retain one exposure through every editable crop',()=>{
@@ -56,4 +56,33 @@ test('subject studies reserve the print edge for the hero and dispersion for one
     assert.ok(art.every(l=>!l.trail&&!l.echo));
     assert.ok(art.some(l=>l.name==='错位窄片'&&l.asset===hero.asset));
   }
+});
+
+test('general template retains four original sample pairs and an intact central cutout',()=>{
+  for(const [i,study] of subjects.entries()){
+    assert.ok(generalExtras.includes(study.accent));
+    const {art}=soloPlan({...general,study,accent:study.accent,tilt:study.tilt,title:study.title},study.sample,1);
+    assert.equal(art.find(l=>l.soloAux).asset,study.accent);
+    assert.ok(art.some(l=>l.text==='STUDY   /   0'+(i+1)));
+    assert.ok(art.some(l=>l.fineTitle&&l.text===study.title));
+    assert.ok(art.find(l=>l.name==='主体 · 全貌').paperEdge);
+    assert.equal(art.filter(l=>l.asset===study.sample).length,6);
+  }
+});
+
+test('general shuffles use real stock, exclude the source and avoid four recent accents',()=>{
+  for(const id of generalExtras)assert.ok(additions.some(a=>a.id===id));
+  const seen=new Set(),source=subjects[1].sample;
+  let history=[];
+  for(let seed=1;seed<=100;seed++){
+    const accent=pickExtra(seed,source,history);
+    assert.equal(accent,pickExtra(seed,source,history));
+    assert.ok(!history.includes(accent)&&accent!==source);
+    const {art}=soloPlan({...general,accent,tilt:0},source,1.75,seed);
+    assert.equal(art.find(l=>l.soloAux).asset,accent);
+    assert.equal(art.find(l=>l.name==='主体 · 全貌').asset,source);
+    history=[...history.slice(-3),accent];
+    seen.add(accent);
+  }
+  assert.equal(seen.size,generalExtras.length-1);
 });

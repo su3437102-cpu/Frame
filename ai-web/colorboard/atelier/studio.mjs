@@ -1,13 +1,12 @@
 import {dishControls} from './dish-controls.mjs';
 import {studyDish} from './dish-analysis.mjs';
 import {plateScene} from './dish-drawing.mjs';
-import {foodShelf} from './food-shelf.mjs';
+import {foodShelf,content} from './food-shelf.mjs';
 import {plateBounds,platePicker,localRegion,traceRim} from './plates.mjs';
 import {rimInks,rimStyle,redrawRim,applyDoubleRim,tableArt,trayArt,tableSticker,tableNotes,tableNote} from './table-art.mjs';
 import {supper} from './supper.mjs';
-import {inspectStreet,cityFragments,supportingPhotos,composeDetails} from './street.mjs';
-import {cityTheme} from './solo.mjs';
-import {subjects,soloPlan,nextLayoutSeed} from './solo.mjs';
+import {inspectStreet,cityFragments,supportingPhotos,composeDetails,addStudyDetails} from './street.mjs';
+import {cityTheme,subjects,soloPlan,nextLayoutSeed,general,generalExtras,pickExtra} from './solo.mjs';
 import {bloomPlan} from './bloom.mjs';
 import {printPlans} from './print-plans.mjs';
 import {finishStock} from './print-edge.mjs';
@@ -151,6 +150,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (!from.length) return;
     to.push(structuredClone(state));
     state = from.pop();
+    restoreGeneral();
     if (state.montage) setMontageControls(state.montage);
     else if (styleById.get(state.style).group==='montage') setMontageControls();
     render();
@@ -1230,7 +1230,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       notice('请选择 32 MB 以内的图片。');
       return;
     }
-    if (activeTab==='compose' && solo.open && !solo.hidden && theme.key==='food' && inkMode && state.layers.some(l=>l.dishInk)) {
+    if (activeTab==='compose' && solo.open && !solo.hidden &&
+        ((theme.key==='food' && inkMode && state.layers.some(l=>l.dishInk)) ||
+         (theme===general && state.journalPlan?.theme==='general' && state.style===smartDesign.id))) {
       return importSolo(selectedFiles);
     }
     const records = selectedFiles.map(file => ({
@@ -2187,6 +2189,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (signal.aborted) return;
     ready = true;
     savedState = JSON.stringify(state);
+    restoreGeneral();
     render();
     mountStyles();
     showTab('compose');
@@ -2225,8 +2228,27 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       cityKit=kit;pendingPhotos=[];manualLead=true;localPhoto=kit[2];resetLayout(false);populateSolo(localPhoto.id);previewSolo();
     }catch{if(!task.signal.aborted)soloReset('三联原片读取失败。')}
   };
+  // Analyze the photo between two phone UI bars, but keep its original
+  // asset and translate all supporting crops back to source coordinates.
+  const studiesCache=new WeakMap();
+  function photoContent(asset){
+    if(studiesCache.has(asset))return studiesCache.get(asset);
+    const range=content(asset.image,true);
+    if(!Array.isArray(range)){
+      studiesCache.set(asset,asset);
+      return asset;
+    }
+    const {width:w,height:h}=asset.image;
+    const image=document.createElement('canvas');
+    image.width=Math.min(w,1280);
+    image.height=Math.round(image.width*h*range[3]/w);
+    image.getContext('2d').drawImage(asset.image,0,h*range[1],w,h*range[3],0,0,image.width,image.height);
+    const result={...asset,image,range};
+    studiesCache.set(asset,result);
+    return result;
+  }
   const extracted=new WeakMap();
-  let theme=subjects[0],soloScene,localPhoto,job;
+  let theme=general,soloScene,localPhoto,job;
   $('solo-credit').href=assetRoot+'lily-real/SOURCES.txt';
   const nextSolo=$('solo-next'),map=$('solo-map');
   const streetSources=new WeakMap();
@@ -2330,6 +2352,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       food:['specimen-T.webp','petals.png','solo-berry.webp','night-fern.png'],
       coffee:['solo-bean.webp','notepad-source.png','specimen-T.webp','petals.png']
     };
+    if(plan.theme==='general')return generalExtras.map(asset=>({asset,name:images.get(asset).name}));
     if(plan.theme==='city')return [...plan.details,...plan.extras].map((windowUV,i)=>({asset:plan.source,windowUV,name:(i<3?'街景取样':'局部放大')+' 0'+(1+i%3)}));
     return (pools[plan.theme]||[]).map(file=>({asset:'journal-stock-'+file,name:images.get('journal-stock-'+file).name}));
   }
@@ -2376,9 +2399,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function populateSolo(id=picker.value){
     const photos=photosForSolo();
     if(cityKit&&theme===cityTheme&&!photos.includes(cityKit[2]))photos.unshift(cityKit[2]);
-    if(!manualLead||(id&&!photos.some(a=>a.id===id)))id=chooseLead(photos);
-    picker.replaceChildren(new Option('内置示例',''),...photos.map(a=>new Option(a.name,a.id)));
-    picker.value=photos.some(a=>a.id===id)?id:'';
+    const samples=theme===general?subjects.map(t=>new Option('内置示例 · '+(t.key==='food'?'草莓':t.name),t.sample)):[new Option('内置示例','')];
+    if(!manualLead||!photos.some(a=>a.id===id)&&!samples.some(o=>o.value===id))id=chooseLead(photos);
+    picker.replaceChildren(...samples,...photos.map(a=>new Option(a.name,a.id)));
+    picker.value=id||samples[0].value;
   }
   $( 'food-mode' ).onchange=()=>{resetLayout(false);previewSolo()};
   const plates=platePicker($('food-kit'),previewSolo);
@@ -2396,6 +2420,21 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       used.append(b);
     }
   }
+  function restoreGeneral(){
+    const plan=state.journalPlan;
+    if(plan?.theme!=='general'||state.style!==smartDesign.id)return;
+    theme=general;
+    manualLead=true;
+    layoutSeed=plan.seed;
+    recentLayouts=[];
+    localPhoto=images.get(plan.lead);
+    populateSolo(plan.lead);
+    for(const b of $('solo-themes').children)b.setAttribute('aria-pressed',String(b.dataset.subject==='general'));
+    $('city-kit').hidden=$('ridge-examples').hidden=$('solo-focus').hidden=true;
+    showSources(localPhoto?.uploaded?[localPhoto,...(plan.supportIds||[]).map(id=>images.get(id))]:[]);
+    nextSolo.disabled=false;
+    $('solo-status').textContent=(plan.supportIds?.length?'1 张主图 · '+plan.supportIds.length+' 张辅助图 · ':'')+'已套用通用模板 · 换一版会更换构图和辅助元素。';
+  }
   async function previewSolo(keep=false){
     if(keep===true&&!proof.hidden){job?.abort();soloScene=null;applySolo.disabled=true;}else
       soloReset(theme.key==='city'?'正在选取街景细节…':picker.value?'正在本机提取主体…':'正在载入样片…');
@@ -2405,7 +2444,13 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const food=selected.key==='food';
     updateDishVisibility();
     if(food)used.replaceChildren();
-    const original=images.get(picker.value);
+    const sample=selected===general&&subjects.find(t=>t.sample===picker.value);
+    const original=sample?null:images.get(picker.value);
+    const lead=original?.id||sample?.sample||selected.sample;
+    const previous=[...(state.journalPlan?.recentExtras||[]),...state.layers.filter(l=>l.soloAux).map(l=>l.asset)]
+      .filter(id=>generalExtras.includes(id));
+    if(sample&&!keep)resetLayout(false);
+    const accent=selected!==general?selected.accent:sample&&!keep?sample.accent:pickExtra(layoutSeed,lead,previous);
     const city=selected===cityTheme;
     $('city-kit').hidden=selected!==cityTheme;
     $('ridge-examples').hidden=!city;
@@ -2413,9 +2458,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const trio=city&&!original&&$('ridge-demo').value==='trio';
     const kit=selected===cityTheme&&cityKit?.[2]===original?cityKit:null;
     try{
-      await loadAssets([selected.accent,original?.id||selected.sample,...(trio?['ridge-sea','ridge-town']:[])]);
+      await loadAssets([accent,lead,...(trio?['ridge-sea','ridge-town']:[])]);
       cancel.throwIfAborted();
-      let source=images.get(selected.sample);
+      let source=images.get(sample?.sample||selected.sample);
       if(food&&inkMode){
         const asset=original||source;
         const plan=plateScene(asset,studyDish(asset.image));
@@ -2518,19 +2563,38 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         source=extracted.get(original);
         if(!source){
           const engine=createCutoutEngine(cancel);
-          const [part]=await engine.extract(original.image,{strict:false});
+          const [part]=await engine.extract(photoContent(original).image,{strict:false}).catch(()=>[]);
           cancel.throwIfAborted();
-          source=await prepareMaterial({id:nextMaterialId('solo-matte-'),kind:'cutout',blob:part.blob,name:'主体 · '+original.name});
-          extracted.set(original,source);
+          if(part){
+            source=await prepareMaterial({id:nextMaterialId('solo-matte-'),kind:'cutout',blob:part.blob,name:'主体 · '+original.name});
+            cancel.throwIfAborted();
+            extracted.set(original,source);
+          }else source=photoContent(original);
         }
       }
       cancel.throwIfAborted();
-      if(!source?.image||!images.get(selected.accent)?.image)throw Error();
+      if(!source?.image||!images.get(accent)?.image)throw Error();
       const aspect=source.image.width/source.image.height;
       const support=trio?['ridge-sea','ridge-town'].map(id=>images.get(id)):original&&!kit?photosForSolo().filter(a=>a!==original):[];
-      const plan=city?cityFragments(source,analysisOf(source),layoutSeed,kit,!kit):soloPlan(selected,source.id,aspect,layoutSeed);
-      if(support.length&&!trio)composeDetails(plan,source,support,analysisOf);
-      else supportingPhotos(plan,support,analysisOf);
+      const study={...general,accent,accentName:images.get(accent).name,tilt:subjects.find(t=>t.accent===accent)?.tilt||0};
+      if(sample)Object.assign(study,{study:sample,title:sample.title,note:sample.note});
+      const plan=city?cityFragments(source,analysisOf(source),layoutSeed,kit,!kit):soloPlan(study,source.id,aspect,layoutSeed);
+      if(!city){
+        plan.lead=lead;
+        plan.recentExtras=previous.slice(-3);
+      }
+      const inserts=city?support:support.map(photoContent);
+      if(support.length&&!trio){
+        if(city)composeDetails(plan,source,inserts,analysisOf);
+        else addStudyDetails(plan,source,inserts,analysisOf);
+      }else supportingPhotos(plan,support,analysisOf);
+      if(!city)for(const a of [source,...inserts]){
+        if(!a.range)continue;
+        for(const layer of plan.art)if(layer.asset===a.id&&layer.windowUV){
+          const [x,y,w,h]=layer.windowUV;
+          layer.windowUV=[x,a.range[1]+a.range[3]*y,w,a.range[3]*h];
+        }
+      }
       await loadArtworkFonts(plan.art);
       cancel.throwIfAborted();
       const scene=smartScene(plan);
@@ -2545,31 +2609,42 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         $('solo-focus').hidden=false;drawMap(source);
           $('solo-status').textContent=count+[cityTheme.name,'下沿交叠','侧向错落'][layoutSeed%3]+' · 选择取景编号后点原图调整。';return;
       }
-      $('solo-status').textContent=original?count+'取面积最大的前景，请检查轮廓后套用。':'内置样片 · 可替换为你的照片';
+      $('solo-status').textContent=count+(original?.id===source.id?'未提取到主体，已用原图排版。':'已套用通用模板 · 换一版会更换构图和辅助元素。');
     }catch{
       if(!cancel.aborted&&food&&inkMode)return soloReset('无法读取这张照片，请换一张。');
       if(!cancel.aborted&&food)return soloReset('未能识别主体，请重新框选并留出少量背景。');
       if(!cancel.aborted)soloReset(original?'未能提取主体，请换用轮廓清晰的照片或透明 PNG。':'未能载入示例，请重试。');
     }finally{task.abort()}
   }
-  for(const t of [...subjects,cityTheme]){
+  for(const t of [general,subjects.find(s=>s.key==='food'),cityTheme]){
     const button=makeButton(t.name,'',()=>{
-      theme=t;populateSolo();resetLayout(picker.value&&!cityKit);activePoint=0;
+      theme=t;populateSolo();resetLayout(t===general||picker.value&&!cityKit);activePoint=0;
       for(const b of $('solo-themes').children)b.setAttribute('aria-pressed',String(b===button));
       previewSolo();
     });
     button.dataset.subject=t.key;
     button.setAttribute('aria-pressed',String(t===theme));
-    const img=imageElement(images.get(t.sample).src);
-    img.alt='';
-    button.prepend(img);
+    if(t===general){
+      const stack=document.createElement('span');
+      stack.className='solo-stack';
+      for(const item of subjects.slice(0,3)){
+        const thumb=imageElement(images.get(item.sample).src);
+        thumb.alt='';
+        stack.append(thumb);
+      }
+      button.prepend(stack);
+    }else{
+      const img=imageElement(images.get(t.sample).src);
+      img.alt='';
+      button.prepend(img);
+    }
     $('solo-themes').append(button);
   }
   solo.ontoggle=async()=>{
     if(!solo.open)return soloReset('');
     await loaded;
     if(!signal.aborted&&solo.open){
-      populateSolo(localPhoto?.id||smartSources()[0]?.id||'');
+      populateSolo(manualLead?picker.value:localPhoto?.id||smartSources()[0]?.id||'');
       if(!layoutSeed&&picker.value&&!cityKit)resetLayout(true);
     }
   };
@@ -2589,7 +2664,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     try{
       const photos=await Promise.all(files.map(file=>prepareMaterial({id:nextMaterialId('solo-photo-'),name:file.name,kind:'source',blob:file})));
       if(signal.aborted||task.signal.aborted)return;
-      cityKit=null;pendingPhotos=photos;manualLead=theme.key==='food'&&inkMode;resetLayout(theme.key!=='food');
+      cityKit=null;pendingPhotos=photos;manualLead=theme===general||theme.key==='food'&&inkMode;resetLayout(theme.key!=='food');
       localPhoto=photos[0];
       populateSolo(manualLead?localPhoto.id:picker.value);
       previewSolo();
@@ -2609,7 +2684,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     edit(()=>{
       state={...state,...structuredClone(scene),uploads};
       selectedId=state.layers.find(l=>l.name==='主体 · 全貌')?.id;
-    },scene.journalPlan?.rule==='dish-sketch'?'已套用半幅手绘，可调整取景和文字。':'已套用单主体，可分别调整切片、文字和辅助元素。');
+    },scene.journalPlan?.theme==='general'?'已套用通用模板，可编辑切片、文字和辅助元素。':scene.journalPlan?.rule==='dish-sketch'?'已套用半幅手绘，可调整取景和文字。':'已套用单主体，可分别调整切片、文字和辅助元素。');
   };
 
   $('upload').addEventListener('click', openFilePicker);

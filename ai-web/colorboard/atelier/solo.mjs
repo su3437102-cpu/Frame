@@ -10,6 +10,19 @@ export const subjects=[
   {key:'food',name:'食物',title:'TASTE',sample:stock('berry'),accent:specimen('T'),note:'Garden fruit\nfine seeds\nsummer light',tilt:20}
 ];
 
+// The original studies are photo choices within one template.
+export const general={key:'general',name:'通用模板',title:'FORM',sample:subjects[0].sample,
+  note:'Found forms\nlight study\nclose up'};
+export const generalExtras=['specimen-D.webp','specimen-T.webp','night-fern.png','petals.png',
+  'solo-moon.webp','solo-cloud.webp','solo-bean.webp','notepad-source.png'].map(file=>'journal-stock-'+file);
+
+export function pickExtra(seed,source,previous=[]){
+  const available=generalExtras.filter(id=>id!==source);
+  const fresh=available.filter(id=>!previous.includes(id));
+  const pool=fresh.length?fresh:available.filter(id=>id!==previous.at(-1));
+  return pool[Math.floor(layoutRandom(seed)(0,pool.length))];
+}
+
 // One repeatable stream per composition. Repainting and moving a focus point
 // must never reshuffle the other photographs.
 export function layoutRandom(seed){
@@ -91,12 +104,12 @@ export function soloPlan(theme,source,aspect,seed=0,fixedKit=false){
   paper('墨黑底纸',[450,600,900,1200],{},'#050608');
   frame([148,219,174,254]);frame([742,153,135,193]);
   frame([538,1102,446,105]);
-  text('STUDY   /   0'+(theme.key==='city'?5:subjects.indexOf(theme)+1),[143,42,121,15]);
+  text('STUDY   /   0'+(theme.key==='city'?5:subjects.indexOf(theme.study||theme)+1||1),[143,42,121,15]);
   text(theme.note,[129,402,147,48],55);
   text('One subject\nseen through\nseveral panes.\n\nLight gathers\nat the edges.',[135,861,135,110],52);
   text('FRAME   LAB\nFIELD  NOTES',[128,1124,132,34],65);
   // A broken diagonal with a pocket of negative space between the two exposures.
-  const fruit=theme.key==='food';
+  const fruit=(theme.study||theme).key==='food';
   const top=slice('上部切片',578,wide?290:208,.12,fruit ? .32 : .04,.68,.39,.91);
   frame(top);
   slice('右缘切片',753,408,.71,.24,.27,.35,.98,88);
@@ -112,15 +125,16 @@ export function soloPlan(theme,source,aspect,seed=0,fixedKit=false){
   frame(detail);
   const strip=slice('错位窄片',361,775,.31,.41,.118,.39,1.04,92);
   frame(strip);
-  const moon=theme.key==='cloud';
-  pic(theme.accent,'辅助 · '+theme.name,[247,251,moon?154:161,moon?154:182],
+  const moon=theme.accent===stock('moon');
+  const bean=theme.accent===stock('bean');
+  pic(theme.accent,'辅助 · '+(theme.accentName||theme.name),[247,251,moon?154:161,moon?154:182],
     {fit:moon?'cover':'contain',mask:moon?'circle':'rect',rotation:theme.tilt,
-     tone:theme.key==='flower'?'negative':theme.key==='food'?'original':'mono',opacity:92,signalVersion:1});
+     tone:theme.accent===specimen('D')?'negative':moon||bean||theme.key==='city'?'mono':'original',opacity:92,signalVersion:1});
   frame([318,326,163,271]);
   text(theme.title,[752,989,258,69],100,{fineTitle:true,mono:false});
   text('F R A G M E N T    /    01',[518,1101,238,15],70);
   const variant=seed%3;
-  const aux=art.find(l=>l.asset===theme.accent);
+  const aux=art.findLast(l=>l.asset===theme.accent);
   aux.soloAux=true;
   const narrow=art.find(l=>l.name==='上部切片');
   Object.assign(narrow,{asciiEdge:true,asciiMode:['right','left','top','bottom'][seed%4],asciiDensity:93,asciiAmount:19,asciiFeather:56,asciiRough:58,split:20});
@@ -129,6 +143,18 @@ export function soloPlan(theme,source,aspect,seed=0,fixedKit=false){
   Object.assign(art.find(l=>l.name==='主体 · 近景'),{asciiEdge:true,asciiMode:['right','bottom','left','top'][seed%4],asciiDensity:90,asciiAmount:12,asciiFeather:64,asciiRough:58,split:0});
 
   const plan={schema:2,rule:'single-subject',version:3,theme:theme.key,source,seed,art};
+  if(theme.key==='general'){
+    const side=art.find(l=>l.name==='右缘切片');
+    const close=art.find(l=>l.name==='主体 · 近景');
+    Object.assign(narrow,{asciiAmount:30,asciiFeather:48,asciiRough:65,split:48});
+    Object.assign(close,{asciiAmount:23,asciiRough:74});
+    Object.assign(side,{split:24,echo:16});
+    if(bean||theme.accent===specimen('T'))aux.paperEdge=7;
+    if(!seed&&theme.study?.key==='cloud'){
+      for(const l of art)if(l.kind!=='type')l.x=1200-l.x;
+      Object.assign(art.find(l=>l.name==='主体 · 全貌'),{asciiEdge:true,asciiMode:'right',asciiDensity:93,asciiAmount:17,asciiFeather:55,asciiRough:67});
+    }
+  }
   if(!fixedKit){
     rearrangeStudy(plan);
     return plan;

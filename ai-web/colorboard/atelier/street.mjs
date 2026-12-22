@@ -288,6 +288,34 @@ function choosePatch(asset,ratio,analysis,used,seed){
   return choice.uv;
 }
 
+// Keep all six study slices and their edge treatments. Each other photo
+// supplies one crop crossing the subject edge, separate from the stock accent.
+export function addStudyDetails(plan,lead,photos,inspect){
+  const {art,seed}=plan,rand=layoutRandom(seed);
+  const main=art.find(l=>l.name==='主体 · 全貌');
+  const accent=art.find(l=>l.soloAux);
+  const x=main.x*.75,y=main.y*1.5,w=main.w*.75,h=main.h*.75;
+  const side=accent.x<main.x?-1:1;
+  const sign=accent.y<main.y?1:-1;
+  const used=[field(lead.image).measure([0,0,1,1])];
+  const slots=[
+    [x-side*w*.47,y-sign*h*rand(.24,.39),rand(150,192),rand(144,207)],
+    [x+side*w*.47,y+sign*h*rand(.14,.28),rand(130,173),rand(125,195)],
+    [x-side*w*.29,y+sign*h*.48,139,121],
+    [x+side*w*.23,y-sign*h*.47,132,105]
+  ];
+  plan.supportIds=photos.map(a=>a.id);
+  photos.forEach((asset,i)=>{
+    const j=i-slots.length;
+    const [cx,cy,bw,bh]=slots[i]||[148+j%6*119,j<6?94:977,101,82];
+    const uv=choosePatch(asset,bw/bh,inspect(asset),used,seed+i);
+    const layer=Collage.photo(asset,clamp(cx,bw/2+16,884-bw/2)/.75,
+      clamp(cy,bh/2+50,1025-bh/2)/1.5,bw/.75,bh/.75,
+      {name:'辅助 · '+asset.name,soloAux:true,fit:'contain',windowUV:uv,opacity:96,signalVersion:1});
+    art.splice(art.indexOf(i===0?main:accent),0,layer);
+  });
+}
+
 export function composeDetails(plan,lead,photos,inspect){
   const art=plan.art,urban=plan.theme==='city',analysis=inspect(lead);
   const main=art.find(l=>l.name==='主体 · 全貌');
