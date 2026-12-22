@@ -86,3 +86,19 @@ test('general shuffles use real stock, exclude the source and avoid four recent 
   }
   assert.equal(seen.size,generalExtras.length-1);
 });
+
+test('general shuffles stay just inside the original exposure across all six directions',()=>{
+  const theme={...general,accent:subjects[0].accent,tilt:0};
+  for(const aspect of [.35,.8,1441/1500,1,1.52,1.8,4]){
+    const hero=seed=>soloPlan(theme,'photo',aspect,seed).art.find(l=>l.name==='主体 · 全貌');
+    const base=hero(0);
+    for(let seed=1;seed<=6;seed++){
+      const layer=hero(seed);
+      const scale=layer.w/base.w;
+      assert.ok(scale>=.87&&scale<=.976);
+      assert.ok(Math.abs(layer.h/base.h-scale)<1e-9);
+      assert.ok(Math.abs(layer.x*.75-450)<=40);
+      assert.equal(layer.paperEdge,base.paperEdge);
+    }
+  }
+});

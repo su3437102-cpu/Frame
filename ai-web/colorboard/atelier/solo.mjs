@@ -57,7 +57,10 @@ function rearrangeStudy(plan){
     if(l.kind==='type'||l.name==='墨黑底纸'||(l.registration&&l.y>680))continue;
     let x=l.x*.75,y=l.y*1.5;
     if(l.name==='主体 · 全貌'){
-      const factor=Math.min(661/(l.w*.75),742/(l.h*.75));
+      // A centered shuffle reads larger against the overlapping insets.
+      // Keep the first exposure as the size reference with a small inset.
+      const limit=Math.min(661/(l.w*.75),742/(l.h*.75));
+      const factor=plan.theme==='general'?Math.min(1,limit)*.975:limit;
       l.w*=factor;l.h*=factor;
       l.x=(flip?900-x-dx:x+dx)/.75;
       l.y=(low?1066-y-dy:y+dy)/1.5;
