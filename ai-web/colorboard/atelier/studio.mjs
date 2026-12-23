@@ -14,6 +14,7 @@ import {stockStudies,studies} from './studies.mjs';
 import {additions,materialGroups,fillJournal,resolveStock,stockResolver,localPack} from './journal-stock.mjs';
 import {compositions,validStudy} from './composition.mjs';
 import { Collage } from './artwork.mjs';
+import {createHeadGuard} from './head-guard.mjs';
 import {autoLevel,composeArt,editions,panels} from './art-panels.mjs';
 import { MontageArt } from './montage.mjs';
 import { CollageTemplates } from './templates.mjs';
@@ -114,6 +115,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('message').textContent = text;
   }
 
+  const prepareInk=createHeadGuard(signal,enqueuePaint,notice);
   function enqueuePaint() {
     if (signal.aborted || scheduled || !ready) return;
     scheduled = true;
@@ -122,6 +124,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if (signal.aborted) return;
       const selected=currentLayer();
       const draft=brushDraft ? BrushArt.create(brushDraft.samples,...Renderer.sizes[state.aspect],brushDraft.settings) : null;
+      prepareInk(state.layers,images);
       Renderer.paint(canvas, state, images, {selected, draft, showTextBoxes:Boolean(state.journal)&&!brushMode&&!pathDrawing, drawSelection:false, pathDraft:pathDraft?.points});
       positionTransformOverlay(selected);
     });
@@ -1834,6 +1837,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const picture = document.createElement('canvas');
       await loadArtworkFonts(scene.layers);
       await loadAssets(scene.layers.map(layer => layer.asset));
+      await prepareInk(scene.layers,images);
       signal.throwIfAborted();
       const [width, height] = Renderer.dimensions(scene);
       const renderWhole = width * height * factor ** 2 <= MAX_EXPORT_PIXELS;
@@ -3128,6 +3132,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (!ready) return;
     await loadArtworkFonts(state.layers);
     await loadAssets(state.layers.map(layer => layer.asset));
+    await prepareInk(state.layers,images);
     if (signal.aborted) return;
     Renderer.paint($('preview-canvas'), state, images);
     $('view-dialog').showModal();
@@ -3233,6 +3238,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const used = [...new Set([...draft.uploads, ...layers.map(layer => layer.asset)])];
       await loadArtworkFonts(layers);
       await loadAssets(used);
+      await prepareInk(layers,images);
       signal.throwIfAborted();
       const materials = await Promise.all(used.map(id => images.get(id)).filter(asset => asset?.uploaded).map(serializeMaterial));
       const project = await packProject({layers, atelier:draft, materials});

@@ -1,3 +1,6 @@
+import {outsideHeads} from './head-geometry.mjs';
+import {protectedHeads} from './head-guard.mjs';
+
 // Trace long connected ridges once per source. All windows use the
 // same paths in image coordinates, including at export resolution.
 const memo=new WeakMap();
@@ -65,6 +68,8 @@ export function trace(luma,w,h){
 }
 
 export function drawInk(ctx,image,ink,x,y,width,height,pass){
+  const heads=protectedHeads(image);
+  if(!heads)return;
   if(!memo.has(image)){
     const c=document.createElement('canvas');
     const s=320/Math.max(image.width,image.height);
@@ -75,7 +80,8 @@ export function drawInk(ctx,image,ink,x,y,width,height,pass){
     pen.drawImage(image,0,0,w,h);
     const data=pen.getImageData(0,0,w,h).data;
     const grey=Float32Array.from({length:w*h},(_,i)=>.21*data[4*i]+.72*data[4*i+1]+.07*data[4*i+2]);
-    memo.set(image,{paths:trace(grey,w,h),w,h});
+    const paths=trace(grey,w,h).map(path=>outsideHeads(path,heads,w,h));
+    memo.set(image,{paths,w,h});
   }
   const {paths,w,h}=memo.get(image);
   ctx.save();
@@ -83,11 +89,17 @@ export function drawInk(ctx,image,ink,x,y,width,height,pass){
   ctx.lineWidth=Math.max(1.8,Math.min(4.3,Math.max(width,height)*.004));
   ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=ink;
   ctx.beginPath();
-  for(const [i,path] of paths.entries()){
+  for(const [i,pieces] of paths.entries()){
     if(pass===1&&i%4!==0)continue;
     if(pass>1&&i%5===pass)continue;
-    path.forEach(([u,v],i)=>ctx[i?'lineTo':'moveTo']((u+.5)*width/w,(v+.5)*height/h));
+    for(const path of pieces)path.forEach(([u,v],i)=>ctx[i?'lineTo':'moveTo']((u+.5)*width/w,(v+.5)*height/h));
   }
   ctx.stroke();
+  for(const {arc} of heads){
+    if(arc.length<2)continue;
+    ctx.beginPath();
+    arc.forEach(([u,v],i)=>ctx[i?'lineTo':'moveTo'](u*width,v*height));
+    ctx.stroke();
+  }
   ctx.restore();
 }
