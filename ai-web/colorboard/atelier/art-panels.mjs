@@ -2,7 +2,7 @@ import {Collage} from './artwork.mjs';
 import {CollageTemplates} from './templates.mjs';
 
 export const editions = ['city-canopy','profile-grid','orbital-ridges','weathered-village'];
-export const panels = ['错落街景','纵向叠片','斜向开窗'];
+export const panels = ['错落街景','纵向叠片','斜向开窗','渐隐叠片'];
 export const autoLevel = n => Math.min(100,12+Math.max(0,n-1)*20);
 const page = '#f3f2ef';
 const ink = '#1f3037';
@@ -15,10 +15,11 @@ const caption = (text,rect,props)=>Collage.label(text,ink,...box(rect),0,{mono:t
 const layouts = [
   [[27,27,39,51],[36,48,32,40],[18,19,39,33],[64,24,11,29],[52,61,29,24],[22,70,12,10]],
   [[31,29,36,47],[37,39,45,43],[22,18,41,36],[17,56,37,23]],
-  [[24,26,49,51],[52,15,21,36],[73,53,11,32],[62,21,27,20],[9,52,49,36],[16,20,16,12]]
+  [[24,26,49,51],[52,15,21,36],[73,53,11,32],[62,21,27,20],[9,52,49,36],[16,20,16,12]],
+  [[20,22,52,59],[37,10,39,41],[10,37,25,46],[57,44,30,43],[29,62,28,27],[67,19,17,29]]
 ];
 const extra = [[67,35,20,22],[10,40,19,15],[44,71,26,18],[54,9,21,17],
-  [8,58,14,21],[71,62,20,13],[28,13,13,21],[36,36,16,10],
+  [8,58,14,21],[71,62,20,13],[28,13,13,21],[34,29,16,10],
   [56,54,16,17],[22,75,19,13],[79,24,10,14],[9,29,12,12],[55,84,21,8],[22,7,19,8],[75,77,11,13]];
 
 export function cropFor(rect,aspect,extent,sheet=.75){
@@ -43,14 +44,14 @@ function editorial(count){
 }
 
 function classic(photos,plan,rng){
-  const {edition,level,seed,color,lines,poster}=plan;
+  const {edition,level,seed,poster}=plan;
   const layers=CollageTemplates.layout(edition,photos);
   const originals=new Set(photos.map(p=>p.id));
   let n=0;
   const output=[];
   for(const layer of layers){
-    if(layer.montageRole==='detail' && level<90)continue;
-    if(layer.montageRole==='accent' && level<85)continue;
+    if(layer.montageRole==='detail')layer.opacity*=ramp(level,68,100);
+    if(layer.montageRole==='accent')layer.opacity*=ramp(level,50,90);
     if(layer.montageRole==='paper' && poster)continue;
     if(layer.montageRole==='subject')layer.scale*=.90+.001*level;
     if(seed && layer.w<1150){
@@ -73,24 +74,82 @@ function classic(photos,plan,rng){
           layer.artUV=[rng()*(1-a),rng()*(1-b),a,b];
         }
       }
-      layer.tone=color&&slot%3!==1?'original':'mono';
-      if(lines)layer.artInk=color?'#fff9ed':'#ffab27';
+      layer.tone='mono';
+      layer.artColor=slot%3!==1;
     }
     output.push(layer);
   }
   for(let k=n;k<photos.length;k++){
     output.push(Collage.photo(photos[k],...box(extra[(k-n)%extra.length]),{
-      name:'旁片 · '+photos[k].name,tone:color?'original':'mono',artInk:lines?'#ffab27':null
+      name:'旁片 · '+photos[k].name,tone:'mono',artColor:true
     }));
   }
-  if(poster)output.unshift(...editorial(photos.length));
+  if(poster){
+    output.unshift(...editorial(photos.length));
+    const windows=output.filter(l=>l.artColor!==undefined).sort((a,b)=>a.w*a.h-b.w*b.h);
+    preparePrint(output,windows);
+  }
+  applyArtEffects(output,plan);
   return {layers:output,bg:poster?page:'#080808'};
 }
 
+// Only a pair of small exposures receive the single-subject print treatment.
+export function preparePrint(layers,windows){
+  const [first,second]=windows;
+  if(first)first.artPrint={split:48,trail:19};
+  if(second)second.artPrint={asciiEdge:true,asciiMode:'right',asciiAmount:30,asciiRough:58,asciiFeather:24,asciiDensity:26,asciiOpacity:90};
+  layers.push(paper('印刷网点',ink,[67,36,21,17],{screenDots:true,opacity:80,artSignalMark:true}),
+    paper('套印线框',ink,[18,12,34,20],{registration:true,opacity:76,artSignalMark:true}));
+}
+
+// Keep the source tone independent of the reversible colour proof.
+export function applyArtEffects(layers,{color,lines,signal=true}){
+  for(const layer of layers){
+    if(layer.artSignalMark && layer.artPrintOn!==signal)layer.hidden=!signal;
+    if(layer.artPrint && layer.artPrintOn!==signal){
+      layer.signalVersion=1;
+      for(const key of Object.keys(layer.artPrint)){
+        if(signal)layer[key]=layer.artPrint[key];
+        else if(layer.artPrintOn){
+          layer.artPrint[key]=layer[key];
+          delete layer[key];
+        }
+      }
+    }
+    if(layer.artSignalMark||layer.artPrint)layer.artPrintOn=signal;
+    if(layer.artColor===undefined)continue;
+    if(color){
+      layer.artTone??=layer.tone;
+      layer.tone=layer.artColor?'original':'mono';
+    }else if(layer.artTone!==undefined){
+      layer.tone=layer.artTone;
+      delete layer.artTone;
+    }
+    layer.artInk=lines?(color?'#fff9ed':'#ffab27'):null;
+  }
+}
+
+const ramp=(level,start,end)=>Math.max(0,Math.min(1,(level-start)/(end-start)));
+
+// Borrow isolated silhouettes and paper from the original series. Keep
+// this independent of the cut RNG so new details never resample a window.
+function accents(layers,front,flip,{shape,seed,level}){
+  const opacity=100*ramp(level,62,94);
+  if(!opacity)return;
+  const [asset,rect]=[
+    ['montage-flock',[6,9,30,15]],['montage-wind-tree',[66,50,24,37]],
+    ['montage-branch',[8,24,24,48]],['montage-flight',[69,16,17,15]]
+  ][(shape+seed)%4];
+  const disc=flip([12,12,16,12]);
+  if(level>73)layers.push(Collage.paper('朱红圆片','#b84a30',...box(disc),'circle',0,{opacity:86*ramp(level,73,100)}));
+  front.push(Collage.photo(CollageTemplates.library.find(a=>a.id===asset),...box(flip(rect)),{opacity,tone:'mono'}));
+  if(level>84)front.push(paper('套印线框',ink,flip([56,64,32,21]),{registration:true,opacity:67*ramp(level,84,100)}));
+}
+
 export function composeArt(photos,plan){
-  const {shape,seed,level,poster,lines,color}=plan;
+  const {shape,seed,level,poster}=plan;
   const rng=Collage.random(seed);
-  if(level>=80)return classic(photos,plan,rng);
+  if(plan.classic)return classic(photos,plan,rng);
   const background=shape===1?'#e7e7e5':shape===2?'#eeedeb':page;
   const layers=[],front=[];
   const mirror=seed&&rng()<.5;
@@ -100,46 +159,35 @@ export function composeArt(photos,plan){
     const dx=(rng()-.5)*6*j,dy=(rng()-.5)*7*j;
     return flip([x+dx,y+dy,w-dx+(rng()-.5)*5*j,h-dy+(rng()-.5)*5*j]);
   };
-  const lightbox=color||lines;
   const hero=photos[0],ratio=hero.image.width/hero.image.height;
-  const aspect=!lightbox||poster?'journal':ratio>1.23?'landscape':ratio>.87?'square':'journal';
-  const sheet={journal:.75,landscape:1.5,square:1}[aspect];
-  const backdrop=lightbox?[0,0,100,100]:[4,3,92,94];
-  const uv=(asset,r)=>cropFor(r,asset.image.width/asset.image.height,backdrop,sheet);
   function windowLayer(asset,r,name,props={}){
-    const photo=Collage.photo(asset,...box(r),{name,tone:poster||lines&&!color?'mono':'original',...props});
-    if(asset===hero && asset.kind!=='cutout')photo.artUV=uv(asset,r);
+    const photo=Collage.photo(asset,...box(r),{name,tone:poster?'mono':'original',artColor:false,...props});
+    if(asset===hero && asset.kind!=='cutout')photo.artUV=cropFor(r,ratio,[4,3,92,94]);
     return photo;
-  }
-  if(lightbox&&!poster){
-    layers.push(windowLayer(hero,[0,0,100,100],'黑白底片',{tone:'mono',artInk:lines&&!color?'#ffab27':null}));
   }
   if(poster){
     const pieces=editorial(photos.length);
     layers.push(...pieces.slice(0,-3));front.push(...pieces.slice(-3));
-  }else if(!lightbox){
+  }else{
+    accents(layers,front,flip,plan);
     if(shape===1){
       layers.push(paper('深青衬纸','#17323b',flip([31,8,37,80])));
       front.push(paper('赤陶横标','#653128',flip([4,47,26,2.8])),paper('黄铜横标','#c99a63',flip([51,84,34,2])));
     }else if(shape===0){
       layers.push(windowLayer(hero,flip([36,11,27,37]),'上沿薄片',{opacity:44}));
     }
-    front.push(caption(['S T R E E T    /    0 1','S T I L L    F R A M E','E V E R Y   D A Y'][shape],
+    front.push(caption(['S T R E E T    /    0 1','S T I L L    F R A M E','E V E R Y   D A Y','A F T E R G L O W'][shape],
       [32,shape===2?5:91,36,1.6],{opacity:69}));
   }
   const aligned=layouts[shape].map(cut);
   const density=level/80;
   const posterCuts=[[40,40,41,36],[24,6,20,26],[46,15,22,16],[7,20,17,11],
     [6,39,21,16],[12,59,14,14],[26,71,21,24],[47,77,17,15],[81,49,15,10]];
-  // Colour windows reveal the same scene as the black and white base.
-  const windows=poster?posterCuts:color?[
-    [[12,15,17,69],[31,23,18,53],[51,17,17,64],[70,24,17,50]],
-    [[11,20,78,60]],
-    [[13,21,35,48],[50,13,34,64],[30,71,18,14]]
-  ][shape].map(cut):aligned;
+  const windows=poster?posterCuts:aligned;
   const keylines=shape===2?3:2;
+  const fades=['','up','left','down','down','right'];
   for(const [i,r] of windows.entries()){
-    const framed=!poster&&!lightbox && i>=keylines;
+    const framed=!poster && i>=keylines && shape!==3;
     const delta=(level-12)*.03;
     if(poster&&i){
       r[0]+=(rng()-.5)*(seed?3:0);
@@ -149,14 +197,11 @@ export function composeArt(photos,plan){
     if(!poster){
       r[0]-=delta;r[1]-=delta;r[2]+=delta*2;r[3]+=delta*2;
     }
-    if(!lightbox){
-      r[0]=Math.max(4,Math.min(96-r[2],r[0]));
-      r[1]=Math.max(3,Math.min(97-r[3],r[1]));
-    }
+    r[0]=Math.max(4,Math.min(96-r[2],r[0]));
+    r[1]=Math.max(3,Math.min(97-r[3],r[1]));
     const subject=poster?photos[i%photos.length]:hero;
     const p=windowLayer(subject,r,'主景切片 '+(i+1),{
-      tone:color&&(!poster||i%3===0)?'original':poster||lines?'mono':'original',
-      artInk:lines?(color?'#fff9ed':'#ffab27'):null,
+      artColor:poster?i%3===0:i===0||i===keylines,
       artBorder:framed?3:0
     });
     if(poster){
@@ -168,15 +213,20 @@ export function composeArt(photos,plan){
           Math.max(0,Math.min(1-frame[3]*size,frame[1]+(rng()-.5)*.13)),frame[2]*size,frame[3]*size];
       }else delete p.artUV;
       p.artBorder=1.6;
+    }else if(shape===3&&i){
+      p.fadeDirection=mirror?({left:'right',right:'left'}[fades[i]]||fades[i]):fades[i];
+      p.fadeStrength=i===4?76:100;
     }
     layers.push(p);
-    if(!lightbox&&!poster&&(i===windows.length-1||shape===0&&i===3)&&shape!==1){
+    if(!poster&&(i===windows.length-1||shape===0&&i===3)&&shape!==1){
       const [x,y,w,h]=r;
       layers.push(paper('裁切标记',ink,[x,y+h+1,w*.68,.45]));
     }
   }
   const firstExtra=poster?posterCuts.length:1;
-  const count=Math.min(15,Math.max(Math.min(photos.length-firstExtra,Math.floor(level/5)),Math.floor(level/10)-1,0));
+  const detail=Math.max(0,(level-12)*9/88);
+  const distinct=Math.min(Math.max(0,photos.length-firstExtra),level/5);
+  const count=Math.min(extra.length,Math.ceil(Math.max(detail,distinct)));
   for(let i=0;i<count;i++){
     const asset=photos[i+firstExtra]||hero;
     const r=cut(extra[i]);
@@ -185,7 +235,8 @@ export function composeArt(photos,plan){
     r[0]=Math.max(4,Math.min(96-r[2],r[0]));
     r[1]=Math.max(3,Math.min(97-r[3],r[1]));
     const p=windowLayer(asset,r,'局部 '+(i+1)+' · '+asset.name,{
-      artBorder:2,artInk:lines?(color?'#fff9ed':'#ffab27'):null
+      artBorder:2,artColor:i%3===1,
+      opacity:100*ramp(Math.max(detail,distinct),i,i+1)
     });
     if(asset===hero && p.artUV){
       const [x,y,w,h]=p.artUV;
@@ -193,13 +244,12 @@ export function composeArt(photos,plan){
     }
     layers.push(p);
   }
-  if(lines&&!color&&!poster){
-    // Keep different groups of contours on either side of the cut.
-    // A complete monochrome base keeps the unmarked areas continuous.
-    for(const [i,p] of layers.entries())if(p.artInk)p.artPass=i===0?1:2+shape;
-  }
-  if(!lightbox && !poster && level>36)layers.push(paper('细长色标','#99503c',flip([74,45,1,level*.34])));
+  if(!poster && level>36)layers.push(paper('细长色标','#99503c',flip([74,45,1,level*.34]),{opacity:100*ramp(level,36,48)}));
   const result=layers.concat(front);
-  if(sheet!==.75)for(const l of result)l.h*=.75/sheet;
-  return {aspect,bg:poster?page:background,layers:result};
+  if(poster){
+    const exposures=layers.filter(l=>l.artColor!==undefined);
+    preparePrint(result,[exposures[3],exposures[8]]);
+  }
+  applyArtEffects(result,plan);
+  return {aspect:'journal',bg:poster?page:background,layers:result};
 }

@@ -395,8 +395,9 @@
 #art-studio .art-row{display:flex;align-items:center;gap:8px}
 #art-studio .art-row span{color:var(--muted);margin-right:auto}
 #art-panels,#art-studio .art-fx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#art-panels{grid-template-columns:repeat(4,minmax(0,1fr))}
 #art-panels button{display:grid;min-width:0;justify-items:center;gap:5px;padding:6px 0;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:6px;font:inherit;cursor:pointer}
-#art-panels canvas{height:clamp(88px,28cqi,134px);width:auto;max-width:100%;object-fit:contain}
+#art-panels canvas{height:clamp(68px,26cqi,134px);width:auto;max-width:100%;object-fit:contain}
 #art-studio button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft)}
 #art-studio button:hover{border-color:var(--accent)}
 #art-studio button:focus-visible,#art-level:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

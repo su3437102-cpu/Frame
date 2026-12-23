@@ -170,6 +170,7 @@ export function atelierMarkup(assetRoot) {
                     <button type="button" data-art-fx="color" class="button compact outline" aria-pressed="false">局部留彩</button>
                     <button type="button" data-art-fx="lines" class="button compact outline" aria-pressed="false">轮廓线</button>
                   </div>
+                  <button type="button" id="art-print" data-art-fx="signal" class="button compact outline" aria-pressed="true" hidden>切片后效 · 色散 / 字符 / 网点</button>
                   <div class="art-row art-library"><strong>复杂拼贴</strong><span>选择后从 100% 开始</span></div>
                 </section>
                 <div id="template-choices" data-filter="all" hidden><ul aria-label="模板"></ul></div>
@@ -239,6 +240,10 @@ export function atelierMarkup(assetRoot) {
                 <label class="color-row" id="font-row" hidden>字体<select id="layer-font"></select></label>
                 <label class="color-row" id="color-row" hidden>纸片颜色<input type="color" id="layer-color"></label>
                 <label class="color-row" id="tone-row">图片色调<select id="tone"><option value="original">原色</option><option value="mono">黑白</option><option value="warm">暖褐</option><option value="negative">负片</option></select></label>
+                <label class="color-row" id="fade-row" hidden>渐隐方向<select id="fadeDirection"><option value="up">向上</option><option value="down">向下</option><option value="left">向左</option><option value="right">向右</option></select></label>
+                <label class="color-row" id="fade-amount" hidden>渐隐强度
+                  <input id="fadeStrength" type="range" min="0" max="100" value="0"><output id="fadeStrength-value" for="fadeStrength"></output>
+                </label>
                 <label class="color-row" id="journal-pattern-row" hidden>印纹样式
                   <select id="journal-pattern"></select>
                 </label>

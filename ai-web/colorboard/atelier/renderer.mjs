@@ -171,13 +171,59 @@ export const Renderer = (() => {
     return crops.get(id);
   }
 
+  // Sample just the visible print window. Separating RGB after monochrome
+  // conversion keeps the offset inks coloured and the photograph neutral.
+  const printCrops=new WeakMap();
+  function printCrop(image,layer,w,h,dw,dh,dx,dy){
+    const u=.5-(dx+w/2)/dw,v=.5-(dy+h/2)/dh;
+    const a=w/dw,b=h/dh;
+    const key=[u,v,a,b,layer.tone].join('/');
+    const prev=printCrops.get(layer);
+    if(prev?.image===image&&prev.key===key)return prev.canvas;
+    const canvas=document.createElement('canvas');
+    const scale=Math.min(1,2048/Math.max(a*image.width,b*image.height));
+    canvas.width=Math.max(1,Math.round(image.width*a*scale));
+    canvas.height=Math.max(1,Math.round(image.height*b*scale));
+    const ctx=canvas.getContext('2d');
+    ctx.filter=tones[layer.tone]||'none';
+    ctx.drawImage(image,u*image.width,v*image.height,a*image.width,b*image.height,0,0,canvas.width,canvas.height);
+    printCrops.set(layer,{image,key,canvas});
+    return canvas;
+  }
+
+  // Isolate the mask so destination-in can never erase neighbouring layers.
+  function fadedPhoto(ctx,image,layer,w,h,inkFilter){
+    const tr=ctx.getTransform();
+    const pw=Math.max(1,Math.ceil(w*Math.hypot(tr.a,tr.b)));
+    const ph=Math.max(1,Math.ceil(h*Math.hypot(tr.c,tr.d)));
+    const limit=Math.min(1,8192/Math.max(pw,ph),Math.sqrt(16000000/(pw*ph)));
+    const tile=document.createElement('canvas');
+    tile.width=Math.max(1,Math.round(pw*limit));
+    tile.height=Math.max(1,Math.round(ph*limit));
+    const pen=tile.getContext('2d');
+    pen.setTransform(tile.width/w,0,0,tile.height/h,tile.width/2,tile.height/2);
+    pen.imageSmoothingQuality=ctx.imageSmoothingQuality;
+    drawPhoto(pen,image,layer,w,h,inkFilter);
+    const dir=layer.fadeDirection;
+    const x=dir==='left'?-w/2:dir==='right'?w/2:0;
+    const y=x?0:dir==='up'?-h/2:h/2;
+    const fade=pen.createLinearGradient(-x,-y,x,y);
+    fade.addColorStop(.16,'black');
+    fade.addColorStop(1,'rgba(0,0,0,'+(1-Math.min(100,layer.fadeStrength)/100)+')');
+    pen.globalCompositeOperation='destination-in';
+    pen.fillStyle=fade;
+    pen.fillRect(-w/2,-h/2,w,h);
+    ctx.drawImage(tile,-w/2,-h/2,w,h);
+  }
+
   function drawPhoto(ctx, image, layer, w, h, inkFilter) {
     if(layer.dishInk&&image)return paintDish(ctx,image,layer.dishInk,w,h);
     image=photoWindow(image,layer);
     if (!image) return;
     let [dw, dh] = photoDimensions(image, layer, w, h);
     if (!dw || !dh) return;
-    const tone = [inkFilter,tones[layer.tone]].filter(f=>f&&f!=='none').join(' ')||'none';
+    const print=layer.artPrintOn&&layer.artPrint&&(layer.asciiEdge||layer.echo||layer.trail||layer.split);
+    const tone = [inkFilter,!print&&tones[layer.tone]].filter(f=>f&&f!=='none').join(' ')||'none';
     const blur = Number.isFinite(layer.blur) ? Math.min(12, Math.max(0,layer.blur)) : 0;
     if (blur) {
       const transform = ctx.getTransform();
@@ -193,8 +239,13 @@ export const Renderer = (() => {
     const matte=matteImage(image,alphaEdge(layer));
     if(layer.signalVersion && (layer.asciiEdge||layer.echo||layer.trail||layer.split)){
       ctx.save();
-      ctx.translate(dx-dw/2,dy-dh/2);
-      signal(ctx,matte,layer,dw,dh);
+      if(print){
+        ctx.translate(-w/2,-h/2);
+        signal(ctx,printCrop(matte,layer,w,h,dw,dh,dx,dy),layer,w,h);
+      }else{
+        ctx.translate(dx-dw/2,dy-dh/2);
+        signal(ctx,matte,layer,dw,dh);
+      }
       ctx.restore();
     }else if(layer.paperEdge || layer.asciiEdge){
       const proof=printEdge(matte,layer),{canvas,px,py}=proof;
@@ -564,7 +615,8 @@ export const Renderer = (() => {
       if(!(layer.kind==='photo' && layer.mask==='rect' && layer.fit==='contain' && (layer.paperEdge||layer.asciiEdge||layer.trail||layer.echo||layer.split)))ctx.clip(path);
       if (layer.kind === 'photo') {
         const image = images.get(layer.asset)?.image;
-        if (image || !layer.placeholder) drawPhoto(ctx, image, layer, w, h, images.get(layer.asset)?.inkFilter);
+        if(image && layer.fadeStrength>0)fadedPhoto(ctx,image,layer,w,h,images.get(layer.asset)?.inkFilter);
+        else if (image || !layer.placeholder) drawPhoto(ctx, image, layer, w, h, images.get(layer.asset)?.inkFilter);
         else {
           ctx.fillStyle = '#444b41';
           ctx.fillRect(-w/2,-h/2,w,h);
