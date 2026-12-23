@@ -15,7 +15,7 @@ import {additions,materialGroups,fillJournal,resolveStock,stockResolver,localPac
 import {compositions,validStudy} from './composition.mjs';
 import { Collage } from './artwork.mjs';
 import {createHeadGuard} from './head-guard.mjs';
-import {autoLevel,composeArt,editions,panels,applyArtEffects,preparePrint} from './art-panels.mjs';
+import {autoLevel,composeArt,editions,applyArtFade,applyArtEffects,preparePrint} from './art-panels.mjs';
 import { MontageArt } from './montage.mjs';
 import { CollageTemplates } from './templates.mjs';
 import { Renderer } from './renderer.mjs';
@@ -297,7 +297,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const opts=activeArt();
       void loadAssets(samples).then(()=>{
         if(signal.aborted||opts!==activeArt())return;
-        const sample=images.get(samples[opts.shape]);
+        const sample=images.get(opts.sample||samples[0]);
         if(sample.image)edit(()=>buildArt([sample],opts),'已载入示例。');
       });
       return;
@@ -697,7 +697,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('blend').value = current.blend;
     $('tone').value = current.tone;
     $('tone-row').hidden = current.kind !== 'photo';
-    $('fade-row').hidden=$('fade-amount').hidden=current.kind!=='photo';
+    $('fade-row').hidden=$('fade-amount').hidden=!['photo','paper'].includes(current.kind);
     $('fadeDirection').value=current.fadeDirection||'down';
     $('fadeStrength').value=current.fadeStrength||0;
     $('fadeStrength-value').value=$('fadeStrength').value+'%';
@@ -785,7 +785,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const design = styleById.get(state.style);
     const [w, h] = Renderer.dimensions(state);
     if (!currentLayer()) selectedId = null;
-    $('work-title').textContent = activeArt() ? '艺术拼贴 · '+(state.artPlan.poster?'网格海报':isClassic(state.artPlan)?design.title:panels[state.artPlan.shape]) : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
+    $('work-title').textContent = activeArt() ? '艺术拼贴 · '+(state.artPlan.poster?'网格海报':isClassic(state.artPlan)?design.title:'几何重组') : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
     $('work-subtitle').textContent = state.example ? (design.group ? '可编辑模板' : '工作室示例') : w + ' × ' + h + ' px';
     $('style-note').textContent = design.action;
     $('variation').value = state.variation;
@@ -2051,7 +2051,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   const artPanel=$('art-studio'),levelControl=$('art-level');
   const artSources=()=>state.uploads.map(id=>images.get(id)).filter(a=>a?.uploaded&&a.image);
   const samples=['ridge-town','ridge-sea','city-street','ridge-rail'];
-  const defaultArt={shape:0,edition:editions[0],seed:0,auto:true,classic:false,signal:true,poster:false,color:false,lines:false};
+  const defaultArt={shape:0,fade:0,edition:editions[0],seed:0,auto:true,classic:false,signal:true,poster:false,color:false,lines:false};
   let previewKey='', sliding=false;
   const activeArt=()=>state.artPlan&&state.layers.some(l=>l.artPart)?state.artPlan:null;
   function isClassic(plan){
@@ -2078,20 +2078,17 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('art-value').value=opts.level+'%';
     $('art-auto').setAttribute('aria-pressed',String(opts.auto));
     for(const b of artPanel.querySelectorAll('[data-art-fx]'))b.setAttribute('aria-pressed',String(opts[b.dataset.artFx]));
-    for(const b of $('art-panels').children)b.setAttribute('aria-pressed',String(!opts.poster&&!opts.classic&&opts.shape===+b.dataset.shape));
-    for(const b of root.querySelectorAll('[data-template-group="art"]'))b.setAttribute('aria-pressed',String(opts.classic&&opts.edition===b.dataset.templateId));
+    $('art-fade').value=opts.fade;
+    $('art-fade-value').value=opts.fade+'%';
     const key=photos[0]?.id||'samples';
     if(previewKey===key)return;
     previewKey=key;
     const draw=()=>{
       if(signal.aborted||key!==previewKey)return;
-      for(const b of $('art-panels').children){
-        const shape=+b.dataset.shape;
-        const photo=photos[0]||images.get(samples[shape]);
-        if(!photo?.image)continue;
-        const scene=composeArt([photo],{...defaultArt,shape,level:12});
-        Renderer.paint(b.firstChild,{...scene,aspect:'journal',flat:true},images,{ratio:.25});
-      }
+      const photo=photos[0]||images.get(samples[0]);
+      if(!photo?.image)return;
+      const scene=composeArt([photo],{...defaultArt,level:12});
+      Renderer.paint($('art-apply').firstChild,{...scene,flat:true},images,{ratio:.2});
     };
     if(photos.length)draw();else void loadAssets(samples).then(draw);
   }
@@ -2110,7 +2107,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if(opts.auto)opts.level=autoLevel(photos.length);
     if(!photos.length){
       if(change.shape!==undefined&&!change.seed)opts.sample=samples[opts.shape];
-      opts.sample??=samples[opts.shape];
+      opts.sample??=samples[0];
       const sample=images.get(opts.sample);
       if(!sample?.image)return notice('样片尚未载入，可直接导入自己的照片。');
       photos.push(sample);
@@ -2123,21 +2120,27 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     notice('已重组画面，可单独移动和调整每个裁片。');
   }
   function shuffleArt(){
-    const opts=settingsFor(artSources());
-    const seed=crypto.getRandomValues(new Uint32Array(1))[0]||1;
-    const next=(index,n)=>(index+1+seed%(n-1))%n;
-    applyArt({seed,shape:next(opts.shape,panels.length),edition:editions[next(editions.indexOf(opts.edition),4)]});
+    const {seed,shape,accent=shape,recent=[]}=settingsFor(artSources());
+    const next=nextLayoutSeed(seed||shape,recent,crypto.getRandomValues(new Uint32Array(1))[0]);
+    applyArt({classic:false,seed:next,shape:next%6,accent:(accent+1+Math.floor(next/6)%3)%4,recent:[...recent.slice(-2),shape]});
   }
 
-  for(const [shape,name] of panels.entries()){
-    const b=document.createElement('button');
-    b.type='button';b.dataset.shape=shape;
-    b.append(document.createElement('canvas'),name);
-    b.addEventListener('click',()=>{
-      applyArt({shape,seed:0,classic:false,poster:false});
-    });
-    $('art-panels').append(b);
+  function changeFade(fade){
+    if(!ready||saving)return;
+    if(!activeArt())return applyArt({fade});
+    filterEdit??=structuredClone(state);
+    state.artPlan={...state.artPlan,fade};
+    applyArtFade(state.layers.filter(l=>l.artPart),fade);
+    $('art-fade').value=fade;
+    $('art-fade-value').value=fade+'%';
+    enqueuePaint();
   }
+  const fadeControl=$('art-fade');
+  fadeControl.addEventListener('input',()=>changeFade(fadeControl.valueAsNumber));
+  fadeControl.addEventListener('change',()=>{finishFilter();renderLayerPanel()});
+  fadeControl.addEventListener('blur',finishFilter);
+  $('art-clear-fade').addEventListener('click',()=>{changeFade(0);finishFilter();renderLayerPanel()});
+  $('art-apply').addEventListener('click',()=>applyArt({shape:0,seed:0,accent:0,classic:false,poster:false,recent:[]}));
   $('art-import').addEventListener('click',openFilePicker);
   $('art-shuffle').addEventListener('click',shuffleArt);
   $('art-auto').addEventListener('click',()=>applyArt({auto:!settingsFor(artSources()).auto}));
@@ -2178,10 +2181,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   levelControl.addEventListener('blur',endSlide);
 
   function pickTemplate(id, journal = false) {
-    if(editions.includes(id)){
-      pickedTemplate=undefined;
-      return applyArt({classic:true,poster:false,edition:id,level:100,auto:false,seed:0});
-    }
     pickedTemplate = {id, journal};
     for (const button of root.querySelectorAll('#template-choices button')) {
       button.setAttribute('aria-pressed', String((button.dataset.templateId || button.dataset.journalLayout) === id));
@@ -2211,7 +2210,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('solo').hidden=filter!=='all';
     if(filter==='all')solo.open=true;
     if($('solo').hidden)$('solo').open=false;
-    $('template-choices').hidden=$('apply-picked-template').hidden=filter==='all';
+    $('template-choices').hidden=$('apply-picked-template').hidden=filter==='all'||filter==='art';
     $('template-choices').dataset.filter = filter;
     for (const option of templateFilters.querySelectorAll('button')) {
       option.setAttribute('aria-pressed', String(option === button));
@@ -2268,7 +2267,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   function mountTemplates(TemplateGallery) {
     TemplateGallery.create({
-      designs: [...lilyTemplates, ...CollageTemplates.designs], onPick:pickTemplate
+      designs: [...lilyTemplates, ...CollageTemplates.designs.filter(d=>!editions.includes(d.id))], onPick:pickTemplate
     });
     syncArt();
     const montageForm = $('montage-rules');

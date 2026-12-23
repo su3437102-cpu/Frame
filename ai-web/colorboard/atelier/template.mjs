@@ -156,14 +156,18 @@ export function atelierMarkup(assetRoot) {
                   <div class="art-row">
                     <strong>几何重组</strong><span id="art-count"></span>
                     <button type="button" id="art-import" class="button compact outline">导入照片</button>
-                    <button type="button" id="art-shuffle" class="button compact outline">随机造型</button>
+                    <button type="button" id="art-shuffle" class="button compact primary">换一版</button>
                   </div>
-                  <div id="art-panels" role="group" aria-label="基础构图"></div>
-                  <div class="art-row">
+                  <div class="art-settings">
+                    <button type="button" id="art-apply" aria-label="套用几何重组" title="套用初始构图"><canvas width="150" height="200"></canvas></button>
                     <label for="art-level">复杂度</label>
                     <input type="range" id="art-level" min="0" max="100" value="12">
                     <output for="art-level" id="art-value">12%</output>
                     <button type="button" id="art-auto" aria-pressed="true" class="button compact outline">自动</button>
+                    <label for="art-fade">渐隐</label>
+                    <input type="range" id="art-fade" min="0" max="100" value="0">
+                    <output for="art-fade" id="art-fade-value">0%</output>
+                    <button type="button" id="art-clear-fade" class="button compact outline">归零</button>
                   </div>
                   <div class="art-fx" role="group" aria-label="可叠加效果">
                     <button type="button" data-art-fx="poster" class="button compact outline" aria-pressed="false">网格海报</button>
@@ -171,7 +175,6 @@ export function atelierMarkup(assetRoot) {
                     <button type="button" data-art-fx="lines" class="button compact outline" aria-pressed="false">轮廓线</button>
                   </div>
                   <button type="button" id="art-print" data-art-fx="signal" class="button compact outline" aria-pressed="true" hidden>切片后效 · 色散 / 字符 / 网点</button>
-                  <div class="art-row art-library"><strong>复杂拼贴</strong><span>选择后从 100% 开始</span></div>
                 </section>
                 <div id="template-choices" data-filter="all" hidden><ul aria-label="模板"></ul></div>
                 <p id="template-guide" class="style-note" hidden><span id="template-guide-text" role="status"></span>

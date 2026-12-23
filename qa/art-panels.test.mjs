@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {composeArt,autoLevel,editions,panels,applyArtEffects} from '../ai-web/colorboard/atelier/art-panels.mjs';
+import {composeArt,autoLevel,editions,shapeCount,applyArtEffects,applyArtFade} from '../ai-web/colorboard/atelier/art-panels.mjs';
 import {trace} from '../ai-web/colorboard/atelier/art-ink.mjs';
 
 const photos=Array.from({length:16},(_,i)=>({id:'upload-'+i,name:'test'+i,image:{width:i%2?1800:900,height:1200}}));
@@ -8,7 +8,7 @@ const plan={seed:0,shape:0,edition:editions[0],level:12};
 const build=(opts={},n=1)=>composeArt(photos.slice(0,n),{...plan,...opts}).layers;
 
 test('all initial shapes project the source in register across overlapping windows',()=>{
-  for(let shape=0;shape<panels.length;shape++)for(let seed=0;seed<16;seed++){
+  for(let shape=0;shape<shapeCount;shape++)for(let seed=0;seed<16;seed++){
     const plates=build({shape,seed}).filter(l=>l.artUV);
     assert.ok(plates.length>=4);
     for(const l of plates){
@@ -53,9 +53,26 @@ test('line drawing follows an actual gradient and ignores a blank exposure',()=>
   assert.ok(trace(pixels,80,80).some(line=>line.every(([x])=>Math.abs(x-35)<=1)));
 });
 
+test('all six remix families also protect the poster type when densely layered',()=>{
+  assert.equal(shapeCount,6);
+  for(let shape=0;shape<shapeCount;shape++){
+    const layout=level=>build({poster:true,level,shape,seed:shape+6,fade:100},16);
+    const text=layers=>layers.filter(l=>l.kind==='type');
+    const low=text(layout(12)),high=layout(100);
+    assert.equal(low.length,3);
+    for(const [i,l] of text(high).entries()){
+      assert.ok(l.h>low[i].h);
+      const backing=high[high.indexOf(l)-1];
+      assert.ok(backing.artLabel&&!backing.fadeStrength);
+      assert.ok(backing.w>l.w&&backing.h>l.h);
+      assert.ok(!high.slice(high.indexOf(l)+1).some(p=>p.kind==='photo'));
+    }
+  }
+});
+
 const geometry=l=>[l.kind,l.name,l.asset,l.x,l.y,l.w,l.h,l.mask,l.artBorder,l.artUV,l.opacity,l.fadeDirection,l.fadeStrength];
 test('raising complexity retains the chosen windows across 80 and 100',()=>{
-  for(const shape of panels.keys())for(const seed of [0,5,23])for(const poster of [false,true]){
+  for(const shape of Array(shapeCount).keys())for(const seed of [0,5,23])for(const poster of [false,true]){
     const main=level=>build({level,shape,seed,poster}).filter(l=>l.name.startsWith('主景切片'));
     const initial=main(12);
     for(const level of [78,79,80,81,99,100]){
@@ -74,7 +91,7 @@ test('raising complexity retains the chosen windows across 80 and 100',()=>{
   }
 });
 test('colour and ink leave framing, manual edits and source crops intact',()=>{
-  for(const shape of panels.keys())for(const poster of [true,false]){
+  for(const shape of Array(shapeCount).keys())for(const poster of [true,false]){
     const opts={shape,poster,seed:42,level:85};
     const base=build(opts,5);
     for(const color of [true,false])for(const lines of [true,false]){
@@ -91,7 +108,7 @@ test('colour and ink leave framing, manual edits and source crops intact',()=>{
     assert.equal(photo.tone,'warm');
   }
 });
-test('print accents stay local, and the fade layout keeps its central exposure solid',()=>{
+test('print accents stay local and fading is opt-in',()=>{
   const poster=build({poster:true});
   assert.equal(poster.filter(l=>l.split||l.asciiEdge).length,2);
   const split=poster.find(l=>l.split);
@@ -100,8 +117,37 @@ test('print accents stay local, and the fade layout keeps its central exposure s
   assert.ok(!poster.some(l=>l.split||l.asciiEdge||l.artSignalMark&&!l.hidden));
   applyArtEffects(poster,{signal:true});
   assert.equal(split.split,14);
-  const layers=build({shape:3}).filter(l=>l.kind==='photo');
-  assert.ok(!layers[0].fadeStrength);
-  assert.equal(new Set(layers.slice(1).map(l=>l.fadeDirection)).size,4);
   assert.ok(!build().some(l=>l.fadeStrength||l.artPrint));
+});
+
+test('a shared fade updates photo and paper cuts without shifting layers or losing custom directions',()=>{
+  for(let shape=0;shape<shapeCount;shape++)for(const poster of [false,true]){
+    const layers=build({shape,poster,level:100,fade:100});
+    const core=layers.find(l=>l.artCore);
+    assert.ok(core.fadeStrength>0&&core.fadeStrength<100);
+    assert.ok(layers.some(l=>l.kind==='paper'&&l.fadeStrength===100));
+    if(!poster)assert.ok(layers.some(l=>l.mask==='circle'&&l.fadeStrength===100));
+    assert.ok(layers.every(l=>l.kind!=='type'||!l.fadeStrength));
+    core.x+=100;core.fadeDirection='right';
+    const before=layers.map(l=>[l.id,l.x,l.y,l.artUV]);
+    applyArtFade(layers,0);
+    assert.ok(layers.every(l=>!l.fadeStrength));
+    assert.deepEqual(layers.map(l=>[l.id,l.x,l.y,l.artUV]),before);
+    assert.equal(core.fadeDirection,'right');
+  }
+});
+
+test('folios grow with density and stay clear of every cut regardless of seed',()=>{
+  for(let shape=0;shape<shapeCount;shape++)for(let seed=0;seed<16;seed++){
+    const title=level=>build({shape,seed,level}).find(l=>l.kind==='type');
+    assert.ok(title(100).h>title(12).h*1.6);
+    for(const level of [0,12,49,79,80,92,100]){
+      const layers=build({shape,seed,level},16),t=layers.at(-1);
+      assert.equal(t.kind,'type');
+      assert.ok(t.y-t.h/4>0&&t.y+t.h/4<800);
+      for(const l of layers.slice(0,-1)){
+        assert.ok(Math.abs(t.y-l.y)>(t.h+l.h)/4);
+      }
+    }
+  }
 });

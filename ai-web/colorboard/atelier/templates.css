@@ -394,18 +394,18 @@
 #art-studio:not([hidden]){display:grid;gap:10px;margin:12px 0 8px;font-size:12px}
 #art-studio .art-row{display:flex;align-items:center;gap:8px}
 #art-studio .art-row span{color:var(--muted);margin-right:auto}
-#art-panels,#art-studio .art-fx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-#art-panels{grid-template-columns:repeat(4,minmax(0,1fr))}
-#art-panels button{display:grid;min-width:0;justify-items:center;gap:5px;padding:6px 0;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:6px;font:inherit;cursor:pointer}
-#art-panels canvas{height:clamp(68px,26cqi,134px);width:auto;max-width:100%;object-fit:contain}
+#art-studio .art-fx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#art-studio .art-settings{display:grid;grid-template-columns:clamp(56px,15cqi,76px) auto minmax(0,1fr) 4ch auto;gap:4px 10px;align-items:center}
+#art-apply{grid-row:span 2;display:block;min-width:0;padding:2px;border:1px solid var(--line);background:var(--paper);border-radius:5px;cursor:pointer}
+#art-apply canvas{display:block;width:100%;height:auto;border-radius:2px}
+#art-studio .art-settings output{font-variant-numeric:tabular-nums;text-align:right}
+#art-studio .art-settings input{width:100%;min-width:0;margin:0;min-height:32px;accent-color:var(--accent)}
 #art-studio button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft)}
 #art-studio button:hover{border-color:var(--accent)}
-#art-studio button:focus-visible,#art-level:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#art-level{flex:1;width:0;min-width:0;margin:0;min-height:32px;accent-color:var(--accent)}
-#art-value{font-variant-numeric:tabular-nums;min-width:4ch;text-align:right}
-#art-studio .art-library{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+#art-studio button:focus-visible,#art-studio input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #art-studio .button{white-space:nowrap;min-width:0;padding-inline:7px}
 @container (max-width:335px){
+  #art-studio .art-settings{column-gap:5px}
   #art-studio .art-row:first-child{flex-wrap:wrap}
   #art-studio .art-row:first-child strong{margin-right:auto}
   #art-studio .art-row:first-child span{display:none}

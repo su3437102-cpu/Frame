@@ -192,7 +192,7 @@ export const Renderer = (() => {
   }
 
   // Isolate the mask so destination-in can never erase neighbouring layers.
-  function fadedPhoto(ctx,image,layer,w,h,inkFilter){
+  function fadedLayer(ctx,layer,w,h,paint){
     const tr=ctx.getTransform();
     const pw=Math.max(1,Math.ceil(w*Math.hypot(tr.a,tr.b)));
     const ph=Math.max(1,Math.ceil(h*Math.hypot(tr.c,tr.d)));
@@ -203,7 +203,7 @@ export const Renderer = (() => {
     const pen=tile.getContext('2d');
     pen.setTransform(tile.width/w,0,0,tile.height/h,tile.width/2,tile.height/2);
     pen.imageSmoothingQuality=ctx.imageSmoothingQuality;
-    drawPhoto(pen,image,layer,w,h,inkFilter);
+    paint(pen);
     const dir=layer.fadeDirection;
     const x=dir==='left'?-w/2:dir==='right'?w/2:0;
     const y=x?0:dir==='up'?-h/2:h/2;
@@ -590,6 +590,23 @@ export const Renderer = (() => {
     ctx.drawImage(canvas,-w/2-pad/k,-h/2-pad/k,canvas.width/k,canvas.height/k);
   }
 
+  function drawPaper(ctx,layer,w,h){
+    ctx.fillStyle = layer.color;
+    if(layer.registration){
+      ctx.strokeStyle=layer.color;
+      ctx.lineWidth=1.4;
+      ctx.strokeRect(-w/2+3,-h/2+3,w-6,h-6);
+      for(const x of [-w/2+3,w/2-3])for(const y of [-h/2+3,h/2-3])ctx.fillRect(x-3,y-3,6,6);
+    }else if(layer.screenDots){
+      for(let x=0;x<w;x+=14)for(let y=0;y<h;y+=14){
+        const r=1.1+2.9*Math.max(0,Math.cos(x*.024+y*.012));
+        if(Math.sin(x*72+y*17)<.62)ctx.fillRect(x-w/2,y-h/2,r,r);
+      }
+    }else if (layer.filmHoles) filmPerforations(ctx,layer,w,h);
+    else ctx.fillRect(-w / 2, -h / 2, w, h);
+    if (layer.grain) grain(ctx, -w / 2, -h / 2, w, h, .82);
+  }
+
   function drawLayer(ctx, layer, panelWidth, panelHeight, width, height, images) {
     if (layer.hidden || layer.opacity === 0) return;
     const box = placement(layer, panelWidth, panelHeight);
@@ -615,7 +632,7 @@ export const Renderer = (() => {
       if(!(layer.kind==='photo' && layer.mask==='rect' && layer.fit==='contain' && (layer.paperEdge||layer.asciiEdge||layer.trail||layer.echo||layer.split)))ctx.clip(path);
       if (layer.kind === 'photo') {
         const image = images.get(layer.asset)?.image;
-        if(image && layer.fadeStrength>0)fadedPhoto(ctx,image,layer,w,h,images.get(layer.asset)?.inkFilter);
+        if(image && layer.fadeStrength>0)fadedLayer(ctx,layer,w,h,pen=>drawPhoto(pen,image,layer,w,h,images.get(layer.asset)?.inkFilter));
         else if (image || !layer.placeholder) drawPhoto(ctx, image, layer, w, h, images.get(layer.asset)?.inkFilter);
         else {
           ctx.fillStyle = '#444b41';
@@ -636,20 +653,8 @@ export const Renderer = (() => {
       }
       if (layer.kind === 'stroke') BrushArt.draw(ctx, layer, w, h, images.get(layer.asset));
       if (layer.kind === 'paper') {
-        ctx.fillStyle = layer.color;
-        if(layer.registration){
-          ctx.strokeStyle=layer.color;
-          ctx.lineWidth=1.4;
-          ctx.strokeRect(-w/2+3,-h/2+3,w-6,h-6);
-          for(const x of [-w/2+3,w/2-3])for(const y of [-h/2+3,h/2-3])ctx.fillRect(x-3,y-3,6,6);
-        }else if(layer.screenDots){
-          for(let x=0;x<w;x+=14)for(let y=0;y<h;y+=14){
-            const r=1.1+2.9*Math.max(0,Math.cos(x*.024+y*.012));
-            if(Math.sin(x*72+y*17)<.62)ctx.fillRect(x-w/2,y-h/2,r,r);
-          }
-        }else if (layer.filmHoles) filmPerforations(ctx,layer,w,h);
-        else ctx.fillRect(-w / 2, -h / 2, w, h);
-        if (layer.grain) grain(ctx, -w / 2, -h / 2, w, h, .82);
+        if(layer.fadeStrength>0)fadedLayer(ctx,layer,w,h,pen=>drawPaper(pen,layer,w,h));
+        else drawPaper(ctx,layer,w,h);
       }
     }
     ctx.restore();
