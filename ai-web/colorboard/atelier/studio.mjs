@@ -2213,11 +2213,13 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
   function areaControls(){
     const areas=allAreas();
-    for(const key of Object.keys(areaKeys))$('art-box-'+key).setAttribute('aria-pressed',String(areaMode===key));
-    $('art-ranges').hidden=!areas.length&&!areaMode;
-    $('art-done').hidden=!areaMode;
+    for(const key of Object.keys(areaKeys)){
+      $('art-box-'+key).setAttribute('aria-pressed',String(areaMode===key));
+      $('art-list-'+key).replaceChildren();
+    }
+    $('art-ranges').hidden=!areaMode;
     $('art-remove').hidden=!selectedArea;
-    $('art-list').replaceChildren(...areas.map(a=>{
+    for(const a of areas){
       const b=document.createElement('button');
       b.type='button';
       b.className='button compact outline';
@@ -2225,8 +2227,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       b.textContent=areaName[a.key]+' '+(a.i+1);
       b.setAttribute('aria-pressed',String(sameArea(a)));
       b.onclick=()=>enterArea('edit',a);
-      return b;
-    }));
+      $('art-list-'+a.key).append(b);
+    }
     $('art-tip').hidden=!areaMode;
     if(areaMode)$('art-tip').textContent=areaMode==='edit'?
       '拖动选框或边角调整，Delete 删除，Esc 完成。':
