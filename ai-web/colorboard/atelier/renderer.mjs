@@ -178,7 +178,12 @@ export const Renderer = (() => {
     const u=.5-(dx+w/2)/dw,v=.5-(dy+h/2)/dh;
     const a=w/dw,b=h/dh;
     const key=[u,v,a,b,layer.tone].join('/');
-    const prev=printCrops.get(layer);
+    // Mask passes clone the layer, but share the same print settings.
+    // Keep a proof for each tone so overlapping scopes can reuse it.
+    const cacheKey=layer.artPrint;
+    let variants=printCrops.get(cacheKey);
+    if(!variants)printCrops.set(cacheKey,variants=new Map());
+    const prev=variants.get(layer.tone);
     if(prev?.image===image&&prev.key===key)return prev.canvas;
     const canvas=document.createElement('canvas');
     const scale=Math.min(1,2048/Math.max(a*image.width,b*image.height));
@@ -187,7 +192,7 @@ export const Renderer = (() => {
     const ctx=canvas.getContext('2d');
     ctx.filter=tones[layer.tone]||'none';
     ctx.drawImage(image,u*image.width,v*image.height,a*image.width,b*image.height,0,0,canvas.width,canvas.height);
-    printCrops.set(layer,{image,key,canvas});
+    variants.set(layer.tone,{image,key,canvas});
     return canvas;
   }
 

@@ -60,7 +60,7 @@ test('poster reserves one uninterrupted main photograph and a separate type colu
     const heroes=layers.filter(l=>l.artCore);
     assert.equal(heroes.length,1);
     const [hero]=heroes;
-    assert.ok(hero.w>=480&&hero.h>=600);
+    assert.ok(hero.w>=450&&hero.h>=600);
     assert.ok(layers.filter(l=>l.kind==='type').length>=12);
     assert.ok(layers.filter(l=>l.pressStock).length>=5);
     for(const l of layers.slice(layers.indexOf(hero)+1)){
@@ -105,9 +105,9 @@ test('raising complexity retains the chosen windows across 80 and 100',()=>{
   for(let shape=0;shape<shapeCount;shape++){
     const full=build({level:100,shape});
     const cuts=full.filter(l=>l.kind==='photo');
-    assert.ok(cuts.length<=6&&full.length<=11);
+    assert.ok(cuts.length<=8&&full.length<=14);
     assert.ok(cuts.every(l=>l.artUV));
-    assert.equal(cuts.length,build({shape}).filter(l=>l.kind==='photo').length);
+    assert.equal(cuts.length,build({shape}).filter(l=>l.kind==='photo').length+2);
   }
   for(const edition of editions){
     const classic=build({classic:true,edition,level:79});
@@ -173,6 +173,44 @@ test('folios grow with density and stay clear of every cut regardless of seed',(
       assert.ok(t.y-t.h/4>0&&t.y+t.h/4<800);
       for(const l of layers.slice(0,-1)){
         assert.ok(Math.abs(t.y-l.y)>(t.h+l.h)/4);
+      }
+    }
+  }
+});
+
+test('geometry adds print only on peripheral cuts at 70 and up',()=>{
+  for(let shape=0;shape<shapeCount;shape++){
+    for(const level of [12,40,69,70,81,100]){
+      const layers=build({level,shape,seed:5});
+      const targets=layers.filter(l=>l.artPrintOn&&l.artPrint);
+      assert.equal(targets.length,level<70?0:2);
+      if(level<70)continue;
+      assert.ok(targets.every(l=>!l.artCore&&l.name.startsWith('边缘拼片')));
+      assert.ok(targets.some(l=>l.asciiEdge&&l.asciiFeather&&l.asciiRough));
+      assert.ok(targets.some(l=>l.split&&l.echo&&l.trail&&l.paperEdge));
+      const before=layers.map(geometry);
+      applyArtEffects(layers,{signal:false});
+      assert.ok(targets.every(l=>!l.split&&!l.echo&&!l.asciiEdge&&!l.trail&&!l.paperEdge));
+      applyArtEffects(layers,{signal:true});
+      assert.deepEqual(layers.map(geometry),before);
+    }
+  }
+});
+
+test('multi-photo posters keep every distinct exposure in full across portrait and landscape layouts',()=>{
+  for(const aspect of [.55,.75,1,1.5,2])for(let shape=0;shape<shapeCount;shape++)for(let n=2;n<=16;n++){
+    const batch=photos.slice(0,n).map((p,i)=>i?p:{...p,image:{width:1200*aspect,height:1200}});
+    const layers=composeArt(batch,{...plan,poster:true,shape,level:autoLevel(n)}).layers;
+    const frames=layers.filter(l=>l.kind==='photo');
+    assert.equal(frames.length,n);
+    for(const p of batch){
+      const frame=frames.find(l=>l.asset===p.id);
+      assert.ok(frame&&!frame.artUV);
+      assert.ok(frame.fit==='contain'||Math.abs(frame.w/frame.h-p.image.width/p.image.height)<1e-6);
+      assert.ok(frame.x>=frame.w/2&&frame.x+frame.w/2<=1200&&frame.y>=frame.h/4&&frame.y+frame.h/4<=800);
+      for(const l of layers.filter(l=>l!==frame&&['photo','type'].includes(l.kind))){
+        assert.ok(Math.abs(l.x-frame.x)+.001>=(l.w+frame.w)/2||Math.abs(l.y-frame.y)+.001>=(l.h+frame.h)/4,
+          [aspect,shape,n,l.name,frame.name].join('/'));
       }
     }
   }

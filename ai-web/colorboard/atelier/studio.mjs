@@ -1744,6 +1744,12 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (!ready || drag || transformDrag || event.button !== 0) return;
     if(areaMode){
       if(areaDrag)return;
+      if(areaMode==='edit'){
+        selectedArea=hitArea(event);
+        areaControls();showAreas();
+        if(!selectedArea)return;
+      }
+      canvas.focus({preventScroll:true});
       areaDrag={id:event.pointerId,start:areaPoint(event)};
       canvas.setPointerCapture(event.pointerId);
       event.preventDefault();
@@ -1776,6 +1782,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function moveDrag(event) {
     if(areaDrag){
       if(areaDrag.id===event.pointerId)showAreas(areaRect(event));
+      return;
+    }
+    if(areaMode==='edit'){
+      const hit=hitArea(event);
+      canvas.style.cursor=hit?.handle?hit.handle+'-resize':hit?'move':'default';
       return;
     }
     if (pathDraft?.pointerId===event.pointerId) {
@@ -2096,14 +2107,17 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       $('art-reset-'+key).disabled=!count;
       $('art-box-'+key).textContent=count?'追加 · '+count:'框选';
     }
-    $('art-print').hidden=!opts.poster;
+    areaControls();
+    const locked=!opts.poster&&(opts.classic||opts.level<70);
+    $('art-print').disabled=locked;
+    $('art-print').textContent=locked?'切片后效 · 复杂度 70% 起启用':'切片后效 · 字符 / 拖影 / 分色 / 网点';
     levelControl.value=opts.level;
     $('art-value').value=opts.level+'%';
     $('art-auto').setAttribute('aria-pressed',String(opts.auto));
-    for(const b of artPanel.querySelectorAll('[data-art-fx]'))b.setAttribute('aria-pressed',String(opts[b.dataset.artFx]));
+    for(const b of artPanel.querySelectorAll('[data-art-fx]'))b.setAttribute('aria-pressed',String(b.id==='art-print'&&locked?false:opts[b.dataset.artFx]));
     $('art-fade').value=opts.fade;
     $('art-fade-value').value=opts.fade+'%';
-    const key=photos[0]?.id||'samples';
+    const key=photos.map(p=>p.id).join('/')||'samples';
     if(previewKey===key)return;
     previewKey=key;
     const draw=()=>{
@@ -2111,7 +2125,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const photo=photos[0]||images.get(samples[0]);
       if(!photo?.image)return;
       for(const poster of [false,true]){
-        const scene=composeArt([photo],{...defaultArt,level:12,poster,signal:false});
+        const batch=poster&&photos.length?photos:[photo];
+        const scene=composeArt(batch,{...defaultArt,level:autoLevel(batch.length),poster,signal:false});
         Renderer.paint($(poster?'art-poster':'art-apply').firstChild,{...scene,flat:true},images,{ratio:.2});
       }
     };
@@ -2180,61 +2195,150 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   $('art-poster').onclick=()=>chooseArt(true);
 
   const areaKeys={color:'colorAreas',lines:'lineAreas'};
+  const areaName={color:'留彩',lines:'轮廓'};
   const marquee=$('art-marquee');
+  let selectedArea=null;
+  const allAreas=()=>Object.entries(areaKeys).flatMap(([key,field])=>
+    (activeArt()?.[field]||[]).map((rect,i)=>({key,i,rect})));
+  const sameArea=a=>a.key===selectedArea?.key&&a.i===selectedArea.i;
+
   function cancelArea(){
     if(!areaMode)return;
-    areaMode=null;
-    areaDrag=null;
+    areaMode=areaDrag=selectedArea=null;
     marquee.replaceChildren();
     marquee.hidden=$('art-tip').hidden=true;
     stage.classList.remove('art-selecting');
-    for(const key of Object.keys(areaKeys))$('art-box-'+key).setAttribute('aria-pressed','false');
+    canvas.style.removeProperty('cursor');
+    areaControls();
+  }
+  function areaControls(){
+    const areas=allAreas();
+    for(const key of Object.keys(areaKeys))$('art-box-'+key).setAttribute('aria-pressed',String(areaMode===key));
+    $('art-ranges').hidden=!areas.length&&!areaMode;
+    $('art-done').hidden=!areaMode;
+    $('art-remove').hidden=!selectedArea;
+    $('art-list').replaceChildren(...areas.map(a=>{
+      const b=document.createElement('button');
+      b.type='button';
+      b.className='button compact outline';
+      b.dataset.area=a.key;
+      b.textContent=areaName[a.key]+' '+(a.i+1);
+      b.setAttribute('aria-pressed',String(sameArea(a)));
+      b.onclick=()=>enterArea('edit',a);
+      return b;
+    }));
+    $('art-tip').hidden=!areaMode;
+    if(areaMode)$('art-tip').textContent=areaMode==='edit'?
+      '拖动选框或边角调整，Delete 删除，Esc 完成。':
+      (areaMode==='color'?'框内保留原色，框外转黑白。':'仅在框内勾勒轮廓。')+'拖出新范围，Esc 取消。';
   }
   function showAreas(draft){
-    const areas=activeArt()?.[areaKeys[areaMode]]||[];
-    const view=draft?[...areas,draft]:areas;
+    const areas=allAreas();
+    if(draft&&areaMode!=='edit')areas.push({rect:draft,key:areaMode,i:areas.filter(a=>a.key===areaMode).length});
     marquee.hidden=false;
-    marquee.replaceChildren(...view.map(([x,y,w,h])=>{
-      const rect=document.createElement('div');
-      Object.assign(rect.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'});
-      return rect;
+    marquee.replaceChildren(...areas.map(a=>{
+      const active=sameArea(a)||a.rect===draft;
+      const [x,y,w,h]=active&&draft?draft:a.rect;
+      const el=document.createElement('div');
+      el.dataset.area=a.key;
+      Object.assign(el.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'});
+      const tag=document.createElement('span');
+      tag.textContent=areaName[a.key]+' '+(a.i+1);
+      if(y<.08)tag.style.top='3px';
+      el.append(tag);
+      if(active){
+        el.className='active';
+        for(const u of [0,50,100])for(const v of [0,50,100]){
+          if(u===50&&v===50)continue;
+          const dot=document.createElement('i');
+          Object.assign(dot.style,{left:u+'%',top:v+'%'});
+          el.append(dot);
+        }
+      }
+      return el;
     }));
   }
   function areaPoint(event){
     const [x,y]=canvasPoint(event);
     return [x/canvas.width,y/canvas.height].map(v=>Math.min(1,Math.max(0,v)));
   }
+  function hitArea(event){
+    const [px,py]=areaPoint(event),bounds=canvas.getBoundingClientRect();
+    const radius=event.pointerType==='touch'?13:7;
+    const areas=allAreas().reverse().sort((a,b)=>Number(sameArea(b))-Number(sameArea(a)));
+    for(const a of areas){
+      const [x,y,w,h]=a.rect;
+      const dx=(px-x)*bounds.width,dy=(py-y)*bounds.height;
+      const W=w*bounds.width,H=h*bounds.height;
+      if(dx<-radius||dy<-radius||dx>W+radius||dy>H+radius)continue;
+      const edge=(p,d,lo,hi)=>Math.min(p,d-p)<Math.min(radius,d*.31)?(p<d/2?lo:hi):'';
+      const handle=edge(dy,H,'n','s')+edge(dx,W,'w','e');
+      return {...a,handle};
+    }
+  }
+  const bound=(v,min,max)=>Math.min(max,Math.max(min,v));
+  function movedArea([x,y,w,h],dx,dy,handle=''){
+    if(!handle)return [bound(x+dx,0,1-w),bound(y+dy,0,1-h),w,h];
+    const b=canvas.getBoundingClientRect();
+    const right=x+w,bottom=y+h;
+    if(handle.includes('w')){x=bound(x+dx,0,right-Math.min(w,6/b.width));w=right-x}
+    if(handle.includes('e'))w=bound(w+dx,Math.min(w,6/b.width),1-x);
+    if(handle.includes('n')){y=bound(y+dy,0,bottom-Math.min(h,6/b.height));h=bottom-y}
+    if(handle.includes('s'))h=bound(h+dy,Math.min(h,6/b.height),1-y);
+    return [x,y,w,h];
+  }
   function areaRect(event){
     const [x,y]=areaPoint(event),[a,b]=areaDrag.start;
+    if(areaMode==='edit')return movedArea(selectedArea.rect,x-a,y-b,selectedArea.handle);
     return [Math.min(x,a),Math.min(y,b),Math.abs(x-a),Math.abs(y-b)];
   }
-  function finishArea(event,cancel){
-    if(!areaDrag||event.pointerId!==areaDrag.id)return;
-    const key=areaMode,field=areaKeys[key],r=areaRect(event);
-    const bounds=canvas.getBoundingClientRect();
-    cancelArea();
-    if(cancel||r[2]*bounds.width<3||r[3]*bounds.height<3)return;
-    changeEffect(key,{[key]:true,[field]:[...(activeArt()?.[field]||[]),r]});
+  function updateArea(rect){
+    if(!selectedArea)return;
+    const {key,i}=selectedArea,field=areaKeys[key],list=activeArt()[field].slice();
+    if(rect)list[i]=rect;else list.splice(i,1);
+    selectedArea=rect?{key,i,rect}:null;
+    changeEffect(key,{[field]:list,[key]:list.length>0&&activeArt()[key]});
+    if(!allAreas().length)cancelArea();
+    else showAreas();
+    canvas.focus({preventScroll:true});
   }
+  function finishArea(event,cancel){
+    if(event.pointerId!==areaDrag.id)return;
+    const key=areaMode,field=areaKeys[key],r=areaRect(event);
+    areaDrag=null;
+    if(cancel){showAreas();return}
+    if(key==='edit'){
+      if(r.some((v,j)=>Math.abs(v-selectedArea.rect[j])>1e-6))updateArea(r);
+      return;
+    }
+    const bounds=canvas.getBoundingClientRect();
+    if(r[2]*bounds.width<3||r[3]*bounds.height<3){showAreas();return}
+    const list=[...(activeArt()?.[field]||[]),r];
+    areaMode='edit';
+    selectedArea={key,i:list.length-1,rect:r};
+    changeEffect(key,{[key]:true,[field]:list});
+    showAreas();
+  }
+  function enterArea(mode,selection=null){
+    cancelArea();
+    if(!activeArt())applyArt({});
+    if(!activeArt())return;
+    if(brushMode)toggleBrush(false);
+    if(pathDrawing)toggleTextPath(false);
+    canvasView.setPanMode(false);
+    areaMode=mode;
+    selectedArea=selection;
+    stage.classList.add('art-selecting');
+    areaControls();
+    showAreas();
+    const rect=canvas.getBoundingClientRect();
+    if(rect.top<36||rect.bottom>innerHeight)canvas.scrollIntoView({block:'center',inline:'nearest'});
+    canvas.focus({preventScroll:true});
+  }
+  $('art-remove').onclick=()=>updateArea(null);
+  $('art-done').onclick=cancelArea;
   for(const [key,field] of Object.entries(areaKeys)){
-    $('art-box-'+key).onclick=()=>{
-      if(areaMode===key)return cancelArea();
-      cancelArea();
-      if(!activeArt())applyArt({});
-      if(!activeArt())return;
-      if(brushMode)toggleBrush(false);
-      if(pathDrawing)toggleTextPath(false);
-      canvasView.setPanMode(false);
-      areaMode=key;
-      stage.classList.add('art-selecting');
-      $('art-box-'+key).setAttribute('aria-pressed','true');
-      $('art-tip').hidden=false;
-      $('art-tip').textContent=(key==='color'?'框内保留原色，框外转黑白。':'仅在框内勾勒轮廓。')+'在画布上拖框，可再次框选追加，Esc 取消。';
-      showAreas();
-      const rect=canvas.getBoundingClientRect();
-      if(rect.top<36||rect.bottom>innerHeight)canvas.scrollIntoView({block:'center',inline:'nearest'});
-      canvas.focus({preventScroll:true});
-    };
+    $('art-box-'+key).onclick=()=>areaMode===key?cancelArea():enterArea(key);
     $('art-reset-'+key).onclick=()=>{cancelArea();changeEffect(key,{[field]:[]})};
   }
 
@@ -2251,7 +2355,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
           if(opts.color)l.artTone=opts.poster||opts.classic?'mono':'original';
         });
       }
-      if(key==='signal'&&!layers.some(l=>l.artSignalMark)){
+      if(key==='signal'&&opts.poster&&!layers.some(l=>l.artSignalMark)){
         const marks=[];
         preparePrint(marks,photos.sort((a,b)=>a.w*a.h-b.w*b.h));
         for(const mark of marks)mark.artPart=true;
@@ -3289,6 +3393,18 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const field = event.target.closest?.('input,select,textarea,dialog,[contenteditable]');
     if (field || event.defaultPrevented || !ready) return;
     const key = event.key.toLowerCase();
+    if(areaMode&&!event.ctrlKey&&!event.metaKey&&['delete','backspace','arrowleft','arrowright','arrowup','arrowdown'].includes(key)){
+      event.preventDefault();event.stopPropagation();
+      if(!selectedArea||areaDrag)return;
+      if(key==='delete'||key==='backspace')updateArea(null);
+      else{
+        const step=event.shiftKey?10:1;
+        const dx=(Number(key==='arrowright')-Number(key==='arrowleft'))*step/canvas.width;
+        const dy=(Number(key==='arrowdown')-Number(key==='arrowup'))*step/canvas.height;
+        updateArea(movedArea(selectedArea.rect,dx,dy));
+      }
+      return;
+    }
     if (event.target === canvas && !event.ctrlKey && !event.metaKey && !event.altKey) {
       if (key === '0' || ['+','=','-'].includes(key)) {
         event.preventDefault();

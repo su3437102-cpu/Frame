@@ -181,8 +181,13 @@ export function atelierMarkup(assetRoot) {
                     <button type="button" id="art-box-lines" aria-label="框选轮廓线" class="button compact outline" aria-pressed="false">框选</button>
                     <button type="button" id="art-reset-lines" class="button compact outline" aria-label="恢复轮廓线自动范围">自动范围</button>
                   </div>
+                  <div id="art-ranges" hidden>
+                    <div id="art-list" role="group" aria-label="选择框选范围"></div>
+                    <button type="button" class="button compact outline" id="art-remove" hidden>删除选框</button>
+                    <button type="button" class="button compact primary" id="art-done" hidden>完成</button>
+                  </div>
                   <div id="art-tip" role="status" hidden></div>
-                  <button type="button" id="art-print" data-art-fx="signal" class="button compact outline" aria-pressed="true" hidden>切片后效 · 色散 / 字符 / 网点</button>
+                  <button type="button" id="art-print" data-art-fx="signal" class="button compact outline" aria-pressed="false" disabled>切片后效 · 复杂度 70% 起启用</button>
                 </section>
                 <div id="template-choices" data-filter="all" hidden><ul aria-label="模板"></ul></div>
                 <p id="template-guide" class="style-note" hidden><span id="template-guide-text" role="status"></span>

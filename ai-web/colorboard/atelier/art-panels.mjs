@@ -97,10 +97,22 @@ function classic(photos,plan,rng){
 }
 
 // Only a pair of small exposures receive the single-subject print treatment.
-export function preparePrint(layers,windows){
+export function preparePrint(layers,windows,{k=1,mirror=false,geometric=false}={}){
   const [first,second]=windows;
-  if(first)first.artPrint={split:48,trail:19};
-  if(second)second.artPrint={asciiEdge:true,asciiMode:'right',asciiAmount:30,asciiRough:58,asciiFeather:24,asciiDensity:26,asciiOpacity:90};
+  if(first)first.artPrint={
+    split:Math.round((geometric?33:46)*k),trail:Math.round(30*k),echo:Math.round(18*k),
+    reverseTrail:!mirror,paperEdge:2,rimPattern:'plain',rimTransparency:Math.round(100-65*k)
+  };
+  if(second)second.artPrint={...second.artPrint,asciiEdge:true,asciiMode:mirror?'left':'right',
+    asciiAmount:Math.round((geometric?41:29)*k),asciiRough:58,asciiFeather:24,asciiDensity:26,asciiOpacity:90};
+  if(geometric){
+    // Position a single, light proof screen against the outer edge.
+    if(!second)return;
+    const x=(second.x+(mirror?-1:1)*second.w*.32)/12;
+    layers.push(paper('印刷网点',ink,[Math.max(2,Math.min(87,x-5)),second.y/8-7,11,9],
+      {screenDots:true,opacity:45*k,artSignalMark:true}));
+    return;
+  }
   layers.push(paper('印刷网点',ink,[67,16,18,10],{screenDots:true,opacity:58,artSignalMark:true}),
     paper('套印线框',ink,[19,10,20,14],{registration:true,opacity:48,artSignalMark:true}));
 }
@@ -190,6 +202,29 @@ function geometry(photos,{shape,seed,level},rng){
     const r=flip([j%2?79:8,12+Math.floor(j/2)*10.8,13,10.6]);
     layers.push(Collage.photo(asset,...box(r),{name:'旁片 · '+asset.name,artColor:j%3===1,artBorder:2}));
   }
+  // Extend two opposing edges with narrow, registered tabs. Keep the
+  // same optical scale as the centre so these never repeat the subject.
+  const [cx,cy,cw,ch]=cuts[0];
+  const tabs=[];
+  for(const [side,start] of [[-1,38],[1,56]]){
+    const k=ramp(level,start,100);
+    if(!k)continue;
+    const left=(side<0)!==mirror;
+    const width=9+10*k,height=5+7*k;
+    const x=left?cx-width+4:cx+cw-4;
+    const y=cy+ch*(side<0 ? .54 : .47);
+    const r=[Math.max(5,Math.min(95-width,x)),Math.min(86-height,y),width,height];
+    const tab=Collage.photo(hero,...box(r),{
+      name:'边缘拼片 '+(tabs.length+1),artColor:side>0,artBorder:2.1,opacity:100*k
+    });
+    tab.artUV=cropFor(r,hero.image.width/hero.image.height,[4,3,92,94]);
+    tabs.push(tab);
+  }
+  layers.push(...tabs);
+  if(level>=70){
+    const k=.18+.82*ramp(level,70,100);
+    preparePrint(layers,tabs,{k,mirror,geometric:true});
+  }
   const [x,y,w,h]=cuts.at(-1);
   layers.push(paper('裁切标记',ink,[x,y+h+.8,w*.54,.28],{opacity:58}));
   if(level>35)layers.push(paper('细长色标',shape===1?'#954f39':ink,
@@ -201,6 +236,45 @@ function geometry(photos,{shape,seed,level},rng){
   const ty=top?Math.min(5,edge-5):Math.max(91,edge+3);
   layers.push(caption(words[shape],[28,ty,44,1.78+.36*t],{opacity:76,align:'center'}));
   return layers;
+}
+
+// Fit the photograph first and use the remaining space as paper.
+// Match by aspect before placing so a wide scene doesn't end up in a slit.
+function contactSheet(photos,column){
+  const [hero,...rest]=photos;
+  const ratio=p=>p.image.width/p.image.height/.75;
+  const fit=(asset,[x,y,w,h],ax=.5,ay=.5)=>{
+    const aspect=ratio(asset),fw=Math.min(w,h*aspect),fh=Math.min(h,w/aspect);
+    return {asset,r:[x+(w-fw)*ax,y+(h-fh)*ay,fw,fh]};
+  };
+  const main=fit(hero,[column,37,96-column,38],0,.5);
+  const spread=[main];
+  const right=column+main.r[2];
+  const head=rest.length===1?[12,6,76,24]:[column-21,6,21,24];
+  const slots=[
+    [head,rest.length===1 ? .5 : 1,1],
+    [[column,8,47,22],0,1],
+    [[column-19,68,19,24],1,0],
+    [[5,36,column-21,13],1,1],
+    [[column,75,21,17],0,0],
+    [[5,10,column-26,20],1,.8],
+    [[right,45,96-right,21],0,.5]
+  ];
+  // A landscape hero may span the right margin. Use the empty row
+  // below its baseline instead of covering it with another photograph.
+  if(right>=83){
+    const bottom=main.r[1]+main.r[3];
+    slots[6]=bottom<=69 ? [[column,bottom,42,75-bottom],1,0] : [[column+21,75,22,6],0,.5];
+  }
+  const pending=rest.slice(0,slots.length);
+  for(const [frame,ax,ay] of slots){
+    if(!pending.length)break;
+    const cost=a=>Math.abs(Math.log(ratio(a)*frame[3]/frame[2]));
+    const chosen=pending.reduce((a,b)=>cost(a)<=cost(b)?a:b);
+    pending.splice(pending.indexOf(chosen),1);
+    spread.push(fit(chosen,frame,ax,ay));
+  }
+  return spread;
 }
 
 // Separate editorial grid: a large, uninterrupted photograph, two rails
@@ -224,20 +298,23 @@ function posterLayout(photos,{shape,level,seed},rng){
     [6,38,column-22,11],[column-18,68,18,24],
     [column,75,21,16],[end,49,96-end,10],[6,17,17+dx,10]
   ];
+  // Even at minimum density a batch remains a multi-photo layout.
+  const n=Math.min(photos.length,Math.max(2,1+Math.ceil(level/5)));
+  const spread=n>1?contactSheet(photos.slice(0,n),column):null;
+  const rail=spread?column+spread[0].r[2]:end;
   const bars=[[16-4*t,12,51+4*t,6],[column,15,47+2*t,15],
-    [column-30,30,30,8],[column-16,38,16,30],[end,52,5+2*t,16],
-    [column+21,75,22,6],[column-22,77,6,14]];
+    [column-30,30,30,8],[column-16,38,16,30],[Math.min(rail,91),52,5+2*t,16],
+    [column+21,75,22,6],[column-22,77,spread&&n<4?22:6,14]];
   layers.push(...bars.map(r=>strip(r)));
   const pictures=[];
-  const n=Math.min(photos.length,1+Math.ceil(level/5));
   const zones=[[.5,.5],[.17,.25],[.76,.17],[.76,.48],[.34,.81],[.77,.79],[.04,.53],[.86,.59]];
-  for(const [i,rect] of cuts.entries()){
-    const asset=i<n?photos[i]:photos[0];
+  for(const [i,rect] of (spread?spread.map(p=>p.r):cuts).entries()){
+    const asset=spread?spread[i].asset:photos[0];
     const opacity=i<n||i<5?100:100*ramp(level,(i-5)*22+5,(i-5)*22+45);
     if(!opacity)continue;
     const r=flip(rect);
     const p=Collage.photo(asset,...box(r),{name:i?'取景细节 '+i:'主景切片 1',tone:'mono',
-      artCore:i===0,artColor:i===0||i===3,opacity,artBorder:i?1:0});
+      artCore:i===0,artColor:i===0||i===3,opacity,artBorder:i?1:0,fit:'cover'});
     if(i&&asset===photos[0]&&asset.kind!=='cutout'){
       const [cx,cy]=zones[i];
       const scale=1.08+t*.35;
@@ -248,7 +325,9 @@ function posterLayout(photos,{shape,level,seed},rng){
     pictures.push(p);
   }
   layers.push(...pictures);
-  preparePrint(layers,[pictures[3],pictures[2]]);
+  const details=pictures.slice(1).sort((a,b)=>a.w*a.h-b.w*b.h);
+  preparePrint(layers,spread?[details[0],details[1]||details[0]]:[pictures[3],pictures[2]],
+    {mirror,k:spread ? .6+.25*t : 1});
   for(const l of layers)if(mirror&&l.artSignalMark)l.x=1200-l.x;
   // Keep typography above print textures, and never put a label over the subject.
   const edge=column-16,wide=edge-6;
@@ -272,7 +351,7 @@ function posterLayout(photos,{shape,level,seed},rng){
   for(let i=cuts.length;i<n;i++){
     const asset=photos[i];
     layers.push(Collage.photo(asset,...box(flip([48+(i-cuts.length)*6,94,5.7,4.5])),
-      {name:'底片 · '+asset.name,tone:'mono',artColor:false}));
+      {name:'底片 · '+asset.name,fit:'contain',tone:'mono',artColor:false}));
   }
   return layers;
 }
