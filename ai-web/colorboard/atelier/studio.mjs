@@ -78,6 +78,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   let journalBusy = false;
   let transformDrag = null;
   let brushMode = false;
+  let areaMode=null,areaDrag=null;
   let brushDraft = null;
   let viewportLayout;
   let viewportState;
@@ -150,6 +151,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function navigateHistory(from, to, message) {
+    cancelArea();
     finishFilter();
     if (!from.length) return;
     to.push(structuredClone(state));
@@ -162,6 +164,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function showTab(tab, focus = false) {
+    if(tab!=='compose')cancelArea();
     activeTab = tab;
     if (tab === 'compose') {
       void onTemplates();
@@ -1597,6 +1600,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function toggleBrush(enabled) {
+    if(enabled)cancelArea();
     if (enabled && pathDrawing) toggleTextPath(false);
     brushMode=enabled;
     stage.classList.toggle('is-drawing',enabled);
@@ -1738,6 +1742,13 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   function startDrag(event) {
     if (!ready || drag || transformDrag || event.button !== 0) return;
+    if(areaMode){
+      if(areaDrag)return;
+      areaDrag={id:event.pointerId,start:areaPoint(event)};
+      canvas.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      return;
+    }
     if (pathDrawing) {
       if (pathDraft) return;
       const spacing = Math.max(1, 2*canvas.width/canvas.getBoundingClientRect().width);
@@ -1763,6 +1774,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function moveDrag(event) {
+    if(areaDrag){
+      if(areaDrag.id===event.pointerId)showAreas(areaRect(event));
+      return;
+    }
     if (pathDraft?.pointerId===event.pointerId) {
       addPathSamples(event);
       return;
@@ -1784,6 +1799,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function endDrag(event, cancel = false) {
+    if(areaDrag)return finishArea(event,cancel);
     if (pathDraft) {
       finishTextPath(event,cancel);
       return;
@@ -2073,6 +2089,13 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const used=new Set(state.layers.map(l=>l.asset));
     const n=photos.filter(p=>used.has(p.id)).length;
     $('art-count').textContent=!photos.length?'内置样片':activeArt()&&n<photos.length?n+' / '+photos.length+' 张':photos.length+' 张';
+    $('art-apply').setAttribute('aria-pressed',String(!!activeArt()&&!opts.poster&&!opts.classic));
+    $('art-poster').setAttribute('aria-pressed',String(!!activeArt()&&opts.poster));
+    for(const [key,field] of Object.entries(areaKeys)){
+      const count=opts[field]?.length||0;
+      $('art-reset-'+key).disabled=!count;
+      $('art-box-'+key).textContent=count?'追加 · '+count:'框选';
+    }
     $('art-print').hidden=!opts.poster;
     levelControl.value=opts.level;
     $('art-value').value=opts.level+'%';
@@ -2087,13 +2110,16 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(signal.aborted||key!==previewKey)return;
       const photo=photos[0]||images.get(samples[0]);
       if(!photo?.image)return;
-      const scene=composeArt([photo],{...defaultArt,level:12});
-      Renderer.paint($('art-apply').firstChild,{...scene,flat:true},images,{ratio:.2});
+      for(const poster of [false,true]){
+        const scene=composeArt([photo],{...defaultArt,level:12,poster,signal:false});
+        Renderer.paint($(poster?'art-poster':'art-apply').firstChild,{...scene,flat:true},images,{ratio:.2});
+      }
     };
     if(photos.length)draw();else void loadAssets(samples).then(draw);
   }
 
   function buildArt(photos,opts){
+    cancelArea();
     const {layers,bg,aspect='journal'}=composeArt(photos,opts);
     for(const layer of layers)layer.artPart=true;
     state={...state,style:opts.edition,aspect,regionCount:1,bg,flat:true,layers,
@@ -2140,36 +2166,107 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   fadeControl.addEventListener('change',()=>{finishFilter();renderLayerPanel()});
   fadeControl.addEventListener('blur',finishFilter);
   $('art-clear-fade').addEventListener('click',()=>{changeFade(0);finishFilter();renderLayerPanel()});
-  $('art-apply').addEventListener('click',()=>applyArt({shape:0,seed:0,accent:0,classic:false,poster:false,recent:[]}));
   $('art-import').addEventListener('click',openFilePicker);
   $('art-shuffle').addEventListener('click',shuffleArt);
   $('art-auto').addEventListener('click',()=>applyArt({auto:!settingsFor(artSources()).auto}));
+  function chooseArt(poster){
+    cancelArea();
+    const {other,...current}=settingsFor(artSources());
+    if(!current.classic&&activeArt()&&current.poster===poster)return;
+    const target={...defaultArt,colorAreas:[],lineAreas:[],...other,classic:false,poster,other:current};
+    applyArt(target);
+  }
+  $('art-apply').onclick=()=>chooseArt(false);
+  $('art-poster').onclick=()=>chooseArt(true);
+
+  const areaKeys={color:'colorAreas',lines:'lineAreas'};
+  const marquee=$('art-marquee');
+  function cancelArea(){
+    if(!areaMode)return;
+    areaMode=null;
+    areaDrag=null;
+    marquee.replaceChildren();
+    marquee.hidden=$('art-tip').hidden=true;
+    stage.classList.remove('art-selecting');
+    for(const key of Object.keys(areaKeys))$('art-box-'+key).setAttribute('aria-pressed','false');
+  }
+  function showAreas(draft){
+    const areas=activeArt()?.[areaKeys[areaMode]]||[];
+    const view=draft?[...areas,draft]:areas;
+    marquee.hidden=false;
+    marquee.replaceChildren(...view.map(([x,y,w,h])=>{
+      const rect=document.createElement('div');
+      Object.assign(rect.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'});
+      return rect;
+    }));
+  }
+  function areaPoint(event){
+    const [x,y]=canvasPoint(event);
+    return [x/canvas.width,y/canvas.height].map(v=>Math.min(1,Math.max(0,v)));
+  }
+  function areaRect(event){
+    const [x,y]=areaPoint(event),[a,b]=areaDrag.start;
+    return [Math.min(x,a),Math.min(y,b),Math.abs(x-a),Math.abs(y-b)];
+  }
+  function finishArea(event,cancel){
+    if(!areaDrag||event.pointerId!==areaDrag.id)return;
+    const key=areaMode,field=areaKeys[key],r=areaRect(event);
+    const bounds=canvas.getBoundingClientRect();
+    cancelArea();
+    if(cancel||r[2]*bounds.width<3||r[3]*bounds.height<3)return;
+    changeEffect(key,{[key]:true,[field]:[...(activeArt()?.[field]||[]),r]});
+  }
+  for(const [key,field] of Object.entries(areaKeys)){
+    $('art-box-'+key).onclick=()=>{
+      if(areaMode===key)return cancelArea();
+      cancelArea();
+      if(!activeArt())applyArt({});
+      if(!activeArt())return;
+      if(brushMode)toggleBrush(false);
+      if(pathDrawing)toggleTextPath(false);
+      canvasView.setPanMode(false);
+      areaMode=key;
+      stage.classList.add('art-selecting');
+      $('art-box-'+key).setAttribute('aria-pressed','true');
+      $('art-tip').hidden=false;
+      $('art-tip').textContent=(key==='color'?'框内保留原色，框外转黑白。':'仅在框内勾勒轮廓。')+'在画布上拖框，可再次框选追加，Esc 取消。';
+      showAreas();
+      const rect=canvas.getBoundingClientRect();
+      if(rect.top<36||rect.bottom>innerHeight)canvas.scrollIntoView({block:'center',inline:'nearest'});
+      canvas.focus({preventScroll:true});
+    };
+    $('art-reset-'+key).onclick=()=>{cancelArea();changeEffect(key,{[field]:[]})};
+  }
+
+  function changeEffect(key,change){
+    const opts=settingsFor(artSources());
+    if(!activeArt())return applyArt(change);
+    edit(()=>{
+      const layers=state.layers.filter(l=>l.artPart);
+      // Upgrade existing projects only on request, without reflowing edits.
+      const photos=layers.filter(l=>l.kind==='photo');
+      if(!photos.some(l=>l.artColor!==undefined)){
+        photos.forEach((l,i)=>{
+          l.artColor=opts.color?l.tone==='original':i%3===1||photos.length===1;
+          if(opts.color)l.artTone=opts.poster||opts.classic?'mono':'original';
+        });
+      }
+      if(key==='signal'&&!layers.some(l=>l.artSignalMark)){
+        const marks=[];
+        preparePrint(marks,photos.sort((a,b)=>a.w*a.h-b.w*b.h));
+        for(const mark of marks)mark.artPart=true;
+        layers.push(...marks);
+        state.layers.push(...marks);
+      }
+      state.artPlan={...opts,...change};
+      applyArtEffects(layers,state.artPlan);
+    },'已更新效果，保留当前构图。');
+  }
   for(const b of artPanel.querySelectorAll('[data-art-fx]')){
     const key=b.dataset.artFx;
     b.addEventListener('click',()=>{
-      const opts=settingsFor(artSources());
-      const change={[key]:!opts[key]};
-      if(key==='poster'||!activeArt())return applyArt(change);
-      edit(()=>{
-        const layers=state.layers.filter(l=>l.artPart);
-        // Upgrade existing projects only on request, without reflowing edits.
-        const photos=layers.filter(l=>l.kind==='photo');
-        if(!photos.some(l=>l.artColor!==undefined)){
-          photos.forEach((l,i)=>{
-            l.artColor=opts.color?l.tone==='original':i%3===1||photos.length===1;
-            if(opts.color)l.artTone=opts.poster||opts.classic?'mono':'original';
-          });
-        }
-        if(key==='signal'&&!layers.some(l=>l.artSignalMark)){
-          const marks=[];
-          preparePrint(marks,photos.sort((a,b)=>a.w*a.h-b.w*b.h));
-          for(const mark of marks)mark.artPart=true;
-          layers.push(...marks);
-          state.layers.push(...marks);
-        }
-        state.artPlan={...opts,...change};
-        applyArtEffects(layers,state.artPlan);
-      },'已更新效果，保留当前构图。');
+      cancelArea();
+      changeEffect(key,{[key]:!settingsFor(artSources())[key]});
     });
   }
   levelControl.addEventListener('input',()=>applyArt({level:+levelControl.value,auto:false},true));
@@ -2199,6 +2296,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const button = event.target.closest('button[data-filter]');
     if (!button) return;
     const filter = button.dataset.filter;
+    cancelArea();
     artPanel.hidden=filter!=='art';
     if(!artPanel.hidden){
       syncArt();
@@ -3174,6 +3272,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('view-dialog').showModal();
   });
   root.addEventListener('keydown', event => {
+    if(event.key==='Escape'&&areaMode){cancelArea();event.preventDefault();return}
     if (event.key === 'Escape' && viewportState.panMode && !root.querySelector('dialog[open]')) {
       event.preventDefault();
       canvasView.setPanMode(false);

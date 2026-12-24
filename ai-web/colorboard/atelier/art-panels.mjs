@@ -12,7 +12,7 @@ const caption = (text,rect,props)=>Collage.label(text,ink,...box(rect),0,{mono:t
 // All coordinates are percentages of one sheet. The first two cuts
 // keep the centre intact. Later windows overlap their edges.
 const layouts = [
-  [[27,27,39,51],[36,48,32,40],[18,19,39,33],[64,24,11,29],[52,61,29,24],[22,70,12,10]],
+  [[27,27,36,55],[18,19,39,33],[36,11,27,28],[52,61,28,24],[62.8,24,10,30],[22,70,12,10]],
   [[31,29,36,47],[37,39,45,43],[22,18,41,36],[17,56,37,23]],
   [[24,26,49,51],[52,15,21,36],[73,53,11,32],[62,21,27,20],[9,52,49,36],[16,20,16,12]],
   [[20,22,52,59],[37,10,39,41],[10,37,25,46],[57,44,30,43],[29,62,28,27],[67,19,17,29]],
@@ -101,12 +101,12 @@ export function preparePrint(layers,windows){
   const [first,second]=windows;
   if(first)first.artPrint={split:48,trail:19};
   if(second)second.artPrint={asciiEdge:true,asciiMode:'right',asciiAmount:30,asciiRough:58,asciiFeather:24,asciiDensity:26,asciiOpacity:90};
-  layers.push(paper('印刷网点',ink,[67,36,21,17],{screenDots:true,opacity:80,artSignalMark:true}),
-    paper('套印线框',ink,[18,12,34,20],{registration:true,opacity:76,artSignalMark:true}));
+  layers.push(paper('印刷网点',ink,[67,16,18,10],{screenDots:true,opacity:58,artSignalMark:true}),
+    paper('套印线框',ink,[19,10,20,14],{registration:true,opacity:48,artSignalMark:true}));
 }
 
 // Keep the source tone independent of the reversible colour proof.
-export function applyArtEffects(layers,{color,lines,signal=true}){
+export function applyArtEffects(layers,{color,lines,signal=true,colorAreas=[],lineAreas=[]}){
   for(const layer of layers){
     if(layer.artSignalMark && layer.artPrintOn!==signal)layer.hidden=!signal;
     if(layer.artPrint && layer.artPrintOn!==signal){
@@ -123,31 +123,18 @@ export function applyArtEffects(layers,{color,lines,signal=true}){
     if(layer.artColor===undefined)continue;
     if(color){
       layer.artTone??=layer.tone;
-      layer.tone=layer.artColor?'original':'mono';
+      layer.tone=!colorAreas.length&&layer.artColor?'original':'mono';
     }else if(layer.artTone!==undefined){
       layer.tone=layer.artTone;
       delete layer.artTone;
     }
+    layer.artColorAreas=color&&colorAreas.length?colorAreas:null;
+    layer.artLineAreas=lines&&lineAreas.length?lineAreas:null;
     layer.artInk=lines?(color?'#fff9ed':'#ffab27'):null;
   }
 }
 
 const ramp=(level,start,end)=>Math.max(0,Math.min(1,(level-start)/(end-start)));
-
-// Borrow isolated silhouettes and paper from the original series. Keep
-// this independent of the cut RNG so new details never resample a window.
-function accents(layers,front,flip,{shape,accent=shape,level}){
-  const opacity=100*ramp(level,62,94);
-  if(!opacity)return;
-  const [asset,rect]=[
-    ['montage-flock',[6,9,30,15]],['montage-wind-tree',[66,50,24,37]],
-    ['montage-branch',[8,24,24,48]],['montage-flight',[69,16,17,15]]
-  ][accent%4];
-  const disc=flip([12,12,16,12]);
-  if(level>73&&shape<3)layers.push(Collage.paper('朱红圆片','#b84a30',...box(disc),'circle',0,{opacity:86*ramp(level,73,100)}));
-  front.push(Collage.photo(CollageTemplates.library.find(a=>a.id===asset),...box(flip(rect)),{opacity,tone:'mono'}));
-  if(level>84)front.push(paper('套印线框',ink,flip([56,64,32,21]),{registration:true,opacity:67*ramp(level,84,100)}));
-}
 
 // Only re-weight the current layers. In particular, a slider drag cannot
 // regenerate crops, reset a manual move or change the random seed.
@@ -163,171 +150,138 @@ export function applyArtFade(layers,strength=0){
   }
 }
 
-// Reserve the type area before cutting. A new detail entering the page
-// should never move existing windows or distort the original projection.
-function folio(shape,level,mirror){
-  const top=shape===2||shape===4;
-  const t=level/100;
-  const height=1.8+2.7*t;
-  const margin=shape===4?6.4-3.3*t:5-2.6*t;
-  const y=top?margin:100-margin-height;
-  const width=38+t*28;
-  const x=(100-width)/2+((shape%2===1)!==mirror?1:-1)*t*(100-width-14)/2;
+// A single exposure continues through every cut. Increasing density changes
+// the outline, never the magnification or the number of copies of the hero.
+function geometry(photos,{shape,seed,level},rng){
+  const t=level/100,mirror=seed!==0&&rng()<.5;
+  const flip=([x,y,w,h])=>[mirror?100-x-w:x,y,w,h];
+  const [sx,sy,shift,tilt]=!seed?[1,1,0,0]:[
+    [1,.91,0,.12],[.78,1,4,0],[1,.85,0,-.13],
+    [.86,.96,-4,.12],[1,.74,0,0],[.83,1,1,-.18]
+  ][shape];
+  const hero=photos[0],layers=[];
+  const cuts=layouts[shape].map(([x,y,w,h],i)=>{
+    // Grow at the outer edge only, leaving a continuous centre.
+    const dx=i?(t-.12)*Math.sign(x+w/2-50)*4:0;
+    const dy=i?(t-.12)*Math.sign(y+h/2-50)*3:0;
+    const jitter=seed?(rng()-.5)*5:0;
+    w=(w+Math.abs(dx)+jitter)*sx;h=(h+Math.abs(dy)-jitter)*sy;
+    x=50+(x-50+Math.min(0,dx))*sx+shift+tilt*(y-50);
+    y=50+(y-50+Math.min(0,dy))*sy;
+    return flip([Math.max(7,Math.min(93-w,x)),Math.max(9,Math.min(88-h,y)),w,h]);
+  });
+  if(shape===1)layers.push(paper('深青衬纸','#17323b',flip([31,10,37,78]),{opacity:78}));
+  if(shape>=3)layers.push(Collage.paper('圆形衬纸','#b69268',...box(flip([14,15,20,15])),'circle',0,{opacity:40}));
+  // Detail photos occupy existing peripheral slots before expanding into
+  // the margins. The default single photo never creates extra insets.
+  const count=Math.min(photos.length-1,Math.ceil(level/5));
+  const slots=cuts.length-3;
+  for(const [i,r] of cuts.entries()){
+    const n=i-2,asset=n>0&&n<=count?photos[n]:hero;
+    const layer=Collage.photo(asset,...box(r),{
+      name:'主景切片 '+(i+1),artCore:i===0,artColor:i===0||i===1||i===4,
+      artBorder:i===1||i>=3?2.5:0,opacity:shape===0&&i===2?35:100
+    });
+    if(asset===hero&&hero.kind!=='cutout')layer.artUV=cropFor(r,hero.image.width/hero.image.height,[4,3,92,94]);
+    layers.push(layer);
+  }
+  for(let i=slots;i<count;i++){
+    const j=i-slots,asset=photos[i+1];
+    const r=flip([j%2?79:8,12+Math.floor(j/2)*10.8,13,10.6]);
+    layers.push(Collage.photo(asset,...box(r),{name:'旁片 · '+asset.name,artColor:j%3===1,artBorder:2}));
+  }
+  const [x,y,w,h]=cuts.at(-1);
+  layers.push(paper('裁切标记',ink,[x,y+h+.8,w*.54,.28],{opacity:58}));
+  if(level>35)layers.push(paper('细长色标',shape===1?'#954f39':ink,
+    flip([shape===1?16:76,shape===1?64:32,shape===1?13:.36,shape===1?1.2:11]),{opacity:62*ramp(level,35,95)}));
   const words=['S T R E E T    /    0 1','S T I L L    F R A M E','E V E R Y   D A Y',
     'A F T E R G L O W','O P E N    F I E L D','I N    T R A N S I T'];
-  return {
-    title:caption(words[shape],[x,y,width,height],{opacity:74+26*t}),
-    min:top?y+height+1.2:3,
-    max:top?97:y-2.7
-  };
+  const top=shape===2||shape===4;
+  const edge=top?Math.min(...cuts.map(r=>r[1])):Math.max(...cuts.map(r=>r[1]+r[3]));
+  const ty=top?Math.min(5,edge-5):Math.max(91,edge+3);
+  layers.push(caption(words[shape],[28,ty,44,1.78+.36*t],{opacity:76,align:'center'}));
+  return layers;
 }
 
-function posterLabels(layers,labels,level,mirror){
-  const t=level/100;
-  const positions=[[64-5*t,30-4*t,32+5*t,11+3*t],[65,85+t,25+6*t,4+2*t],[27,40-t*2,13+2*t,25+5*t]];
-  for(const [i,l] of labels.entries()){
-    const r=positions[i];
-    if(mirror)r[0]=100-r[0]-r[2];
-    [l.x,l.y,l.w,l.h]=box(r);
-    const [x,y,w,h]=r;
-    const fill=i===2?'#ffcf19':page;
-    layers.push(paper('文字衬纸',fill,[x-.5,y-.4,w+1,h+.8],{artLabel:true}),l);
+// Separate editorial grid: a large, uninterrupted photograph, two rails
+// of type and a few tightly registered details. The yellow stock sits behind.
+function posterLayout(photos,{shape,level,seed},rng){
+  const t=level/100,mirror=shape%2===1;
+  const flip=([x,y,w,h])=>[mirror?100-x-w:x,y,w,h];
+  const gold=['#ffce04','#fbc521','#ffd32c'][shape%3];
+  const layers=[{...paper('制图方格','#454540',[0,0,100,100],{opacity:72}),
+    kind:'mark',markGroup:'fill',pattern:'grid',seed:729}];
+  const strip=(r,props={})=>paper('网印黄纸',gold,flip(r),{pressStock:true,...props});
+  const label=(text,r,props={})=>caption(text,flip(r),{align:'left',color:'#121213',...props});
+  const bold=(text,r,props={})=>label(text,r,{mono:false,pressFace:true,...props});
+  const index=String(shape+1).padStart(2,'0');
+  const dx=shape>=4?4:shape>=2?-3:0;
+  const column=41+dx;
+  const end=column+41;
+  const cuts=[
+    [column,37,41,38],
+    [23+dx,6,19,24],[48+dx,15,29,15],
+    [6,38,column-22,11],[column-18,68,18,24],
+    [column,75,21,16],[end,49,96-end,10],[6,17,17+dx,10]
+  ];
+  const bars=[[16-4*t,12,51+4*t,6],[column,15,47+2*t,15],
+    [column-30,30,30,8],[column-16,38,16,30],[end,52,5+2*t,16],
+    [column+21,75,22,6],[column-22,77,6,14]];
+  layers.push(...bars.map(r=>strip(r)));
+  const pictures=[];
+  const n=Math.min(photos.length,1+Math.ceil(level/5));
+  const zones=[[.5,.5],[.17,.25],[.76,.17],[.76,.48],[.34,.81],[.77,.79],[.04,.53],[.86,.59]];
+  for(const [i,rect] of cuts.entries()){
+    const asset=i<n?photos[i]:photos[0];
+    const opacity=i<n||i<5?100:100*ramp(level,(i-5)*22+5,(i-5)*22+45);
+    if(!opacity)continue;
+    const r=flip(rect);
+    const p=Collage.photo(asset,...box(r),{name:i?'取景细节 '+i:'主景切片 1',tone:'mono',
+      artCore:i===0,artColor:i===0||i===3,opacity,artBorder:i?1:0});
+    if(i&&asset===photos[0]&&asset.kind!=='cutout'){
+      const [cx,cy]=zones[i];
+      const scale=1.08+t*.35;
+      const [,,a,b]=cropFor([0,0,r[2]*scale,r[3]*scale],asset.image.width/asset.image.height,[0,0,100,100]);
+      const pos=(v,size)=>Math.max(0,Math.min(1-size,v-size/2+(seed?(rng()-.5)*.3:0)));
+      p.artUV=[pos(cx,a),pos(cy,b),a,b];
+    }
+    pictures.push(p);
   }
+  layers.push(...pictures);
+  preparePrint(layers,[pictures[3],pictures[2]]);
+  for(const l of layers)if(mirror&&l.artSignalMark)l.x=1200-l.x;
+  // Keep typography above print textures, and never put a label over the subject.
+  const edge=column-16,wide=edge-6;
+  const titles=['FIELD\nNOTES','STILL\nLIFE','LIGHT\nSTUDIES','OPEN\nFRAME','PHOTO\nESSAY','CONTACT\nSHEET'];
+  layers.push(
+    bold(titles[shape],[column+18,30,32,6.95],{name:'海报标题'}),
+    label('A R C H I V E',[6,49.4,wide,2.1]),
+    label('VOL. '+index+'  /  36',[6,52,wide,2]),
+    bold('Camera\nStudies',[6,55,wide,6.4]),
+    label('Observations\nin passing light',[6,62,wide,4]),
+    label('SERIES  /  '+index,[edge+1,40,14,2],{align:'center'}),
+    label('A study of\nlight and\nshadow.\n\nSmall signs\nof a place\nin motion.',[edge+1,44,14,16],{align:'center'}),
+    bold('FRAME',[edge+1,63,14,3]),
+    bold('Nº '+index,[column+21,81,22,7.6]),
+    label('Frame Lab\nVisual Archive',[column+21,89,22,4.6]),
+    label('F  /  '+index,[6,84,11,3]),
+    label('PHOTOGRAPHIC   STUDIES     •     CONTACT   PRINT',[6,3,69,1.6],{opacity:40+60*t}),
+    label('IMAGE  INDEX     /     '+String(n).padStart(2,'0'),[6,94,41,2],{opacity:58+42*t})
+  );
+  // The bottom contact strip is reserved for genuinely different uploads.
+  for(let i=cuts.length;i<n;i++){
+    const asset=photos[i];
+    layers.push(Collage.photo(asset,...box(flip([48+(i-cuts.length)*6,94,5.7,4.5])),
+      {name:'底片 · '+asset.name,tone:'mono',artColor:false}));
+  }
+  return layers;
 }
 
 export function composeArt(photos,plan){
-  const {shape,seed,level,poster}=plan;
-  const rng=Collage.random(seed);
+  const rng=Collage.random(plan.seed);
   if(plan.classic)return classic(photos,plan,rng);
-  const background=shape===1?'#e7e7e5':shape===2?'#eeedeb':page;
-  const layers=[],front=[];
-  const mirror=seed!==0&&rng()<.5;
-  const flip=([x,y,w,h])=>[mirror?100-x-w:x,y,w,h];
-  // Keep the column, wide band and diagonal distinct even at full density.
-  const [sx,sy,shift,tilt]=poster||!seed?[1,1,0,0]:[
-    [1,.91,0,.12],[.72,1,5,0],[1,.85,0,-.18],
-    [.83,.96,-5,.14],[1,.69,0,0],[.8,1,1,-.23]
-  ][shape];
-  const cut=([x,y,w,h])=>{
-    const j=seed?1:0;
-    const dx=(rng()-.5)*9*j,dy=(rng()-.5)*9*j;
-    return flip([50+(x+dx-50)*sx+shift+tilt*(y+h/2-50),50+(y+dy-50)*sy,
-      (w-dx+(rng()-.5)*5*j)*sx,(h-dy+(rng()-.5)*5*j)*sy]);
-  };
-  const hero=photos[0],ratio=hero.image.width/hero.image.height;
-  function windowLayer(asset,r,name,props={}){
-    const photo=Collage.photo(asset,...box(r),{name,tone:poster?'mono':'original',artColor:false,...props});
-    if(asset===hero && asset.kind!=='cutout')photo.artUV=cropFor(r,ratio,[4,3,92,94]);
-    return photo;
-  }
-  if(poster){
-    const pieces=editorial(photos.length);
-    layers.push(...pieces.slice(0,-3));front.push(...pieces.slice(-3));
-    if(mirror)for(const l of layers)l.x=1200-l.x;
-  }else{
-    accents(layers,front,flip,plan);
-    if(shape===1){
-      layers.push(paper('深青衬纸','#17323b',flip([31,8,37,80])));
-      front.push(paper('赤陶横标','#653128',flip([4,68,23,2.2])),paper('黄铜横标','#c99a63',flip([51,84,34,2])));
-    }else if(shape===0){
-      layers.push(windowLayer(hero,flip([36,11,27,37]),'上沿薄片',{opacity:44}));
-    }
-    if(shape>=3){
-      const color=['#aa583c','#ca994e','#334b4d'][shape-3];
-      layers.push(Collage.paper('圆形衬纸',color,...box(flip([12,14,29,21.75])),'circle',0));
-      front.push(paper('横向色标',color,flip([62,71,29,1.7])));
-    }
-  }
-  const area=poster?{min:3,max:97}:folio(shape,level,mirror);
-  const contain=r=>{
-    r[0]=Math.max(4,Math.min(96-r[2],r[0]));
-    r[1]=Math.max(area.min,Math.min(area.max-r[3],r[1]));
-  };
-  const aligned=layouts[shape].map(cut);
-  const density=level/80;
-  const posterCuts=[[40,40,41,36],[24,6,20,26],[46,15,22,16],[7,20,17,11],
-    [6,39,21,16],[12,59,14,14],[26,71,21,24],[47,77,17,15],[81,49,15,10]];
-  if(poster && seed){
-    // Exchange groups of exposures while maintaining the title gutter.
-    if(shape%3===1){
-      posterCuts[0]=[38,41,43,32];
-      posterCuts[1]=[9,11,24,23];
-      posterCuts[2]=[35,7,26,28];
-      posterCuts[3]=[65,12,22,11];
-      posterCuts[6]=[17,71,33,18];
-    }else if(shape%3===2){
-      posterCuts[0]=[39,36,40,43];
-      posterCuts[1]=[22,6,32,20];
-      posterCuts[2]=[49,12,15,22];
-      posterCuts[4]=[7,35,17,26];
-      posterCuts[6]=[16,75,22,20];
-      posterCuts[7]=[38,76,24,13];
-    }
-  }
-  const windows=poster?posterCuts.map(flip):aligned;
-  const keylines=shape===2?3:2;
-  for(const [i,r] of windows.entries()){
-    const framed=!poster && i>=keylines;
-    const delta=(level-12)*.03;
-    if(poster&&i){
-      r[0]+=(rng()-.5)*(seed?3:0);
-      r[1]+=(rng()-.5)*(seed?4:0);
-      r[2]+=delta;r[3]+=delta;
-    }
-    if(!poster){
-      r[0]-=delta;r[1]-=delta;r[2]+=delta*2;r[3]+=delta*2;
-    }
-    contain(r);
-    const subject=poster?photos[i%photos.length]:hero;
-    const p=windowLayer(subject,r,'主景切片 '+(i+1),{
-      artColor:poster?i%3===0:i===0||i===keylines,
-      artBorder:framed?3:0,artCore:i===0
-    });
-    if(poster){
-      // Alternate details and establishing frames on a contact sheet.
-      if(i && p.artUV){
-        const frame=cropFor(r,ratio,[0,0,100,100]);
-        const size=i%3===0?1.35:1;
-        p.artUV=[Math.max(0,Math.min(1-frame[2]*size,frame[0]+(rng()-.5)*.13)),
-          Math.max(0,Math.min(1-frame[3]*size,frame[1]+(rng()-.5)*.13)),frame[2]*size,frame[3]*size];
-      }else delete p.artUV;
-      p.artBorder=1.6;
-    }
-    layers.push(p);
-    if(!poster&&(i===windows.length-1||shape===0&&i===3)&&shape!==1){
-      const [x,y,w,h]=r;
-      layers.push(paper('裁切标记',ink,[x,y+h+1,w*.68,.45]));
-    }
-  }
-  const firstExtra=poster?posterCuts.length:1;
-  const detail=Math.max(0,(level-12)*9/88);
-  const distinct=Math.min(Math.max(0,photos.length-firstExtra),level/5);
-  const count=Math.min(extra.length,Math.ceil(Math.max(detail,distinct)));
-  for(let i=0;i<count;i++){
-    const asset=photos[i+firstExtra]||hero;
-    const r=cut(extra[(i+seed)%extra.length]);
-    const scale=poster ? .64 : .66+density*.37;
-    r[2]*=scale;r[3]*=scale;
-    contain(r);
-    const p=windowLayer(asset,r,'局部 '+(i+1)+' · '+asset.name,{
-      artBorder:2,artColor:i%3===1,
-      opacity:100*ramp(Math.max(detail,distinct),i,i+1)
-    });
-    if(asset===hero && p.artUV){
-      const [x,y,w,h]=p.artUV;
-      p.artUV=[x+w*.1,y+h*.1,w*.8,h*.8];
-    }
-    layers.push(p);
-  }
-  if(!poster && level>36)layers.push(paper('细长色标','#99503c',flip([74,45,1,level*.34]),{opacity:100*ramp(level,36,48)}));
-  const result=poster?layers:layers.concat(front);
-  if(poster){
-    const exposures=layers.filter(l=>l.artColor!==undefined);
-    preparePrint(result,[exposures[3],exposures[8]]);
-    if(mirror)for(const l of result)if(l.artSignalMark)l.x=1200-l.x;
-    posterLabels(result,front,level,mirror);
-  }else result.push(area.title);
-  applyArtEffects(result,plan);
-  applyArtFade(result,plan.fade);
-  return {aspect:'journal',bg:poster?page:background,layers:result};
+  const layers=plan.poster?posterLayout(photos,plan,rng):geometry(photos,plan,rng);
+  applyArtEffects(layers,plan);
+  applyArtFade(layers,plan.fade);
+  return {aspect:'journal',bg:plan.poster?'#fbfaf7':page,layers};
 }

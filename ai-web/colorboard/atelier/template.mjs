@@ -69,6 +69,7 @@ export function atelierMarkup(assetRoot) {
           <div class="stage" id="stage">
             <div class="stage-inner">
               <canvas id="canvas" width="1200" height="800" tabindex="0" aria-label="拼贴画布。拖动图层，按住空格拖动视图，按 0 回到适合窗口。"></canvas>
+              <div id="art-marquee" hidden aria-hidden="true"></div>
               <div id="region-guides" class="region-guides" aria-hidden="true" hidden></div>
             </div>
             <div id="transform-overlay" class="transform-overlay" role="group" aria-label="所选图层的变换手柄" hidden>
@@ -154,12 +155,15 @@ export function atelierMarkup(assetRoot) {
                 </details>
                 <section id="art-studio" aria-label="艺术拼贴" hidden>
                   <div class="art-row">
-                    <strong>几何重组</strong><span id="art-count"></span>
+                    <strong>艺术拼贴</strong><span id="art-count"></span>
                     <button type="button" id="art-import" class="button compact outline">导入照片</button>
                     <button type="button" id="art-shuffle" class="button compact primary">换一版</button>
                   </div>
+                  <div class="art-choices" role="group" aria-label="选择拼贴模板">
+                    <button type="button" id="art-apply"><canvas width="150" height="200"></canvas>几何重组</button>
+                    <button type="button" id="art-poster"><canvas width="150" height="200"></canvas>网格海报</button>
+                  </div>
                   <div class="art-settings">
-                    <button type="button" id="art-apply" aria-label="套用几何重组" title="套用初始构图"><canvas width="150" height="200"></canvas></button>
                     <label for="art-level">复杂度</label>
                     <input type="range" id="art-level" min="0" max="100" value="12">
                     <output for="art-level" id="art-value">12%</output>
@@ -170,10 +174,14 @@ export function atelierMarkup(assetRoot) {
                     <button type="button" id="art-clear-fade" class="button compact outline">归零</button>
                   </div>
                   <div class="art-fx" role="group" aria-label="可叠加效果">
-                    <button type="button" data-art-fx="poster" class="button compact outline" aria-pressed="false">网格海报</button>
                     <button type="button" data-art-fx="color" class="button compact outline" aria-pressed="false">局部留彩</button>
+                    <button type="button" id="art-box-color" aria-label="框选局部留彩" class="button compact outline" aria-pressed="false">框选</button>
+                    <button type="button" id="art-reset-color" class="button compact outline" aria-label="恢复局部留彩自动范围">自动范围</button>
                     <button type="button" data-art-fx="lines" class="button compact outline" aria-pressed="false">轮廓线</button>
+                    <button type="button" id="art-box-lines" aria-label="框选轮廓线" class="button compact outline" aria-pressed="false">框选</button>
+                    <button type="button" id="art-reset-lines" class="button compact outline" aria-label="恢复轮廓线自动范围">自动范围</button>
                   </div>
+                  <div id="art-tip" role="status" hidden></div>
                   <button type="button" id="art-print" data-art-fx="signal" class="button compact outline" aria-pressed="true" hidden>切片后效 · 色散 / 字符 / 网点</button>
                 </section>
                 <div id="template-choices" data-filter="all" hidden><ul aria-label="模板"></ul></div>

@@ -394,10 +394,18 @@
 #art-studio:not([hidden]){display:grid;gap:10px;margin:12px 0 8px;font-size:12px}
 #art-studio .art-row{display:flex;align-items:center;gap:8px}
 #art-studio .art-row span{color:var(--muted);margin-right:auto}
-#art-studio .art-fx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-#art-studio .art-settings{display:grid;grid-template-columns:clamp(56px,15cqi,76px) auto minmax(0,1fr) 4ch auto;gap:4px 10px;align-items:center}
-#art-apply{grid-row:span 2;display:block;min-width:0;padding:2px;border:1px solid var(--line);background:var(--paper);border-radius:5px;cursor:pointer}
-#art-apply canvas{display:block;width:100%;height:auto;border-radius:2px}
+#art-studio .art-fx{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr 1fr;gap:6px}
+#art-studio .art-settings{display:grid;grid-template-columns:auto minmax(0,1fr) 4ch auto;gap:4px 10px;align-items:center}
+#art-studio .art-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.art-choices button{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 4px;font:inherit;font-weight:600;cursor:pointer;color:inherit;border-radius:6px;border:1px solid var(--line);background:var(--paper)}
+.art-choices canvas{width:clamp(46px,13cqi,70px);height:auto}
+#art-studio #art-tip{color:var(--accent);line-height:1.6}
+#art-studio .art-fx .button:disabled{opacity:.55}
+#art-marquee{position:absolute;inset:0;pointer-events:none}
+#art-marquee div{position:absolute;box-sizing:border-box;border:1px dashed white;outline:1px solid #151515aa;background:#ffffff12}
+#art-marquee div:last-child{border-color:#ffca75;background:#ffca7520}
+.stage.art-selecting canvas{cursor:crosshair;touch-action:none}
+.stage.art-selecting .transform-overlay{display:none}
 #art-studio .art-settings output{font-variant-numeric:tabular-nums;text-align:right}
 #art-studio .art-settings input{width:100%;min-width:0;margin:0;min-height:32px;accent-color:var(--accent)}
 #art-studio button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft)}

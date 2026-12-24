@@ -41,7 +41,7 @@ test('press accents, monochrome contours and registered colour windows are indep
     assert.equal(layers.some(l=>l.pattern==='grid'),poster);
     assert.equal(layers.some(l=>!!l.artInk),lines);
     if(color)assert.ok(layers.some(l=>l.tone==='original'&&l.kind==='photo'));
-    if(color&&!poster)assert.equal(layers[0].tone,'mono');
+    if(color)assert.ok(layers.some(l=>l.tone==='mono'&&l.kind==='photo'));
     if(lines)assert.ok(layers.some(l=>l.artInk===(color?'#fff9ed':'#ffab27')));
   }
   assert.equal(composeArt([photos[1]],{...plan,color:true}).aspect,'journal');
@@ -53,20 +53,38 @@ test('line drawing follows an actual gradient and ignores a blank exposure',()=>
   assert.ok(trace(pixels,80,80).some(line=>line.every(([x])=>Math.abs(x-35)<=1)));
 });
 
-test('all six remix families also protect the poster type when densely layered',()=>{
+test('poster reserves one uninterrupted main photograph and a separate type column',()=>{
   assert.equal(shapeCount,6);
-  for(let shape=0;shape<shapeCount;shape++){
-    const layout=level=>build({poster:true,level,shape,seed:shape+6,fade:100},16);
-    const text=layers=>layers.filter(l=>l.kind==='type');
-    const low=text(layout(12)),high=layout(100);
-    assert.equal(low.length,3);
-    for(const [i,l] of text(high).entries()){
-      assert.ok(l.h>low[i].h);
-      const backing=high[high.indexOf(l)-1];
-      assert.ok(backing.artLabel&&!backing.fadeStrength);
-      assert.ok(backing.w>l.w&&backing.h>l.h);
-      assert.ok(!high.slice(high.indexOf(l)+1).some(p=>p.kind==='photo'));
+  for(let shape=0;shape<shapeCount;shape++)for(const level of [0,12,100]){
+    const layers=build({poster:true,level,shape,seed:shape+6,fade:100},16);
+    const heroes=layers.filter(l=>l.artCore);
+    assert.equal(heroes.length,1);
+    const [hero]=heroes;
+    assert.ok(hero.w>=480&&hero.h>=600);
+    assert.ok(layers.filter(l=>l.kind==='type').length>=12);
+    assert.ok(layers.filter(l=>l.pressStock).length>=5);
+    for(const l of layers.slice(layers.indexOf(hero)+1)){
+      assert.ok(Math.abs(l.x-hero.x)>=(l.w+hero.w)/2||Math.abs(l.y-hero.y)>=(l.h+hero.h)/4,l.name);
     }
+    if(level===100)for(const p of photos)assert.ok(layers.some(l=>l.asset===p.id));
+  }
+});
+
+test('manual colour and line areas remain independent across edits',()=>{
+  const colorAreas=[[.25,.2,.2,.4],[.4,.3,.3,.25]],lineAreas=[[.3,.5,.4,.3]];
+  for(const poster of [true,false]){
+    const layers=build({poster,color:true,lines:true,colorAreas,lineAreas});
+    const photos=layers.filter(l=>l.kind==='photo');
+    for(const l of photos){
+      assert.deepEqual(l.artColorAreas,colorAreas);
+      assert.deepEqual(l.artLineAreas,lineAreas);
+      assert.equal(l.tone,'mono');
+    }
+    applyArtEffects(layers,{lines:true,lineAreas});
+    assert.ok(photos.every(l=>!l.artColorAreas&&l.artLineAreas===lineAreas));
+    applyArtEffects(layers,{color:true});
+    assert.ok(photos.every(l=>!l.artLineAreas&&!l.artInk));
+    assert.ok(photos.some(l=>l.tone==='original'));
   }
 });
 
@@ -84,7 +102,13 @@ test('raising complexity retains the chosen windows across 80 and 100',()=>{
       }
     }
   }
-  assert.ok(build({level:100}).some(l=>l.asset==='montage-flock'));
+  for(let shape=0;shape<shapeCount;shape++){
+    const full=build({level:100,shape});
+    const cuts=full.filter(l=>l.kind==='photo');
+    assert.ok(cuts.length<=6&&full.length<=11);
+    assert.ok(cuts.every(l=>l.artUV));
+    assert.equal(cuts.length,build({shape}).filter(l=>l.kind==='photo').length);
+  }
   for(const edition of editions){
     const classic=build({classic:true,edition,level:79});
     assert.ok(classic.length>0&&!classic.some(l=>l.name.startsWith('主景切片')));
@@ -126,7 +150,7 @@ test('a shared fade updates photo and paper cuts without shifting layers or losi
     const core=layers.find(l=>l.artCore);
     assert.ok(core.fadeStrength>0&&core.fadeStrength<100);
     assert.ok(layers.some(l=>l.kind==='paper'&&l.fadeStrength===100));
-    if(!poster)assert.ok(layers.some(l=>l.mask==='circle'&&l.fadeStrength===100));
+    if(!poster&&shape>=3)assert.ok(layers.some(l=>l.mask==='circle'&&l.fadeStrength===100));
     assert.ok(layers.every(l=>l.kind!=='type'||!l.fadeStrength));
     core.x+=100;core.fadeDirection='right';
     const before=layers.map(l=>[l.id,l.x,l.y,l.artUV]);
@@ -140,10 +164,12 @@ test('a shared fade updates photo and paper cuts without shifting layers or losi
 test('folios grow with density and stay clear of every cut regardless of seed',()=>{
   for(let shape=0;shape<shapeCount;shape++)for(let seed=0;seed<16;seed++){
     const title=level=>build({shape,seed,level}).find(l=>l.kind==='type');
-    assert.ok(title(100).h>title(12).h*1.6);
+    assert.ok(title(100).h>title(12).h&&title(100).h<=title(12).h*1.25);
     for(const level of [0,12,49,79,80,92,100]){
       const layers=build({shape,seed,level},16),t=layers.at(-1);
       assert.equal(t.kind,'type');
+      assert.equal(t.x,600);
+      assert.equal(t.align,'center');
       assert.ok(t.y-t.h/4>0&&t.y+t.h/4<800);
       for(const l of layers.slice(0,-1)){
         assert.ok(Math.abs(t.y-l.y)>(t.h+l.h)/4);

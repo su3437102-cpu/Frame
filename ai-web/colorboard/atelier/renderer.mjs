@@ -276,6 +276,10 @@ export const Renderer = (() => {
       ctx.font=layer.dishFace==='script'?'italic '+lineHeight*1.17+'px "Times New Roman", serif':'400 '+lineHeight*1.08+'px Arial, sans-serif';
       return false;
     }
+    if(layer.pressFace){
+      ctx.font='italic 900 '+lineHeight*1.16+'px Arial, sans-serif';
+      return true;
+    }
     const artistic = layer.font && JournalArt.fonts.find(font => font.id === layer.font);
     const brush = layer.style === 'brush';
     const family = layer.fineTitle ? "Georgia, serif" : artistic?.family || (brush ? '"Template Brush", KaiTi, STKaiti, "Noto Serif CJK SC", serif'
@@ -590,6 +594,24 @@ export const Renderer = (() => {
     ctx.drawImage(canvas,-w/2-pad/k,-h/2-pad/k,canvas.width/k,canvas.height/k);
   }
 
+  // A repeatable ink transfer mask, independent of preview/export resolution.
+  let stock;
+  function stipple(ctx,w,h){
+    if(!stock){
+      stock=document.createElement('canvas');
+      stock.width=stock.height=216;
+      const p=stock.getContext('2d'),rand=Collage.random(248);
+      for(let i=0;i<1950;i++){
+        const x=rand()*216,y=rand()*216,r=rand()**5;
+        p.fillStyle=rand()<.15?'#78563424':'rgba(255,255,244,'+(.22+rand()*.65)+')';
+        p.fillRect(x,y,.7+r*2.3,.7+r*1.6);
+        if(r>.85)for(let j=0;j<8;j++)p.fillRect(x+rand()*10,y+rand()*6,rand()*2,rand()*2);
+      }
+    }
+    ctx.fillStyle=ctx.createPattern(stock,'repeat');
+    ctx.fillRect(-w/2,-h/2,w,h);
+  }
+
   function drawPaper(ctx,layer,w,h){
     ctx.fillStyle = layer.color;
     if(layer.registration){
@@ -604,11 +626,34 @@ export const Renderer = (() => {
       }
     }else if (layer.filmHoles) filmPerforations(ctx,layer,w,h);
     else ctx.fillRect(-w / 2, -h / 2, w, h);
+    if(layer.pressStock)stipple(ctx,w,h);
     if (layer.grain) grain(ctx, -w / 2, -h / 2, w, h, .82);
   }
 
   function drawLayer(ctx, layer, panelWidth, panelHeight, width, height, images) {
     if (layer.hidden || layer.opacity === 0) return;
+    // Clip before any local transform. The rectangles belong to the sheet,
+    // including when the underlying photos have been rotated or moved.
+    const areas=layer.artColorAreas||layer.artLineAreas;
+    if(areas?.length){
+      const color=!!layer.artColorAreas;
+      const base=color?{...layer,artColorAreas:null}:{...layer,artLineAreas:null};
+      const rects=areas.map(([x,y,w,h])=>[Math.round(x*width),Math.round(y*height),
+        Math.round((x+w)*width)-Math.round(x*width),Math.round((y+h)*height)-Math.round(y*height)]);
+      ctx.save();
+      ctx.beginPath();
+      for(const r of rects)ctx.rect(...r);
+      ctx.clip();
+      drawLayer(ctx,color?{...base,tone:'original'}:base,panelWidth,panelHeight,width,height,images);
+      ctx.restore();
+      ctx.save();
+      for(const r of rects){
+        ctx.beginPath();ctx.rect(0,0,width,height);ctx.rect(...r);ctx.clip('evenodd');
+      }
+      drawLayer(ctx,color?base:{...base,artInk:null},panelWidth,panelHeight,width,height,images);
+      ctx.restore();
+      return;
+    }
     const box = placement(layer, panelWidth, panelHeight);
     if (!validBox(box)) return;
     const {x, y, contentW: w, contentH: h, sx, sy, angle} = box;
