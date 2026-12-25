@@ -558,8 +558,7 @@
   object-fit: contain;
   display: block;
 }
-/* Reuse the empty contact sheet's three fixed slots. Only the front mat
-   changes shape, and its size is independent of the connection count. */
+/* The front print stays centered regardless of the connection count. */
 .collage-stack .collage-print--main {
   --paper: clamp(1px, 2.2cqmin, 4px);
   z-index: 1;
@@ -573,19 +572,34 @@
     0 0 0 calc(var(--paper) + 1px) var(--workbench-layer-edge),
     0 3px 9px var(--paper) color-mix(in srgb, var(--shadow) 32%, transparent);
 }
-.collage-stack .collage-print:where(:not(.collage-print--main)) {
-  container-type: size;
-  display: grid;
-  place-items: center end;
-  padding: 2px;
+/* Keep the original empty sheets. Occupied ones use the same anchors
+   and tilt, with a narrow mat around the whole uncropped photo.
+   At 1.7:1, width caps of 34%, 26% and 21% times the decoded ratio
+   limit their heights to about 58%, 44% and 36% of the sheet. */
+.collage-stack .collage-print--left:has(> img) {
+  inset: 43% auto auto 7%;
+  transform: translateY(-50%);
+  width: min(33%, calc(34% * var(--print-1, 1)));
 }
-.collage-stack .collage-print--left { justify-items: start; --ratio: var(--print-1, 1); }
-.collage-stack .collage-print--top { --ratio: var(--print-2, 1); }
-.collage-stack .collage-print--right { --ratio: var(--print-3, 1); }
+.collage-stack .collage-print--top:has(> img) {
+  inset: 8% 13% auto auto;
+  width: min(29%, calc(26% * var(--print-2, 1)));
+}
+.collage-stack .collage-print--right:has(> img) {
+  inset: auto 5% 13% auto;
+  width: min(33%, calc(21% * var(--print-3, 1)));
+}
+.collage-stack .collage-print:not(.collage-print--main):has(> img) {
+  border: 0;
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--surface),
+    0 0 0 3px var(--workbench-layer-edge),
+    0 2px 5px 2px color-mix(in srgb, var(--shadow) 32%, transparent);
+}
 .collage-stack .collage-print:not(.collage-print--main) > img {
-  width: min(100cqw, calc(100cqh * var(--ratio)));
-  height: auto;
   display: block;
+  width: 100%;
+  height: auto;
 }
 .collage-count {
   position: absolute;
