@@ -1,5 +1,23 @@
 /* FrameLab interface type. CJK display faces load only when their glyphs are used. */
 @font-face {
+  font-family: "FrameLab Anton";
+  src: url("./ui/Anton.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "FrameLab NotoSerifJP";
+  src: url("./ui/NotoSerifJP.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "FrameLab NotoSerifSC";
+  src: url("./ui/NotoSerifSC.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
   font-family: "FrameLab Geist";
   src: url("./geist-latin.woff2") format("woff2");
   font-style: normal;

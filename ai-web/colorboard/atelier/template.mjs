@@ -1,9 +1,12 @@
 import { symbols } from './symbols.mjs';
 
+import {styles,places} from './travel.mjs';
+
 const templateSections = [
   {id:'solo', name:'单主体', description:'通用模板、食物与建筑', covers:['index-city','index-solo']},
   {id:'art', name:'艺术拼贴', description:'几何重组与网格海报', covers:['index-poster','index-art']},
-  {id:'journal', name:'摄影手记', description:'智能拼贴与七款手记版式', covers:['study-lily-envelope','study-lily-disc']}
+  {id:'journal', name:'摄影手记', description:'智能拼贴与七款手记版式', covers:['study-lily-envelope','study-lily-disc']},
+  {id:'travel', name:'日本旅行', description:'城市封面与旅行题字', covers:['travel-street','travel-sun']}
 ];
 
 export function atelierMarkup(assetRoot) {
@@ -164,6 +167,34 @@ export function atelierMarkup(assetRoot) {
                     <button id="journal-smart-apply" type="button" class="button primary" disabled>套用智能拼贴</button>
                   </div>
                 </details>
+                <section id="travel-studio" aria-label="日本旅行" hidden>
+                  <div class="trip-styles" role="group" aria-label="旅行版式">
+                    ${styles.map(([id,name])=>`<button type="button" data-trip="${id}" aria-pressed="false"><img alt="" src="${assetRoot}travel-${id}.webp">${name}</button>`).join('')}
+                  </div>
+                  <div class="trip-source">
+                    <img alt="" id="trip-preview">
+                    <select id="trip-photo" aria-label="旅行照片"></select>
+                    <button class="button compact outline" type="button" id="trip-import">导入照片</button>
+                  </div>
+                  <div class="trip-pair">
+                    <label>目的地<select id="trip-place">${places.map(([en,ja],i)=>`<option value="${i}">${ja} · ${en}</option>`).join('')}<option value="-1">自定义</option></select></label>
+                    <label>英文地名<input data-trip-field="latin" maxlength="26" type="text"></label>
+                    <label data-trip-for="sun flight">中文 / 日文<input data-trip-field="local" maxlength="16" type="text"></label>
+                    <label data-trip-for="sun quiet flight">旅行日期<input data-trip-field="date" type="date"></label>
+                    <label class="trip-wide">题记<input type="text" data-trip-field="caption" maxlength="48"></label>
+                    <label data-trip-for="sun">左侧竖排<input type="text" data-trip-field="left" maxlength="16"></label>
+                    <label data-trip-for="sun">右侧竖排<input type="text" data-trip-field="right" maxlength="16"></label>
+                    <label data-trip-for="flight">出发机场<input type="text" data-trip-field="from" maxlength="5"></label>
+                    <label data-trip-for="flight">到达机场<input type="text" data-trip-field="route" maxlength="5"></label>
+                  </div>
+                  <div class="trip-switches">
+                    <label><input type="checkbox" data-trip-field="depth">前景遮挡标题</label>
+                    <label data-trip-for="sun">题字颜色<input type="color" data-trip-field="accent"></label>
+                  </div>
+                  <div id="trip-status" role="status"></div>
+                  ${[['position','标题位置',31,69],['size','标题大小',66,116],['shade','照片压暗',0,50],['focusX','水平取景',0,100],['focusY','垂直取景',0,100]].map(([key,name,min,max])=>
+                    `<label class="trip-range">${name}<input type="range" data-trip-field="${key}" min="${min}" max="${max}"><output></output></label>`).join('')}
+                </section>
                 <section id="art-studio" aria-label="艺术拼贴" hidden>
                   <div class="art-row">
                     <strong>艺术拼贴</strong><span id="art-count"></span>

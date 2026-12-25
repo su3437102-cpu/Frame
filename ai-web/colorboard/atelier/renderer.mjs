@@ -228,7 +228,7 @@ export const Renderer = (() => {
     let [dw, dh] = photoDimensions(image, layer, w, h);
     if (!dw || !dh) return;
     const print=layer.artPrintOn&&layer.artPrint&&(layer.asciiEdge||layer.echo||layer.trail||layer.split);
-    const tone = [inkFilter,!print&&tones[layer.tone]].filter(f=>f&&f!=='none').join(' ')||'none';
+    const tone = [layer.travelShade?'brightness('+(1-layer.travelShade/100)+')':null,inkFilter,!print&&tones[layer.tone]].filter(f=>f&&f!=='none').join(' ')||'none';
     const blur = Number.isFinite(layer.blur) ? Math.min(12, Math.max(0,layer.blur)) : 0;
     if (blur) {
       const transform = ctx.getTransform();
@@ -295,7 +295,7 @@ export const Renderer = (() => {
     const size = Math.max(1, lineHeight * (1 - shrink) * (artistic?.size ?? (brush ? .90 : layer.mono ? .77 : 1.25)));
     const weight = layer.fineTitle ? 400 : artistic?.weight ?? (brush ? 400 : layer.mono ? 700 : 950);
     ctx.font = (artistic?.italic ? 'italic ' : '') + weight + ' ' + size + 'px ' + family;
-    return !(artistic || brush || layer.mono);
+    return layer.travelFit || !(artistic || brush || layer.mono);
   }
 
   function defaultPath(ctx, layer, line, width, stretch) {
@@ -408,6 +408,10 @@ export const Renderer = (() => {
 
   function drawType(ctx, layer, w, h) {
     const lines = layer.text.split('\n');
+    if (layer.travelRole && layer.color === '#fffdf8') {
+      ctx.shadowBlur = Math.max(1, h / lines.length * .065 * Math.abs(ctx.getTransform().a));
+      ctx.shadowColor = 'rgba(0,0,0,.48)';
+    }
     const lineHeight = h / lines.length;
     const stretch=textFont(ctx,layer,lineHeight);
     ctx.fillStyle = layer.color;
@@ -619,7 +623,24 @@ export const Renderer = (() => {
 
   function drawPaper(ctx,layer,w,h){
     ctx.fillStyle = layer.color;
-    if(layer.registration){
+    if(layer.travelArrow || layer.travelFlight){
+      ctx.lineWidth=w*.035;
+      ctx.strokeStyle=layer.color;
+      ctx.lineJoin='round';
+      ctx.beginPath();
+      if(layer.travelArrow){
+        ctx.roundRect(-w*.46,-h*.44,w*.92,h*.88,h*.43);
+        ctx.moveTo(-w*.25,0);ctx.lineTo(w*.26,0);
+        ctx.moveTo(w*.11,-h*.21);ctx.lineTo(w*.26,0);ctx.lineTo(w*.11,h*.21);
+      }else{
+        ctx.lineWidth=w*.018;
+        ctx.moveTo(-w*.44,h*.11);ctx.quadraticCurveTo(0,h*.73,w*.44,h*.11);
+        ctx.lineTo(w*.42,h*.28);ctx.moveTo(w*.44,h*.11);ctx.lineTo(w*.33,h*.10);
+        ctx.font='bold '+h*.58+'px "Segoe UI Symbol",sans-serif';
+        ctx.textAlign='center';ctx.fillText('✈︎',0,0);
+      }
+      ctx.stroke();
+    }else if(layer.registration){
       ctx.strokeStyle=layer.color;
       ctx.lineWidth=1.4;
       ctx.strokeRect(-w/2+3,-h/2+3,w-6,h-6);

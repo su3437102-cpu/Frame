@@ -4,9 +4,9 @@ import {existsSync} from 'node:fs';
 import {atelierMarkup} from '../ai-web/colorboard/atelier/template.mjs';
 import {CollageTemplates} from '../ai-web/colorboard/atelier/templates.mjs';
 
-test('template overview and navigation list the same three sections in order', () => {
+test('template overview and navigation list the same four sections in order', () => {
   const html = atelierMarkup(new URL('../ai-web/colorboard/atelier/assets/', import.meta.url).href);
-  const sections = ['solo','art','journal'];
+  const sections = ['solo','art','journal','travel'];
   assert.deepEqual([...html.matchAll(/data-filter="(\w+)"/g)].map(m=>m[1]), ['all',...sections]);
   assert.deepEqual([...html.matchAll(/data-open-template="(\w+)"/g)].map(m=>m[1]), sections);
   const covers = [...html.matchAll(/class="template-covers">(.*?)<\/span>/g)];

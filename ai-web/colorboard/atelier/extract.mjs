@@ -339,7 +339,30 @@ export function createCutoutEngine(signal) {
   }
 
   signal.addEventListener('abort', () => stopWorker(signal.reason), {once: true});
-  return {extract};
+  // Keep the original registration for travel covers, including subjects that
+  // touch the edge of the frame. Avoid a foreground that hides the whole title.
+  async function foreground(image) {
+    const tile=canvasFor(SIDE,SIDE), g=tile.getContext('2d',{willReadFrequently:true});
+    g.drawImage(image,0,0,SIDE,SIDE);
+    const data=g.getImageData(0,0,SIDE,SIDE);
+    const mask=await modelMask(data.data);
+    let count=0;
+    for(let i=0;i<PIXELS;i++){
+      const a=smooth(.28,.80,mask[i]);
+      data.data[i*4+3]=255*a;
+      count+=a;
+    }
+    if(count<PIXELS*.009 || count>PIXELS*.43)return null;
+    g.putImageData(data,0,0);
+    const ratio=Math.min(1,1600/Math.max(image.naturalWidth,image.naturalHeight));
+    const output=canvasFor(Math.max(1,Math.round(image.naturalWidth*ratio)),Math.max(1,Math.round(image.naturalHeight*ratio)));
+    const ctx=output.getContext('2d');
+    ctx.drawImage(image,0,0,output.width,output.height);
+    ctx.globalCompositeOperation='destination-in';
+    ctx.drawImage(tile,0,0,output.width,output.height);
+    return png(output);
+  }
+  return {extract,foreground};
 }
 
 export function strongJournalMask(mask) {

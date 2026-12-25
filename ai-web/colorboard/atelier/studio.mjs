@@ -1,3 +1,4 @@
+import {travelDesign,travelDefaults,travelLayers,tripPosition,styles,places} from './travel.mjs';
 import {dishControls} from './dish-controls.mjs';
 import {studyDish} from './dish-analysis.mjs';
 import {plateScene} from './dish-drawing.mjs';
@@ -39,7 +40,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   const stage = $('stage');
   const canvas = $('canvas');
   const smartDesign = {id:'journal-smart', title:'摄影手记 · 智能拼贴', group:'journal', action:'编辑照片图层'};
-  const designs = [...Collage.designs, ...CollageTemplates.byId.values(), JournalArt.design, ...lilyTemplates, smartDesign];
+  const designs = [...Collage.designs, ...CollageTemplates.byId.values(), JournalArt.design, ...lilyTemplates, smartDesign, travelDesign];
   $('template-photo-credits').href = assetRoot + 'lily-real/SOURCES.txt';
   const ridgeStock=['rail','sea','town'].map((key,i)=>({id:'ridge-'+key,file:'ridge-'+key+'.webp',name:['山与列车','海边路口','街角'][i],kind:'source'}));
   const library = [...tableArt,...ridgeStock,...Collage.library, ...CollageTemplates.library, ...JournalArt.library, ...additions, ...lilyPhotoLibrary.filter(a=>!a.privateSample)];
@@ -156,6 +157,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (!from.length) return;
     to.push(structuredClone(state));
     state = from.pop();
+    tripPending=null;
+    if(tripPlan()?.depth&&!state.layers.some(l=>l.travelRole==='front')&&images.has(tripPlan().photo))requestTripDepth(images.get(tripPlan().photo));
     restoreGeneral();
     if (state.montage) setMontageControls(state.montage);
     else if (styleById.get(state.style).group==='montage') setMontageControls();
@@ -296,6 +299,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function resetExample() {
+    if(tripPlan())return changeTrip({photo:'ridge-town',focusX:50,focusY:50},true);
     if(activeArt()){
       const opts=activeArt();
       void loadAssets(samples).then(()=>{
@@ -361,6 +365,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       state.uploads = state.uploads.filter(id => id !== asset.id);
       if(plan&&plan.auto&&!artPanel.hidden&&artSources().length){
         return buildArt(artSources(),settingsFor(artSources()));
+      }
+      if(tripPlan()?.photo===asset.id){
+        return applyTrip({...tripPlan(),photo:artSources()[0]?.id||'ridge-town',focusX:50,focusY:50});
       }
       state.layers = state.layers.filter(layer => layer.asset !== asset.id);
     }, '已从当前拼贴移除素材及其图层。');
@@ -789,7 +796,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const [w, h] = Renderer.dimensions(state);
     if (!currentLayer()) selectedId = null;
     const soloTitle = state.style === smartDesign.id && (state.journalPlan?.theme || state.journalPlan?.rule === 'dish-sketch');
-    $('work-title').textContent = soloTitle ? '单主体' : activeArt() ? '艺术拼贴 · '+(state.artPlan.poster?'网格海报':isClassic(state.artPlan)?design.title:'几何重组') : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
+    $('work-title').textContent = tripPlan() ? '日本旅行 · '+tripPlan().latin : soloTitle ? '单主体' : activeArt() ? '艺术拼贴 · '+(state.artPlan.poster?'网格海报':isClassic(state.artPlan)?design.title:'几何重组') : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
     $('work-subtitle').textContent = state.example ? (design.group ? '可编辑模板' : '工作室示例') : w + ' × ' + h + ' px';
     $('style-note').textContent = design.action;
     $('variation').value = state.variation;
@@ -817,6 +824,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     syncJournalControls();
     syncDish();
     syncArt();
+    syncTrip();
     enqueuePaint();
     const pending = state.layers.map(layer => layer.asset).filter(id => images.has(id) && !images.get(id).image);
     if (pending.length) void loadAssets(pending).then(enqueuePaint);
@@ -962,6 +970,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }
     edit(() => {
       state.example = false;
+      if(((append&&activeTab==='compose'&&!trip.hidden)||(!append&&tripPlan()))&&materials.every(a=>a.kind==='source')){
+        applyTrip({...tripOptions(),photo:ids[0],focusX:50,focusY:50},append?combined:ids);
+        return;
+      }
       if(append&&activeTab==='compose'&&!artPanel.hidden&&materials.every(a=>a.kind==='source')){
         state.uploads=combined;
         const photos=artSources();
@@ -987,7 +999,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         showTab('layers');
         return;
       }
-      const design = styleById.get(state.journal ? 'field-notes' : state.style === smartDesign.id ? 'dada' : state.style);
+      const design = styleById.get(state.journal ? 'field-notes' : state.style === smartDesign.id || tripPlan() ? 'dada' : state.style);
       state.style = design.id;
       state.journal = null;
       state.uploads = ids;
@@ -1031,6 +1043,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const alpha = alphaPreview(asset.image);
       const hasTransparency = alpha.pixels.some((value, index) => index % 4 === 3 && value < 32);
       edit(() => {
+        if(layer.travelRole==='photo'&&tripPlan()){
+          applyTrip({...tripPlan(),photo:asset.id},[...new Set([...state.uploads.filter(id=>id!==target.asset),asset.id])]);
+        }
         if(layer.dishInk){
           Object.assign(layer.dishInk,studyDish(asset.image));
           state.uploads=[...new Set([...state.uploads.filter(id=>id!==target.asset),asset.id])];
@@ -1088,6 +1103,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   function updateLayer(layer, key, value) {
     layer[key] = value;
+    if (key==='text' && tripPlan() && layer.travelRole) {
+      const role=layer.travelRole;
+      if(role==='title')tripPlan().latin=value.replace(/\.$/,'');
+      else if(['caption','local','left','right','from','route'].includes(role))tripPlan()[role]=value.replaceAll('\n','');
+    }
     if (layer.journalRole) {
       layer.journalEdits ??= {};
       layer.journalEdits[key] = value;
@@ -1304,6 +1324,12 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function deleteLayer() {
     if (!currentLayer()) return;
     edit(() => {
+      const role=currentLayer().travelRole;
+      if(tripPlan()&&['front','photo'].includes(role)){
+        tripPending=null;
+        tripPlan().depth=false;
+        state.layers=state.layers.filter(l=>l.travelRole!=='front');
+      }
       state.layers = state.layers.filter(layer => layer.id !== selectedId);
       selectedId = null;
     }, '已删除图层。');
@@ -1861,6 +1887,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const name = $('work-title').textContent;
     const type = $('file-format').value;
     const factor = Number($('resolution').value);
+    if(tripPlan()&&tripPending)await tripPending.task;
     const scene = structuredClone(state);
     const area = $('export-area').value;
     const region = area === 'whole' ? undefined : Number(area);
@@ -2430,6 +2457,145 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   const templateFilters = $('template-filters');
   const templateIndex = $('template-index');
+  const trip=$('travel-studio'), tripPhoto=$('trip-photo'), tripStatus=$('trip-status');
+  const tripStyles=trip.querySelectorAll('[data-trip]');
+  const tripFields=trip.querySelectorAll('[data-trip-field]');
+  const tripCache=new WeakMap();
+  const tripPlan=()=>state.style==='travel'?state.travelPlan:null;
+  const tripOptions=()=>tripPlan()||{...travelDefaults(),photo:artSources()[0]?.id||'ridge-town'};
+  let tripDrag,tripPending;
+  function syncTrip(){
+    if(trip.hidden)return;
+    const p=tripOptions(), source=images.get(p.photo);
+    const list=[...artSources(),images.get('ridge-town'),images.get('ridge-sea')].filter(Boolean);
+    if(source&&!list.includes(source))list.unshift(source);
+    if([...tripPhoto.options].map(o=>o.value).join('|')!==list.map(a=>a.id).join('|')){
+      tripPhoto.replaceChildren(...list.map(a=>new Option(a.uploaded?a.name:'内置 · '+a.name,a.id)));
+    }
+    tripPhoto.value=p.photo;
+    if(source)$('trip-preview').src=source.src;
+    $('trip-place').value=places.findIndex(([name,local])=>name===p.latin&&local===p.local);
+    for(const b of tripStyles)b.setAttribute('aria-pressed',String(!!tripPlan()&&p.style===b.dataset.trip));
+    for(const el of trip.querySelectorAll('[data-trip-for]'))el.hidden=!el.dataset.tripFor.split(' ').includes(p.style);
+    for(const el of tripFields){
+      const key=el.dataset.tripField;
+      if(el.type==='checkbox')el.checked=p[key];
+      else el.value=p[key];
+      if(el.type==='range'){
+        el.nextElementSibling.value=p[key]+'%';
+        if(key.startsWith('focus')&&source?.image){
+          const ratio=source.image.naturalWidth/source.image.naturalHeight;
+          el.parentNode.hidden=key==='focusX'?ratio<=.8:ratio>=.8;
+        }
+      }
+    }
+    tripStatus.textContent=!tripPlan()?'选择版式，套用到当前照片。':!p.depth?'':tripPending?.photo===source?'正在本机识别前景…':
+      state.layers.some(l=>l.travelRole==='front')?'':'没有清晰的前景，保留完整题字。';
+  }
+  async function tripDepth(photo){
+    await loadAssets([photo.id]);
+    if(!photo.image||signal.aborted)return null;
+    const controller=new AbortController();
+    try{
+      const engine=createCutoutEngine(AbortSignal.any([controller.signal,signal]));
+      const blob=await engine.foreground(photo.image);
+      if(blob)return await prepareMaterial({id:nextMaterialId('trip-'),kind:'cutout',name:'旅行前景',blob});
+    }catch{ /* A cover remains usable without a reliable silhouette. */ }
+    finally{controller.abort()}
+    return null;
+  }
+  function requestTripDepth(photo){
+    if(!tripCache.has(photo))tripCache.set(photo,tripDepth(photo));
+    const request={photo,task:tripCache.get(photo)};
+    tripPending=request;
+    request.task.then(front=>{
+      if(signal.aborted||tripPending!==request)return;
+      tripPending=null;
+      const p=tripPlan();
+      if(!p?.depth||images.get(p.photo)!==photo)return;
+      const i=state.layers.findIndex(l=>l.travelRole==='title');
+      if(front && i>=0 && !state.layers.some(l=>l.travelRole==='front')){
+        const title=state.layers[i];
+        if(!p.manual && Math.abs(title.y-p.position*8)<1){
+          const position=tripPosition(p,front.alpha,title);
+          if(position!==p.position)applyTrip({...p,position});
+        }
+        const layer=travelLayers(photo,tripPlan(),front).find(l=>l.travelRole==='front');
+        state.layers.splice(i+1,0,layer);
+        render();
+      }else syncTrip();
+    });
+  }
+  function applyTrip(p,uploads=state.uploads,reset=false){
+    const prev=tripPlan(),photo=images.get(p.photo);
+    if(!photo)return;
+    const fresh=reset||!prev||prev.style!==p.style;
+    if(!fresh && prev.photo!==p.photo && !p.manual)p.position=styles.find(row=>row[0]===p.style)[3];
+    const replace=fresh||prev.photo!==p.photo||prev.depth!==p.depth||!!prev.latin!==!!p.latin;
+    const layers=travelLayers(photo,p);
+    if(fresh){
+      state={...state,style:'travel',aspect:'portrait',regionCount:1,bg:'#161514',flat:true,
+        layers,journal:null,journalPlan:null,artPlan:null,montage:null};
+      selectedId=null;
+    }else{
+      // Only apply changed template values. Keep manual type, transforms and extra layers.
+      const old=travelLayers(images.get(prev.photo)||photo,prev);
+      const roles=new Set(layers.map(l=>l.travelRole));
+      state.layers=state.layers.filter(l=>!l.travelRole||roles.has(l.travelRole)||(l.travelRole==='front'&&!replace));
+      for(const next of layers){
+        const before=old.find(l=>l.travelRole===next.travelRole);
+        const layer=state.layers.find(l=>l.travelRole===next.travelRole);
+        if(!before || (!layer && next.travelRole==='photo' && replace)){
+          const index=next.travelRole==='photo'?0:next.travelRole==='title'?1:state.layers.length;
+          state.layers.splice(index,0,next);
+        }else if(layer){
+          for(const [key,value] of Object.entries(next)){
+            if(key!=='id'&&before[key]!==value)layer[key]=value;
+          }
+        }
+      }
+      const front=state.layers.find(l=>l.travelRole==='front');
+      if(front)Object.assign(front,{focusX:p.focusX/100,focusY:p.focusY/100,travelShade:p.shade});
+    }
+    state.example=!photo.uploaded;
+    state.uploads=uploads;
+    state.travelPlan=p;
+    if(replace){
+      tripPending=null;
+      if(p.depth&&p.latin)requestTripDepth(photo);
+    }
+    if(!tripDrag||fresh)void Promise.all([loadAssets([p.photo]),loadArtworkFonts(layers)]).then(()=>{
+      if(!signal.aborted&&tripPlan()===p){syncTrip();enqueuePaint()}
+    });
+  }
+  function changeTrip(patch,reset=false){
+    edit(()=>applyTrip({...tripOptions(),...patch},state.uploads,reset));
+  }
+  function pickTrip(style){
+    const p=tripOptions(),preset=styles.find(row=>row[0]===style);
+    const caption=styles.some(row=>row[2]===p.caption)?preset[2]:p.caption;
+    changeTrip({style,caption,position:preset[3],size:100,manual:false},true);
+  }
+  for(const b of tripStyles)b.onclick=()=>pickTrip(b.dataset.trip);
+  $('trip-import').onclick=openFilePicker;
+  $('trip-place').onchange=e=>{
+    const place=places[e.target.value];
+    if(place)changeTrip({latin:place[0],local:place[1]});
+    else {const field=trip.querySelector('[data-trip-field="latin"]');field.focus();field.select()}
+  };
+  tripPhoto.onchange=()=>changeTrip({photo:tripPhoto.value,focusX:50,focusY:50});
+  for(const el of tripFields){
+    const key=el.dataset.tripField;
+    if(el.type==='range'){
+      el.oninput=()=>{
+        if(!tripDrag)tripDrag=structuredClone(state);
+        applyTrip({...tripOptions(),[key]:el.valueAsNumber,manual:true});
+        syncTrip();enqueuePaint();
+      };
+      el.onchange=()=>{if(tripDrag)checkpoint(tripDrag);tripDrag=null;render()};
+    }else el.onchange=()=>changeTrip({[key]:el.type==='checkbox'?el.checked:el.value.trim()});
+  }
+
   function openTemplateSection(filter, fromIndex = false) {
     const button = templateFilters.querySelector(`[data-filter="${filter}"]`);
     if (!button) return;
@@ -2444,6 +2610,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       solo.open = true;
     } else if (job && !job.signal.aborted) {
       soloReset('');
+    }
+    trip.hidden=filter!=='travel';
+    if(!trip.hidden){
+      if(ready&&!tripPlan()&&(!state.layers.length||state.layers.every(l=>l.kind==='photo'&&l.fit==='contain')))changeTrip({});
+      syncTrip();
     }
     artPanel.hidden = filter !== 'art';
     if (!artPanel.hidden) {
@@ -2571,7 +2742,15 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     render();
     mountStyles();
     showTab('compose');
-    if(activeArt())openTemplateSection('art');
+    if(tripPlan()){
+      openTemplateSection('travel');
+      if(tripPlan().depth && inputs?.some(input=>input.id===tripPlan().photo)){
+        state.layers=state.layers.filter(l=>l.travelRole!=='front');
+        requestTripDepth(images.get(tripPlan().photo));
+        render();
+      }
+    }
+    else if(activeArt())openTemplateSection('art');
     else if(project && state.style===smartDesign.id && (state.journalPlan?.theme || state.journalPlan?.rule==='dish-sketch')){
       const key=state.journalPlan.theme || 'food';
       theme=key==='city'?cityTheme:key==='food'?subjects.find(s=>s.key==='food'):general;
@@ -3090,6 +3269,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   });
   $('restore').addEventListener('click', resetExample);
   $('remix').addEventListener('click', () => {
+    if(tripPlan())return pickTrip(styles[(styles.findIndex(a=>a[0]===tripPlan().style)+1)%styles.length][0]);
     if(activeArt())return shuffleArt();
     if (state.style !== smartDesign.id) return applyDesign(state.style, true);
     showTab('compose');
@@ -3222,7 +3402,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function pasteLayer(source) {
     if (!source) return;
     edit(() => {
-      const copy = {...structuredClone(source), journalRole:undefined, journalEdits:undefined,
+      const copy = {...structuredClone(source), travelRole:undefined, journalRole:undefined, journalEdits:undefined,
         journalManual:Boolean(state.journal), id:Collage.uid(), x:source.x+28, y:source.y+20, name:source.name+' 副本'};
       const selected = currentLayer();
       state.layers.splice(selected ? state.layers.indexOf(selected)+1 : state.layers.length, 0, copy);
@@ -3498,6 +3678,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     for (const action of actions) action.disabled = true;
     try {
       finishFilter();
+      if(tripPlan()&&tripPending)await tripPending.task;
       const snapshot = JSON.stringify(state);
       const {layers, ...draft} = JSON.parse(snapshot);
       const used = [...new Set([...draft.uploads, ...layers.map(layer => layer.asset)])];
