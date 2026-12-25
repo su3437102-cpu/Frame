@@ -18,8 +18,7 @@ export const CollageTemplates = (() => {
         {name: 'image-collage · 照片可独立裁切和移动', url: 'https://github.com/jo56/image-collage'},
         {name: '美国国会图书馆 · 透明剪影叠贴实验', url: 'https://github.com/LibraryOfCongress/collaging-space-time'}
       ]
-    },
-    FilmFrames.group
+    }
   ];
 
   const designs = [
@@ -30,12 +29,12 @@ export const CollageTemplates = (() => {
       action: '打开示例后可替换建筑照片，保留各片的裁切和叠放关系。',
       slots: ['阔冠树剪影', '山城照片裁片', '金褐与旧红色纸', '行人剪影', '细线与点阵']
     },
-    ...MontageArt.designs,
-    ...FilmFrames.designs
+    ...MontageArt.designs
   ];
 
   // Saved projects and the journal import flow still use these layout IDs.
   const legacyDesigns = [
+    ...FilmFrames.designs,
     {
       id: 'field-notes', group: 'field', name: '山野手记', title: '山野手记', aspect: 'journal',
       background: '#faf8f1', palette: ['#ded2b8', '#51614b', '#243342'],

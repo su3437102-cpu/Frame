@@ -1,5 +1,11 @@
 import { symbols } from './symbols.mjs';
 
+const templateSections = [
+  {id:'solo', name:'单主体', description:'通用模板、食物与建筑', covers:['index-city','index-solo']},
+  {id:'art', name:'艺术拼贴', description:'几何重组与网格海报', covers:['index-poster','index-art']},
+  {id:'journal', name:'摄影手记', description:'智能拼贴与七款手记版式', covers:['study-lily-envelope','study-lily-disc']}
+];
+
 export function atelierMarkup(assetRoot) {
   return `<div class="atelier">${symbols}
   <header class="site-header spektralab-menubar">
@@ -93,16 +99,21 @@ export function atelierMarkup(assetRoot) {
           </div>
           <div class="inspector-content">
             <div class="inspector-panel" id="panel-compose" role="tabpanel" aria-labelledby="tab-compose" hidden>
-              <section id="template-shelf" aria-labelledby="template-title">
-                <h2 id="template-title" tabindex="-1">模板</h2>
+              <section id="template-shelf" aria-label="模板">
                 <div id="template-filters" role="group" aria-label="模板分类">
-                  <button type="button" class="button compact outline" data-filter="all" aria-pressed="true">全部</button>
-                  <button type="button" class="button compact outline" data-filter="journal" aria-pressed="false">摄影手记</button>
-                  <button type="button" class="button compact outline" data-filter="art" aria-pressed="false">艺术拼贴</button>
-                  <button type="button" class="button compact outline" data-filter="film" aria-pressed="false">胶片边框</button>
+                  <button type="button" data-filter="all" aria-pressed="true">全部</button>
+                  ${templateSections.map(({id,name})=>`<button type="button" data-filter="${id}" aria-pressed="false">${name}</button>`).join('')}
                 </div>
-                <details id="solo">
-                  <summary>单主体 · 智能切片</summary>
+                <div id="template-index">
+                  ${templateSections.map(({id,name,description,covers})=>`
+                    <button type="button" data-open-template="${id}" aria-label="进入${name}">
+                      <span class="template-covers">${covers.map(src=>`<img src="${assetRoot}${src}.webp" alt="" decoding="async">`).join('')}</span>
+                      <span class="template-caption"><strong>${name}</strong><span>${description}</span></span>
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="1.5"/></svg>
+                    </button>`).join('')}
+                </div>
+                <details id="solo" hidden>
+                  <summary>智能切片</summary>
                   <div id="solo-themes" role="group" aria-label="单主体主题"></div>
                   <div id="dish-modes" hidden role="group" aria-label="食物模板">
                     <button type="button" class="button compact outline" id="dish-table" aria-pressed="true">餐桌手记</button>
@@ -142,8 +153,8 @@ export function atelierMarkup(assetRoot) {
                   <div class="journal-smart-actions"><button id="solo-next" class="button outline" type="button" disabled>换一版</button><button class="button primary" id="solo-apply" type="button" disabled>套用单主体</button>
                   <a id="solo-credit" target="_blank" rel="noopener">素材来源</a></div>
                 </details>
-                <details class="journal-smart">
-                  <summary>摄影手记 · 智能拼贴</summary>
+                <details class="journal-smart" hidden>
+                  <summary>智能拼贴</summary>
                   <p class="style-note" id="journal-smart-status" role="status">导入或连入 1–7 张照片，即可预览排版。</p>
                   <label class="journal-smart-cutout"><input type="checkbox" id="journal-smart-cutout"> 尝试提取主体</label>
                   <canvas id="journal-smart-preview" aria-label="智能拼贴预览" hidden></canvas>
@@ -190,13 +201,12 @@ export function atelierMarkup(assetRoot) {
                   <div id="art-tip" role="status" hidden></div>
                   <button type="button" id="art-print" data-art-fx="signal" class="button compact outline" aria-pressed="false" disabled>切片后效 · 复杂度 70% 起启用</button>
                 </section>
-                <div id="template-choices" data-filter="all" hidden><ul aria-label="模板"></ul></div>
+                <div id="template-choices" hidden><ul aria-label="摄影手记版式"></ul></div>
                 <p id="template-guide" class="style-note" hidden><span id="template-guide-text" role="status"></span>
                   <button class="button outline" type="button" id="journal-import">载入本机样片包</button>
                   <input type="file" id="journal-pack" accept=".journal" hidden>
                   <a id="template-photo-credits" target="_blank" rel="noopener">素材来源</a>
                 </p>
-                <button id="apply-picked-template" hidden class="button primary" type="button" disabled>套用模板</button>
               </section>
             </div>
             <div class="inspector-panel region-panel" id="panel-regions" role="tabpanel" aria-labelledby="tab-regions" hidden>

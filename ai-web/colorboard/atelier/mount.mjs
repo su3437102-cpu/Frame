@@ -157,7 +157,9 @@ export async function mountAtelier(container, {source, inputs, project, theme, s
     if (target.id === 'templates') {
       el('tab-compose').click();
       outlet.scrollTop = 0;
-      el('template-title').focus();
+      const all = el('template-filters').querySelector('[data-filter="all"]');
+      all.click();
+      all.focus();
       return;
     }
     target.scrollIntoView({block:'start'});

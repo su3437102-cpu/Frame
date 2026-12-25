@@ -143,28 +143,6 @@
   #template-choices ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-#template-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-block: 8px;
-}
-
-#template-filters button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--soft);
-}
-
-#template-choices[data-filter="journal"] li:has([data-template-id]),
-#template-choices[data-filter="art"] li:not(:has([data-template-group="art"])),
-#template-choices[data-filter="film"] li:not(:has([data-template-group="film"])) {
-  display: none;
-}
-
-#apply-picked-template {
-  margin-block: 8px 16px;
-}
-
 #template-choices .journal-image-mat {
   aspect-ratio: 3 / 2;
   padding: 3px;

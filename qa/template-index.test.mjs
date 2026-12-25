@@ -1,0 +1,28 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {atelierMarkup} from '../ai-web/colorboard/atelier/template.mjs';
+import {CollageTemplates} from '../ai-web/colorboard/atelier/templates.mjs';
+
+test('template overview and navigation list the same three sections in order', () => {
+  const html = atelierMarkup(new URL('../ai-web/colorboard/atelier/assets/', import.meta.url).href);
+  const sections = ['solo','art','journal'];
+  assert.deepEqual([...html.matchAll(/data-filter="(\w+)"/g)].map(m=>m[1]), ['all',...sections]);
+  assert.deepEqual([...html.matchAll(/data-open-template="(\w+)"/g)].map(m=>m[1]), sections);
+  const covers = [...html.matchAll(/class="template-covers">(.*?)<\/span>/g)];
+  assert.equal(covers.length, sections.length);
+  for (const [,cover] of covers) {
+    const images = [...cover.matchAll(/src="([^"]+)"/g)];
+    assert.ok(images.length);
+    for (const [,src] of images) assert.ok(existsSync(new URL(src)), src);
+  }
+});
+
+test('retired film layouts still resolve for saved projects', () => {
+  assert.ok(!CollageTemplates.groups.some(g=>g.id==='film'));
+  assert.ok(!CollageTemplates.designs.some(d=>d.group==='film'));
+  for (const id of ['film-120','film-135','film-wide']) {
+    assert.equal(CollageTemplates.byId.get(id).group,'film');
+    assert.ok(CollageTemplates.layout(id).some(layer=>layer.kind==='photo'));
+  }
+});

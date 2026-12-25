@@ -168,7 +168,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     activeTab = tab;
     if (tab === 'compose') {
       void onTemplates();
-      if(ready&&$('solo').open)populateSolo();
+      if(ready&&!$('solo').hidden&&$('solo').open)populateSolo();
     }
     for (const name of inspectorTabs) {
       const active = tab === name;
@@ -788,7 +788,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const design = styleById.get(state.style);
     const [w, h] = Renderer.dimensions(state);
     if (!currentLayer()) selectedId = null;
-    $('work-title').textContent = activeArt() ? '艺术拼贴 · '+(state.artPlan.poster?'网格海报':isClassic(state.artPlan)?design.title:'几何重组') : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
+    const soloTitle = state.style === smartDesign.id && (state.journalPlan?.theme || state.journalPlan?.rule === 'dish-sketch');
+    $('work-title').textContent = soloTitle ? '单主体' : activeArt() ? '艺术拼贴 · '+(state.artPlan.poster?'网格海报':isClassic(state.artPlan)?design.title:'几何重组') : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
     $('work-subtitle').textContent = state.example ? (design.group ? '可编辑模板' : '工作室示例') : w + ' × ' + h + ' px';
     $('style-note').textContent = design.action;
     $('variation').value = state.variation;
@@ -2070,7 +2071,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       await Promise.all(records.map(prepareMaterial));
       const stored=await localPack(records).then(()=>true,()=>false);
       renderMaterials();
-      if(pickedTemplate?.journal)pickTemplate(pickedTemplate.id,true);
+      if(pickedTemplate)pickTemplate(pickedTemplate.id);
       notice(stored?'已存入本机素材盘。':'浏览器存储不可用，样片仅本次可用。');
     }catch{notice('无法读取样片包，请选择完整的 .journal 文件。')}
   };
@@ -2130,7 +2131,14 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         Renderer.paint($(poster?'art-poster':'art-apply').firstChild,{...scene,flat:true},images,{ratio:.2});
       }
     };
-    if(photos.length)draw();else void loadAssets(samples).then(draw);
+    const waiting = !photos.length && !images.get(samples[0])?.image;
+    $('art-apply').disabled = $('art-poster').disabled = waiting;
+    if(photos.length)draw();
+    else void loadAssets(samples).then(()=>{
+      if(signal.aborted || key!==previewKey)return;
+      $('art-apply').disabled = $('art-poster').disabled = false;
+      draw();
+    });
   }
 
   function buildArt(photos,opts){
@@ -2383,95 +2391,91 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   levelControl.addEventListener('change',endSlide);
   levelControl.addEventListener('blur',endSlide);
 
-  function pickTemplate(id, journal = false) {
-    pickedTemplate = {id, journal};
+  async function pickTemplate(id) {
+    pickedTemplate = {id};
     for (const button of root.querySelectorAll('#template-choices button')) {
-      button.setAttribute('aria-pressed', String((button.dataset.templateId || button.dataset.journalLayout) === id));
+      button.setAttribute('aria-pressed', String(button.dataset.journalLayout === id));
     }
     const guide = $('template-guide');
-    const recipe = journal && styleById.get(id);
+    const recipe = styleById.get(id);
     guide.hidden = !recipe;
     $('template-guide-text').textContent = recipe
       ? recipe.rule + (packReady()?' 样片已载入。':' 优先使用你的照片，剩余位置由素材盘补齐。') : '';
-    $('apply-picked-template').disabled = false;
-    $('apply-picked-template').click();
+    const choice = pickedTemplate;
+    if (!ready) await loaded;
+    if (signal.aborted || activeTab!=='compose' || pickedTemplate !== choice) return;
+    const ids = state.uploads.filter(id => images.get(id)?.uploaded);
+    const {photos,extra}=fillJournal(choice.id,ids,images);
+    const layers=buildLilyTemplate(recipe,photos,{sample:true});
+    for(const layer of layers)if(layer.asset){
+      layer.asset=resolveStock(layer.asset,images);
+      finishStock(layer,images.get(layer.asset));
+    }
+    const assets = await loadAssets(layers.map(layer => layer.asset));
+    if (signal.aborted || activeTab!=='compose' || pickedTemplate !== choice) return;
+    if (assets.some(result => result.status === 'rejected')) {
+      notice('部分模板照片未能载入，请重试。');
+      return;
+    }
+    await loadArtworkFonts(layers);
+    if (signal.aborted || activeTab!=='compose' || pickedTemplate !== choice) return;
+
+    edit(() => {
+      state = {...state, style:recipe.id, aspect:recipe.aspect, regionCount:1, bg:recipe.background,
+        flat:true, layers, example:false, journal:null, journalPlan:null, artPlan:null, montage:null};
+      selectedId = null;
+    }, !ids.length ? '已套用素材盘样片。可在图层中替换照片。'
+      : extra ? '已套用。其余照片保留在素材盘。' : '已套用' + recipe.name + '。');
   }
 
   const templateFilters = $('template-filters');
-  templateFilters.addEventListener('click', event => {
-    const button = event.target.closest('button[data-filter]');
+  const templateIndex = $('template-index');
+  function openTemplateSection(filter, fromIndex = false) {
+    const button = templateFilters.querySelector(`[data-filter="${filter}"]`);
     if (!button) return;
-    const filter = button.dataset.filter;
     cancelArea();
-    artPanel.hidden=filter!=='art';
-    if(!artPanel.hidden){
+    for (const option of templateFilters.children) {
+      option.setAttribute('aria-pressed', String(option === button));
+    }
+    templateIndex.hidden = filter !== 'all';
+    solo.hidden = filter !== 'solo';
+    if (!solo.hidden) {
+      if (solo.open && ready) populateSolo();
+      solo.open = true;
+    } else if (job && !job.signal.aborted) {
+      soloReset('');
+    }
+    artPanel.hidden = filter !== 'art';
+    if (!artPanel.hidden) {
       syncArt();
       const uncomposed=state.layers.length>0 && !styleById.get(state.style).group &&
         state.layers.every(l=>l.kind==='photo'&&state.uploads.includes(l.asset)&&l.fit==='contain');
       if(ready&&uncomposed&&!activeArt()&&artSources().length)applyArt({});
     }
-    smartPreview.closest('details').hidden=filter!=='journal';
-    $('solo').hidden=filter!=='all';
-    if(filter==='all')solo.open=true;
-    if($('solo').hidden)$('solo').open=false;
-    $('template-choices').hidden=$('apply-picked-template').hidden=filter==='all'||filter==='art';
-    $('template-choices').dataset.filter = filter;
-    for (const option of templateFilters.querySelectorAll('button')) {
-      option.setAttribute('aria-pressed', String(option === button));
-    }
-    const selectedCard = $('template-choices').querySelector('[aria-pressed="true"]');
-    const selectedGroup = selectedCard?.dataset.templateGroup || 'journal';
-    if (pickedTemplate && selectedGroup !== filter) {
+    smartPreview.closest('details').hidden = filter !== 'journal';
+    $('template-choices').hidden = filter !== 'journal';
+    if (pickedTemplate && filter !== 'journal') {
       pickedTemplate = undefined;
-      selectedCard?.setAttribute('aria-pressed', 'false');
-      $('apply-picked-template').disabled = true;
+      $('template-choices').querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
       $('template-guide').hidden = true;
     }
-  });
-
-  $('apply-picked-template').addEventListener('click', async () => {
-    const choice = pickedTemplate;
-    if (!choice) return;
-    if (!ready) await loaded;
-    if (signal.aborted || activeTab!=='compose' || pickedTemplate !== choice) return;
-    const ids = state.uploads.filter(id => images.get(id)?.uploaded);
-    if (choice.journal) {
-      const recipe = styleById.get(choice.id);
-      const {photos,extra}=fillJournal(choice.id,ids,images);
-      const layers=buildLilyTemplate(recipe,photos,{sample:true});
-      for(const layer of layers)if(layer.asset){
-        layer.asset=resolveStock(layer.asset,images);
-        finishStock(layer,images.get(layer.asset));
-      }
-      const assets = await loadAssets(layers.map(layer => layer.asset));
-      if (signal.aborted || activeTab!=='compose' || pickedTemplate !== choice) return;
-      if (assets.some(result => result.status === 'rejected')) {
-        notice('部分模板照片未能载入，请重试。');
-        return;
-      }
-      await loadArtworkFonts(layers);
-      if (signal.aborted || activeTab!=='compose' || pickedTemplate !== choice) return;
-
-
-      edit(() => {
-        state = {...state, style:recipe.id, aspect:recipe.aspect, regionCount:1, bg:recipe.background,
-          flat:true, layers, example:false, journal:null, montage:null};
-        selectedId = null;
-      }, !ids.length ? '已套用素材盘样片。可在图层中替换照片。'
-
-        : extra ? '已套用。其余照片保留在素材盘。' : '已套用' + recipe.name + '。');
-    } else {
-      if (!ids.length) {
-        notice('请先导入或连入一张照片。');
-        return;
-      }
-      applyDesign(choice.id, false, ids);
+    if (fromIndex) {
+      button.focus({preventScroll:true});
+      templateFilters.scrollIntoView({block:'nearest'});
     }
+  }
+  templateFilters.addEventListener('click', event => {
+    const button = event.target.closest('button[data-filter]');
+    if (button) openTemplateSection(button.dataset.filter);
+  });
+  templateIndex.addEventListener('click', event => {
+    const card = event.target.closest('button[data-open-template]');
+    if (card) openTemplateSection(card.dataset.openTemplate, true);
   });
 
   function mountTemplates(TemplateGallery) {
     TemplateGallery.create({
-      designs: [...lilyTemplates, ...CollageTemplates.designs.filter(d=>!editions.includes(d.id))], onPick:pickTemplate
+      designs: lilyTemplates, onPick:pickTemplate
     });
     syncArt();
     const montageForm = $('montage-rules');
@@ -2567,15 +2571,22 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     render();
     mountStyles();
     showTab('compose');
-    solo.open=true;
-    if(activeArt())root.querySelector('button[data-filter="art"]').click();
+    if(activeArt())openTemplateSection('art');
+    else if(project && state.style===smartDesign.id && (state.journalPlan?.theme || state.journalPlan?.rule==='dish-sketch')){
+      const key=state.journalPlan.theme || 'food';
+      theme=key==='city'?cityTheme:key==='food'?subjects.find(s=>s.key==='food'):general;
+      for(const b of $('solo-themes').children)b.setAttribute('aria-pressed',String(b.dataset.subject===theme.key));
+      updateDishVisibility();
+      openTemplateSection('solo');
+    }
+    else if(project && styleById.get(state.style)?.group==='journal')openTemplateSection('journal');
     if (problem) notice(problem);
     else if (results.some(item => item.status === 'rejected')) notice('有素材暂时加载失败，可重试打开这项素材。');
     else notice('');
   })();
 
   const solo=$('solo'), picker=$('solo-source'), proof=$('solo-preview'), applySolo=$('solo-apply');
-  for(const el of [proof,applySolo,smartPreview,smartApply,$('apply-picked-template')])el.style.setProperty('display','none','important');
+  for(const el of [proof,applySolo,smartPreview,smartApply])el.style.setProperty('display','none','important');
   smartPreview.closest('details').hidden=true;
   let cityKit,pendingPhotos=[],manualLead=false;
   const photosForSolo=()=>[...new Set([...smartSources(),...pendingPhotos])];
@@ -3018,7 +3029,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   solo.ontoggle=async()=>{
     if(!solo.open)return soloReset('');
     await loaded;
-    if(!signal.aborted&&solo.open){
+    if(!signal.aborted&&solo.open&&!solo.hidden){
       populateSolo(manualLead?picker.value:localPhoto?.id||smartSources()[0]?.id||'');
       if(!layoutSeed&&picker.value&&!cityKit)resetLayout(true);
     }
@@ -3082,6 +3093,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if(activeArt())return shuffleArt();
     if (state.style !== smartDesign.id) return applyDesign(state.style, true);
     showTab('compose');
+    openTemplateSection('journal');
     $('journal-smart-generate').closest('details').open = true;
     $('journal-smart-generate').focus();
   });
