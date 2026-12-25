@@ -10,7 +10,17 @@ function syncPSPreviews(){
  }
 }
 const workbenchShortNames = {ps:'PS',grade:'调色',collage:'拼贴'};
-function collageContactHTML(image,empty){
+function collageContactHTML(image,empty,prints){
+ if(prints?.length){
+  const count=prints.length;
+  const backs=prints.slice(1,3).map(({source},i)=>
+   `<span class="collage-print collage-print--${i?'right':'left'}" data-slot="${i+1}" aria-hidden="true"><img src="${esc(source)}" alt="" draggable="false"></span>`
+  ).join('');
+  return `<div class="collage-stack" data-prints="${count}" role="group" aria-label="${count} 张输入照片">
+    <span class="collage-print collage-print--main" data-slot="0">${image}</span>${backs}
+    ${count>3?`<span class="collage-count" aria-hidden="true">${count} 张</span>`:''}
+   </div>`;
+ }
  return `<div class="collage-contact">
    <span class="collage-print collage-print--left" aria-hidden="true"></span>
    <span class="collage-print collage-print--top" aria-hidden="true"></span>
@@ -18,7 +28,7 @@ function collageContactHTML(image,empty){
    <span class="collage-print collage-print--main"${image?'':' aria-hidden="true"'}>${image}</span>
   </div>${image?'':`<span class="collage-contact-hint">${esc(empty)}</span>`}`;
 }
-function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual,published}){
+function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual,published,prints}){
  const description=esc(`${name} · ${status} · ${hint}`);
  const glyph=visual?paletteIcon(visual==='grade'?'ai':visual):'';
  const layers=visual==='ps'?'<span class="workbench-layer" aria-hidden="true"></span><span class="workbench-layer" aria-hidden="true"></span>':'';
@@ -27,7 +37,7 @@ function workbenchCardHTML({kind,name,status,image,alt,empty,hint,visual,publish
  const photo=image?`<img src="${esc(image)}" alt="${esc(alt)}" draggable="false"${histogram?' data-node-histogram-source':''}>`:'';
  const preview=photo||`<div class="ps-empty"><i class="ps-node-glyph" aria-hidden="true">${glyph||icon(kind)}</i><span>${esc(empty)}</span></div>`;
  const artwork=visual==='collage'&&!published
-  ? `<div class="workbench-media collage-input">${collageContactHTML(photo,empty)}</div>`
+  ? `<div class="workbench-media collage-input">${collageContactHTML(photo,empty,prints)}</div>`
   : `<div class="workbench-media"><div class="workbench-photo${image?'':' is-empty'}">${layers}${preview}</div></div>`;
  const inset=visual==="grade"?` style="--grade-frame-inline:${gradingFrameInset.inline}px;--grade-frame-block:${gradingFrameInset.block}px;--grade-footer:${gradingFrameInset.footer}px"`:'';
  return `<div class="inner ps-node workbench-card workbench-card--${visual}"${inset} title="${description}">

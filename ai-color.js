@@ -50,8 +50,10 @@ objectHTML = function (node) {
   const collage = node.variant === 'collage';
   const collageArtwork = collage || node.aiEditor === 'collage';
   const input = graph.input(node);
-  const source = graph.source(node);
   const output = graph.output(node);
+  // The graph already de-duplicates upstream nodes in connection order.
+  const prints = collage && !output ? graph.sources(node).filter(item => item.source) : null;
+  const source = prints ? prints[0]?.source || '' : graph.source(node);
   const image = output || source;
   const status = output ? '已输出' : input && !source ? '等待上游输出'
     : source && (node.src || node.colorBoardEdit || node.collageEdit) ? '输入已更新'
@@ -61,17 +63,21 @@ objectHTML = function (node) {
   const empty = input ? '上游成品回到画布后会传入' : collage ? '将照片连线到此处' : '连接照片，或双击打开调色';
   return workbenchCardHTML({
     kind:collageArtwork?'collage':'ai', visual:collageArtwork?'collage':'grade', published:!!output,
-    name:title, status, image, alt, empty, hint:collage?'双击打开':'双击调整'
+    name:title, status, image, alt, empty, prints, hint:collage?'双击打开':'双击调整'
   });
 };
 
+const workbenchImages = '.workbench-photo > img, .collage-stack .collage-print > img';
 function fitWorkbenchArtwork(image) {
   if (image.naturalWidth && image.naturalHeight) {
-    image.closest('.workbench-card').style.setProperty('--workbench-photo-ratio', image.naturalWidth / image.naturalHeight);
+    const print = image.closest('.collage-print');
+    const holder = print ? print.parentElement : image.closest('.workbench-card');
+    const ratio = print ? '--print-' + print.dataset.slot : '--workbench-photo-ratio';
+    holder.style.setProperty(ratio, image.naturalWidth / image.naturalHeight);
   }
 }
 world.addEventListener('load', event => {
-  if (event.target.matches?.('.workbench-photo > img')) fitWorkbenchArtwork(event.target);
+  if (event.target.matches?.(workbenchImages)) fitWorkbenchArtwork(event.target);
 }, true);
 
 const aiRender = render;
@@ -79,7 +85,7 @@ render = function () {
   workbenchRenderGraph = createWorkbenchGraph();
   try {
     aiRender();
-    for (const image of world.querySelectorAll('.workbench-photo > img')) fitWorkbenchArtwork(image);
+    for (const image of world.querySelectorAll(workbenchImages)) fitWorkbenchArtwork(image);
     paintNodeHistograms(world);
   } finally {
     workbenchRenderGraph = undefined;

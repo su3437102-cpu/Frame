@@ -111,3 +111,24 @@ test('empty PS can be removed directly',()=>{
  assert.equal(c.state.objects.length,2);
  assert.equal(c.state.trash[0].variant,'ps');
 });
+
+test('pending collage shows ordered input prints only, with a total on overflow',()=>{
+ const c=setup();
+ c.esc=String;
+ c.paletteIcon=()=>'';
+ const sources=['a','b','c','d','e'];
+ const card=(n,published=false)=>c.workbenchCardHTML({
+  visual:'collage',published,image:published?'result':sources[0],
+  prints:sources.slice(0,n).map(source=>({source}))
+ });
+ for(const n of [1,2,3,5]){
+  const html=card(n);
+  assert.deepEqual([...html.matchAll(/<img src="([^"]+)"/g)].map(m=>m[1]),sources.slice(0,Math.min(n,3)));
+  assert.equal(html.includes('class="collage-count"'),n>3);
+  assert.equal(html.includes('collage-print--left'),n>=2);
+  assert.equal(html.includes('collage-print--right'),n>=3);
+ }
+ assert.match(card(5),/>5 张</);
+ assert.doesNotMatch(card(5,true),/collage-stack|collage-print/);
+ assert.match(card(5,true),/<img src="result"/);
+});
