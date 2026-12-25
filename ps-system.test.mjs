@@ -112,7 +112,7 @@ test('empty PS can be removed directly',()=>{
  assert.equal(c.state.trash[0].variant,'ps');
 });
 
-test('pending collage shows ordered input prints only, with a total on overflow',()=>{
+test('pending collage fills fixed paper slots in order, with a total on overflow',()=>{
  const c=setup();
  c.esc=String;
  c.paletteIcon=()=>'';
@@ -121,12 +121,13 @@ test('pending collage shows ordered input prints only, with a total on overflow'
   visual:'collage',published,image:published?'result':sources[0],
   prints:sources.slice(0,n).map(source=>({source}))
  });
- for(const n of [1,2,3,5]){
+ for(const n of [1,2,3,4,5]){
   const html=card(n);
-  assert.deepEqual([...html.matchAll(/<img src="([^"]+)"/g)].map(m=>m[1]),sources.slice(0,Math.min(n,3)));
-  assert.equal(html.includes('class="collage-count"'),n>3);
-  assert.equal(html.includes('collage-print--left'),n>=2);
-  assert.equal(html.includes('collage-print--right'),n>=3);
+  assert.deepEqual([...html.matchAll(/<img src="([^"]+)"/g)].map(m=>m[1]),sources.slice(0,Math.min(n,4)));
+  assert.equal(html.includes('class="collage-count"'),n>4);
+  const slots=[...html.matchAll(/class="collage-print collage-print--(\w+)"[^>]*>(.*?)<\/span>/g)];
+  assert.deepEqual(slots.map(m=>m[1]),['main','left','top','right']);
+  slots.forEach((m,i)=>assert.equal(m[2].includes('<img'),i<n));
  }
  assert.match(card(5),/>5 张</);
  assert.doesNotMatch(card(5,true),/collage-stack|collage-print/);

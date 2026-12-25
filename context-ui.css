@@ -517,7 +517,7 @@
   .object:is(:hover,:focus-visible) > .workbench-card--ps > .workbench-media { --ps-hover-step: 0px; }
 }
 
-/* Neutral paper slots are the unconnected placeholder. */
+/* Shared paper positions for empty and connected collage cards. */
 .collage-contact {
   position: relative;
   width: min(100cqw, 170cqh);
@@ -558,69 +558,39 @@
   object-fit: contain;
   display: block;
 }
-/* The card stays fixed. Each print fits its decoded image, including
-   the back two; only real transparency reveals the photo checkerboard. */
-.collage-stack {
-  position: absolute;
-  inset: 0;
-  isolation: isolate;
-  pointer-events: none;
+/* Reuse the empty contact sheet's three fixed slots. Only the front mat
+   changes shape, and its size is independent of the connection count. */
+.collage-stack .collage-print--main {
   --paper: clamp(1px, 2.2cqmin, 4px);
-  --front: min(68cqw, calc(82cqh * var(--print-0, 1)));
-  --second: min(49cqw, calc(65cqh * var(--print-1, 1)));
-  --third: min(49cqw, calc(65cqh * var(--print-2, 1)));
-  --pair: min(86cqw, calc(var(--front) + .74 * var(--second)));
-}
-.collage-stack .collage-print {
-  inset: auto;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  transform-origin: 0 0;
-  width: var(--front);
+  z-index: 1;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: min(56%, calc(85cqh * var(--print-0, 1)));
   aspect-ratio: var(--print-0, 1);
   border: 0;
   border-radius: 0;
-  background: var(--surface);
   box-shadow: 0 0 0 var(--paper) var(--surface),
     0 0 0 calc(var(--paper) + 1px) var(--workbench-layer-edge),
     0 3px 9px var(--paper) color-mix(in srgb, var(--shadow) 32%, transparent);
 }
-.collage-stack .collage-print > img {
+.collage-stack .collage-print:where(:not(.collage-print--main)) {
+  container-type: size;
+  display: grid;
+  place-items: center end;
+  padding: 2px;
+}
+.collage-stack .collage-print--left { justify-items: start; --ratio: var(--print-1, 1); }
+.collage-stack .collage-print--top { --ratio: var(--print-2, 1); }
+.collage-stack .collage-print--right { --ratio: var(--print-3, 1); }
+.collage-stack .collage-print:not(.collage-print--main) > img {
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+  height: auto;
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.collage-stack .collage-print--main { z-index: 1; }
-.collage-stack[data-prints="1"] .collage-print--main {
-  width: min(90cqw, calc(87cqh * var(--print-0, 1)));
-}
-.collage-stack[data-prints="2"] .collage-print--main {
-  left: calc(50% + (var(--pair) - var(--front)) / 2);
-}
-.collage-stack[data-prints="2"] .collage-print--left {
-  left: calc(50% - var(--pair) / 2);
-}
-.collage-stack .collage-print--left {
-  width: var(--second);
-  aspect-ratio: var(--print-1, 1);
-  top: 46%;
-  left: max(7cqw, calc(50% - var(--front) / 2 - .76 * var(--second)));
-  transform: translateY(-50%);
-}
-.collage-stack .collage-print--right {
-  width: var(--third);
-  aspect-ratio: var(--print-2, 1);
-  top: 55%;
-  left: min(93cqw, calc(50% + var(--front) / 2 + .76 * var(--third)));
-  rotate: 5deg;
-  transform: translate(-100%, -50%);
 }
 .collage-count {
   position: absolute;
   z-index: 2;
-  bottom: 4%;
+  bottom: 0;
   right: 3%;
   padding: .25em .55em;
   border-radius: 4px;

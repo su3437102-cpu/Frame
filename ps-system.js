@@ -13,12 +13,15 @@ const workbenchShortNames = {ps:'PS',grade:'调色',collage:'拼贴'};
 function collageContactHTML(image,empty,prints){
  if(prints?.length){
   const count=prints.length;
-  const backs=prints.slice(1,3).map(({source},i)=>
-   `<span class="collage-print collage-print--${i?'right':'left'}" data-slot="${i+1}" aria-hidden="true"><img src="${esc(source)}" alt="" draggable="false"></span>`
-  ).join('');
-  return `<div class="collage-stack" data-prints="${count}" role="group" aria-label="${count} 张输入照片">
+  const slots=['left','top','right'];
+  const backs=slots.map((position,i)=>{
+   const source=prints[i+1]?.source;
+   const photo=source?`<img src="${esc(source)}" alt="" draggable="false">`:'';
+   return `<span class="collage-print collage-print--${position}" data-slot="${i+1}" aria-hidden="true">${photo}</span>`;
+  }).join('');
+  return `<div class="collage-contact collage-stack" data-prints="${count}" role="group" aria-label="${count} 张输入照片">
     <span class="collage-print collage-print--main" data-slot="0">${image}</span>${backs}
-    ${count>3?`<span class="collage-count" aria-hidden="true">${count} 张</span>`:''}
+    ${count>slots.length+1?`<span class="collage-count" aria-hidden="true">${count} 张</span>`:''}
    </div>`;
  }
  return `<div class="collage-contact">
