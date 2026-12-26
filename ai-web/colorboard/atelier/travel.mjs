@@ -1,7 +1,7 @@
 import {Collage} from './artwork.mjs';
 
 export const travelDesign = {id:'travel', group:'travel', title:'日本旅行', name:'日本旅行',
-  action:'选择版式，修改地名或在画布上移动文字。', palette:['#cb171b','#fffcf5']};
+  action:'换一版切换旅行构图，也可在画布上移动文字。', palette:['#cb171b','#fffcf5']};
 export const places = [['Japan','日本'],['Tokyo','東京'],['Osaka','大阪'],['Kyoto','京都'],
   ['Kamakura','鎌倉'],['Fujisan','富士山'],['Sapporo','札幌'],['Nara','奈良'],['Fukuoka','福岡'],['Okinawa','沖縄']];
 export const styles = [
@@ -11,6 +11,21 @@ export const styles = [
   ['quiet','月记','stills in motion',43],
   ['flight','航程','A world to discover',56]
 ];
+// Remember the current round in the project so undo and reopen keep the sequence.
+export function nextTrip(p,random=Math.random) {
+  const seen=new Set([...(p.tripSeen||[]),p.style]);
+  let choices=styles.filter(([id])=>!seen.has(id));
+  if(!choices.length){
+    seen.clear();
+    choices=styles.filter(([id])=>id!==p.style);
+  }
+  const [style,,suggestion,position]=choices[Math.floor(random()*choices.length)];
+  const autoCaption=p.customCaption===undefined
+    ? styles.some(row=>row[0]===p.style&&row[2]===p.caption) : !p.customCaption;
+  return {...p,style,tripSeen:[...seen,style],caption:autoCaption?suggestion:p.caption,
+    position:p.manual?p.position:position};
+}
+
 export function travelDefaults() {
   const now=new Date();
   return {style:'sun', latin:'Japan',local:'日本',caption:styles[0][2],position:44,size:100,depth:true,

@@ -1,4 +1,4 @@
-import {travelDesign,travelDefaults,travelLayers,tripPosition,styles,places} from './travel.mjs';
+import {travelDesign,travelDefaults,travelLayers,tripPosition,nextTrip,styles,places} from './travel.mjs';
 import {dishControls} from './dish-controls.mjs';
 import {studyDish} from './dish-analysis.mjs';
 import {plateScene} from './dish-drawing.mjs';
@@ -1105,6 +1105,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     layer[key] = value;
     if (key==='text' && tripPlan() && layer.travelRole) {
       const role=layer.travelRole;
+      if(role==='caption')tripPlan().customCaption=true;
       if(role==='title')tripPlan().latin=value.replace(/\.$/,'');
       else if(['caption','local','left','right','from','route'].includes(role))tripPlan()[role]=value.replaceAll('\n','');
     }
@@ -2458,7 +2459,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   const templateFilters = $('template-filters');
   const templateIndex = $('template-index');
   const trip=$('travel-studio'), tripPhoto=$('trip-photo'), tripStatus=$('trip-status');
-  const tripStyles=trip.querySelectorAll('[data-trip]');
+  const tripNext=$('trip-next');
   const tripFields=trip.querySelectorAll('[data-trip-field]');
   const tripCache=new WeakMap();
   const tripPlan=()=>state.style==='travel'?state.travelPlan:null;
@@ -2475,7 +2476,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     tripPhoto.value=p.photo;
     if(source)$('trip-preview').src=source.src;
     $('trip-place').value=places.findIndex(([name,local])=>name===p.latin&&local===p.local);
-    for(const b of tripStyles)b.setAttribute('aria-pressed',String(!!tripPlan()&&p.style===b.dataset.trip));
+    const [style,label]=styles.find(row=>row[0]===p.style)||styles[0];
+    const cover=assetRoot+'travel-'+style+'.webp';
+    if($('trip-cover').getAttribute('src')!==cover)$('trip-cover').src=cover;
+    if($('trip-variant').textContent!==label)$('trip-variant').textContent=label;
+    tripNext.textContent=tripPlan()?'换一版':'套用模板';
     for(const el of trip.querySelectorAll('[data-trip-for]'))el.hidden=!el.dataset.tripFor.split(' ').includes(p.style);
     for(const el of tripFields){
       const key=el.dataset.tripField;
@@ -2489,7 +2494,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         }
       }
     }
-    tripStatus.textContent=!tripPlan()?'选择版式，套用到当前照片。':!p.depth?'':tripPending?.photo===source?'正在本机识别前景…':
+    tripStatus.textContent=!tripPlan()||!p.depth?'':tripPending?.photo===source?'正在本机识别前景…':
       state.layers.some(l=>l.travelRole==='front')?'':'没有清晰的前景，保留完整题字。';
   }
   async function tripDepth(photo){
@@ -2534,6 +2539,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const replace=fresh||prev.photo!==p.photo||prev.depth!==p.depth||!!prev.latin!==!!p.latin;
     const layers=travelLayers(photo,p);
     if(fresh){
+      if(prev && prev.style!==p.style)layers.push(...state.layers.filter(l=>!l.travelRole));
       state={...state,style:'travel',aspect:'portrait',regionCount:1,bg:'#161514',flat:true,
         layers,journal:null,journalPlan:null,artPlan:null,montage:null};
       selectedId=null;
@@ -2571,12 +2577,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function changeTrip(patch,reset=false){
     edit(()=>applyTrip({...tripOptions(),...patch},state.uploads,reset));
   }
-  function pickTrip(style){
-    const p=tripOptions(),preset=styles.find(row=>row[0]===style);
-    const caption=styles.some(row=>row[2]===p.caption)?preset[2]:p.caption;
-    changeTrip({style,caption,position:preset[3],size:100,manual:false},true);
+  function remixTrip(){
+    const current=tripPlan();
+    changeTrip(current?nextTrip(current):{});
   }
-  for(const b of tripStyles)b.onclick=()=>pickTrip(b.dataset.trip);
+  tripNext.onclick=remixTrip;
   $('trip-import').onclick=openFilePicker;
   $('trip-place').onchange=e=>{
     const place=places[e.target.value];
@@ -2589,11 +2594,15 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if(el.type==='range'){
       el.oninput=()=>{
         if(!tripDrag)tripDrag=structuredClone(state);
-        applyTrip({...tripOptions(),[key]:el.valueAsNumber,manual:true});
+        const current=tripOptions();
+        applyTrip({...current,[key]:el.valueAsNumber,manual:key==='position'||current.manual});
         syncTrip();enqueuePaint();
       };
       el.onchange=()=>{if(tripDrag)checkpoint(tripDrag);tripDrag=null;render()};
-    }else el.onchange=()=>changeTrip({[key]:el.type==='checkbox'?el.checked:el.value.trim()});
+    }else el.onchange=()=>changeTrip({
+      [key]:el.type==='checkbox'?el.checked:el.value.trim(),
+      ...(key==='caption'?{customCaption:true}:{})
+    });
   }
 
   function openTemplateSection(filter, fromIndex = false) {
@@ -3269,7 +3278,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   });
   $('restore').addEventListener('click', resetExample);
   $('remix').addEventListener('click', () => {
-    if(tripPlan())return pickTrip(styles[(styles.findIndex(a=>a[0]===tripPlan().style)+1)%styles.length][0]);
+    if(tripPlan())return remixTrip();
     if(activeArt())return shuffleArt();
     if (state.style !== smartDesign.id) return applyDesign(state.style, true);
     showTab('compose');

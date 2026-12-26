@@ -1,11 +1,34 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
-import {styles,travelDefaults,travelLayers,tripPosition} from '../ai-web/colorboard/atelier/travel.mjs';
+import {styles,nextTrip,travelDefaults,travelLayers,tripPosition} from '../ai-web/colorboard/atelier/travel.mjs';
 
 const photo={id:'upload',name:'旅行照片'};
 const foreground={id:'matte',kind:'cutout'};
 const p=travelDefaults();
+
+test('travel remixes visit all five variants per round without immediate repeats',()=>{
+  let plan=travelDefaults(),previous;
+  for(let round=0;round<3;round++){
+    const variants=new Set();
+    for(let i=0;i<5;i++){
+      if(previous)plan=nextTrip(JSON.parse(JSON.stringify(plan)),()=>.48);
+      assert.notEqual(plan.style,previous);
+      assert.equal(plan.caption,styles.find(row=>row[0]===plan.style)[2]);
+      variants.add(plan.style);
+      previous=plan.style;
+    }
+    assert.equal(variants.size,5);
+  }
+});
+
+test('older projects keep personal copy, photo and manual adjustments on remix',()=>{
+  const old={...p,photo:'id1',style:'quiet',latin:'Kyoto',local:'京都',caption:'小路の記憶',
+    manual:true,position:35,size:90,focusX:42,shade:8,depth:false};
+  const result=nextTrip(old);
+  for(const key of Object.keys(old))if(key!=='style')assert.equal(result[key],old[key]);
+  assert.equal(nextTrip({...old,caption:'stills in motion',customCaption:true}).caption,'stills in motion');
+});
 
 test('five editable trip covers have matching thumbnails, registration and depth order',()=>{
   assert.equal(styles.length,5);

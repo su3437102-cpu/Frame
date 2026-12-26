@@ -1,6 +1,6 @@
 import { symbols } from './symbols.mjs';
 
-import {styles,places} from './travel.mjs';
+import {places} from './travel.mjs';
 
 const templateSections = [
   {id:'solo', name:'单主体', description:'通用模板、食物与建筑', covers:['index-city','index-solo']},
@@ -168,8 +168,10 @@ export function atelierMarkup(assetRoot) {
                   </div>
                 </details>
                 <section id="travel-studio" aria-label="日本旅行" hidden>
-                  <div class="trip-styles" role="group" aria-label="旅行版式">
-                    ${styles.map(([id,name])=>`<button type="button" data-trip="${id}" aria-pressed="false"><img alt="" src="${assetRoot}travel-${id}.webp">${name}</button>`).join('')}
+                  <div class="trip-header">
+                    <img id="trip-cover" alt="" width="48" height="60">
+                    <div><strong>日本旅行</strong><span id="trip-variant" aria-live="polite"></span></div>
+                    <button type="button" id="trip-next" class="button compact primary">换一版</button>
                   </div>
                   <div class="trip-source">
                     <img alt="" id="trip-preview">

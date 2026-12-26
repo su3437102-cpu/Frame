@@ -485,11 +485,13 @@
 /* Template navigation and the three entry points share the inspector width. */
 .atelier #travel-studio:not([hidden]) {display:grid;gap:14px}
 #travel-studio [hidden] {display:none}
-.trip-styles {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-.trip-styles button {display:grid;gap:6px;justify-items:center;padding:3px 3px 6px;font:inherit;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--muted);cursor:pointer}
-.trip-styles button:hover {background:var(--sand);color:var(--ink)}
-.trip-styles button[aria-pressed=true] {color:var(--accent-ink);background:var(--soft);border-color:currentColor}
-.trip-styles img {width:100%;aspect-ratio:4/5;object-fit:cover;display:block;border-radius:3px}
+.trip-header {display:flex;align-items:center;gap:12px}
+.trip-header img {display:block;object-fit:cover;border-radius:4px}
+.trip-header div {display:grid;gap:5px}
+.trip-header strong {font-size:14px}
+#trip-variant {color:var(--muted)}
+#trip-next {margin-left:auto;min-width:78px;min-height:34px}
+@media (pointer:coarse) {#trip-next {min-height:44px}}
 .trip-source {display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:8px;border-block:1px solid var(--line);padding:10px 0}
 .trip-source img {width:36px;height:40px;object-fit:cover;border-radius:3px}
 .trip-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -504,8 +506,6 @@
 #trip-status {color:var(--muted);line-height:1.55}
 #trip-status:empty {display:none}
 @container(max-width:335px){
-  .trip-styles {gap:1px}
-  .trip-styles button {padding-inline:1px}
   #template-filters button {font-size:11px}
 }
 .atelier #template-filters {
