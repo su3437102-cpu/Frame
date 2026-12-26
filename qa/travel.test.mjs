@@ -30,6 +30,29 @@ test('older projects keep personal copy, photo and manual adjustments on remix',
   assert.equal(nextTrip({...old,caption:'stills in motion',customCaption:true}).caption,'stills in motion');
 });
 
+test('legacy covers keep their original composition until remixed',()=>{
+  const {edition,...legacy}=p;
+  const old={...legacy,caption:'いらっしゃいませ'};
+  const title=travelLayers(photo,old).find(l=>l.travelRole==='title');
+  assert.equal(title.w,832);
+  assert.ok(!title.tripPrint);
+  assert.equal(nextTrip(old,()=>0).edition,2);
+  assert.equal(nextTrip(old,()=>0).caption,styles[1][2]);
+});
+
+test('new travel titles, dates and marginal notes fit the sheet at adjustment limits',()=>{
+  for(const [style,,caption] of styles)for(const position of [31,69])for(const size of [66,116]){
+    for(const latin of ['Uji','Minamiaso','Kawaguchiko Station']){
+      const layers=travelLayers(photo,{...p,style,position,size,latin,caption},foreground);
+      for(const l of layers){
+        const y=l.y*15/8;
+        assert.ok(l.x>=l.w/2-.001&&l.x+l.w/2<=1200.001,style+' x '+l.travelRole);
+        assert.ok(y>=l.h/2-.001&&y+l.h/2<=1500.001,style+' y '+l.travelRole);
+      }
+    }
+  }
+});
+
 test('five editable trip covers have matching thumbnails, registration and depth order',()=>{
   assert.equal(styles.length,5);
   for(const [style,,caption,position] of styles){

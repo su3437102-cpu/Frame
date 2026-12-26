@@ -2522,7 +2522,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(front && i>=0 && !state.layers.some(l=>l.travelRole==='front')){
         const title=state.layers[i];
         if(!p.manual && Math.abs(title.y-p.position*8)<1){
-          const position=tripPosition(p,front.alpha,title);
+          const position=tripPosition(p,front.alpha,title,photo);
           if(position!==p.position)applyTrip({...p,position});
         }
         const layer=travelLayers(photo,tripPlan(),front).find(l=>l.travelRole==='front');
@@ -2534,6 +2534,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function applyTrip(p,uploads=state.uploads,reset=false){
     const prev=tripPlan(),photo=images.get(p.photo);
     if(!photo)return;
+    if(p.edition===2)p={...p,lit:!!photo.image};
     const fresh=reset||!prev||prev.style!==p.style;
     if(!fresh && prev.photo!==p.photo && !p.manual)p.position=styles.find(row=>row[0]===p.style)[3];
     const replace=fresh||prev.photo!==p.photo||prev.depth!==p.depth||!!prev.latin!==!!p.latin;
@@ -2571,7 +2572,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(p.depth&&p.latin)requestTripDepth(photo);
     }
     if(!tripDrag||fresh)void Promise.all([loadAssets([p.photo]),loadArtworkFonts(layers)]).then(()=>{
-      if(!signal.aborted&&tripPlan()===p){syncTrip();enqueuePaint()}
+      if(signal.aborted||tripPlan()!==p)return;
+      if(p.edition===2&&!p.lit&&photo.image){
+        applyTrip(p);
+        render();
+      }else {syncTrip();enqueuePaint()}
     });
   }
   function changeTrip(patch,reset=false){

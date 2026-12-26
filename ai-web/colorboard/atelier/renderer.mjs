@@ -406,8 +406,43 @@ export const Renderer = (() => {
     });
   }
 
+  // Position visible ink, including the overhang on italic captions. Keep
+  // horizontal and vertical scales close even for long place names.
+  function drawCoverType(ctx,layer,lines,w,h){
+    const lh=h/lines.length;
+    textFont(ctx,layer,lh);
+    ctx.textAlign='left';
+    ctx.textBaseline='alphabetic';
+    ctx.fillStyle=layer.color;
+    if('letterSpacing' in ctx)ctx.letterSpacing=(layer.tracking||0)*lh+'px';
+    ctx.fontKerning='normal';
+    if(layer.color==='#fffcf2'){
+      ctx.shadowBlur=Math.min(9,lh*.095)*Math.abs(ctx.getTransform().a);
+      ctx.shadowColor='rgba(0,0,0,.40)';
+    }
+    lines.forEach((line,i)=>{
+      if(!line.trim())return;
+      const m=ctx.measureText(line);
+      const inkW=Math.max(1,m.actualBoundingBoxLeft+m.actualBoundingBoxRight);
+      const inkH=Math.max(1,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent);
+      const fit=layer.font==='travel-anton'?1.44:1.18;
+      const sx=Math.min(layer.travelFit?fit:1,w*.96/inkW);
+      const sy=Math.min(1,lh*.95/inkH,sx*(layer.travelFit?1.34:1.16));
+      const x=layer.align==='left'?-w*.48:layer.align==='right'?w*.48-inkW*sx:-inkW*sx/2;
+      ctx.save();
+      ctx.translate(x,(i+.5)*lh-h*.5);
+      ctx.scale(sx,sy);
+      ctx.fillText(line,m.actualBoundingBoxLeft,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)*.5);
+      ctx.restore();
+    });
+  }
+
   function drawType(ctx, layer, w, h) {
     const lines = layer.text.split('\n');
+    if (layer.tripPrint && !layer.curve && !layer.curvePath && !layer.textPath?.length){
+      drawCoverType(ctx,layer,lines,w,h);
+      return;
+    }
     if (layer.travelRole && layer.color === '#fffdf8') {
       ctx.shadowBlur = Math.max(1, h / lines.length * .065 * Math.abs(ctx.getTransform().a));
       ctx.shadowColor = 'rgba(0,0,0,.48)';
@@ -623,7 +658,10 @@ export const Renderer = (() => {
 
   function drawPaper(ctx,layer,w,h){
     ctx.fillStyle = layer.color;
-    if(layer.travelArrow || layer.travelFlight){
+    if(layer.tripPlane){
+      ctx.scale(w/100,h/100);
+      ctx.fill(new Path2D('M47 -1 Q46 -6 32 -6 L12 -6 L-14 -45 L-23 -45 L-12 -6 L-34 -4 L-44 -17 L-48 -17 L-44 0 L-48 17 L-44 17 L-34 4 L-12 6 L-23 45 L-14 45 L12 6 L32 6 Q46 6 47 -1Z'));
+    }else if(layer.travelArrow || layer.travelFlight){
       ctx.lineWidth=w*.035;
       ctx.strokeStyle=layer.color;
       ctx.lineJoin='round';

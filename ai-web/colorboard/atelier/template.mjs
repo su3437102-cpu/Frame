@@ -181,7 +181,7 @@ export function atelierMarkup(assetRoot) {
                   <div class="trip-pair">
                     <label>目的地<select id="trip-place">${places.map(([en,ja],i)=>`<option value="${i}">${ja} · ${en}</option>`).join('')}<option value="-1">自定义</option></select></label>
                     <label>英文地名<input data-trip-field="latin" maxlength="26" type="text"></label>
-                    <label data-trip-for="sun flight">中文 / 日文<input data-trip-field="local" maxlength="16" type="text"></label>
+                    <label data-trip-for="sun quiet flight">中文 / 日文<input data-trip-field="local" maxlength="16" type="text"></label>
                     <label data-trip-for="sun quiet flight">旅行日期<input data-trip-field="date" type="date"></label>
                     <label class="trip-wide">题记<input type="text" data-trip-field="caption" maxlength="48"></label>
                     <label data-trip-for="sun">左侧竖排<input type="text" data-trip-field="left" maxlength="16"></label>

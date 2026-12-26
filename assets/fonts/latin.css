@@ -1,5 +1,11 @@
 /* FrameLab interface type. CJK display faces load only when their glyphs are used. */
 @font-face {
+  font-family: "FrameLab Bodoni Moda";
+  src: url("./ui/BodoniModa-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
   font-family: "FrameLab Anton";
   src: url("./ui/Anton.woff2") format("woff2");
   font-weight: 400;

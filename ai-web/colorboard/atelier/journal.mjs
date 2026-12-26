@@ -30,6 +30,7 @@ export const JournalArt = (() => {
     {id:'caveat', name:'Caveat 手写', family:'Caveat, "Segoe Print", cursive', weight:500, size:1.04},
     {id:'en-hand', name:'英文手写', family:'"Journal Hand", "Segoe Print", cursive', weight:600, size:1.02},
     {id:'en-serif', name:'英文衬线', family:'Georgia, "Times New Roman", serif', weight:500, size:.79, italic:true},
+    {id:'travel-bodoni', name:'Bodoni Moda 海报衬线', siteFace:'FrameLab Bodoni Moda', family:'"FrameLab Bodoni Moda", "FrameLab NotoSerifJP", serif', weight:600, size:.85},
     {id:'travel-anton', name:'Anton 英文窄黑', siteFace:'FrameLab Anton', family:'"FrameLab Anton", "FrameLab Noto Sans JP", sans-serif', weight:400, size:.81},
     {id:'travel-mincho', name:'Noto Serif JP 日文明朝', siteFace:'FrameLab NotoSerifJP', family:'"FrameLab NotoSerifJP", "FrameLab NotoSerifSC", serif', weight:400, size:.78},
     {id:'travel-song', name:'Noto Serif SC 中文宋体', siteFace:'FrameLab NotoSerifSC', family:'"FrameLab NotoSerifSC", "FrameLab NotoSerifJP", serif', weight:400, size:.8},
