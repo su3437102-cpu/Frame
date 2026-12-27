@@ -497,7 +497,7 @@
 .trip-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .trip-pair label {display:grid;gap:5px;min-width:0;color:var(--muted)}
 .trip-wide {grid-column:1/-1}
-#glyph-studio input,#travel-studio select,#travel-studio input:is([type=text],[type=date]) {font:inherit;background:var(--sand);border:1px solid var(--line);color:var(--ink);border-radius:5px;height:34px;padding:0 8px;width:100%;min-width:0;box-sizing:border-box}
+#glyph-studio input[type=text],#travel-studio select,#travel-studio input:is([type=text],[type=date]) {font:inherit;background:var(--sand);border:1px solid var(--line);color:var(--ink);border-radius:5px;height:34px;padding:0 8px;width:100%;min-width:0;box-sizing:border-box}
 .trip-range {display:grid;grid-template-columns:auto minmax(0,1fr) 40px;align-items:center;gap:10px}
 .trip-range output {text-align:right;color:var(--accent-ink);font-variant-numeric:tabular-nums}
 .trip-range input {width:100%;margin:0}
@@ -618,6 +618,11 @@
 .grid-picks button,.grid-choices button {min-width:0;background:var(--white);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:7px 10px;font:inherit;cursor:pointer}
 .grid-choices img {display:block;width:100%;max-height:140px;aspect-ratio:1;object-fit:contain;margin:0 auto 7px}
 .grid-picks button[aria-pressed=true],.grid-choices button[aria-pressed=true] {color:var(--accent-ink);background:var(--soft);border-color:currentColor}
+#glyph-studio .grid-quantity {display:grid;grid-template-columns:auto minmax(0,1fr) 42px;align-items:center;gap:12px}
+#glyph-studio .grid-quantity[hidden] {display:none}
+#grid-quantity {width:100%;margin:0;accent-color:var(--accent-ink);cursor:pointer}
+#grid-used {text-align:right;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+#grid-thumbs img.unused {opacity:.38}
 #grid-thumbs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 #grid-thumbs img {width:100%;max-height:52px;aspect-ratio:1;object-fit:cover;border-radius:3px}
 [data-open-template=glyph] .template-covers img {aspect-ratio:1}

@@ -1,4 +1,4 @@
-import {gridDesign,gridStock,gridDefaults,cleanWord,gridLayers,prepareGridFont} from './type-grid.mjs';
+import {gridDesign,gridStock,gridDefaults,cleanWord,gridCapacity,gridLayers,prepareGridFont} from './type-grid.mjs';
 import {travelDesign,travelDefaults,travelLayers,tripPosition,nextTrip,styles,places} from './travel.mjs';
 import {dishControls} from './dish-controls.mjs';
 import {studyDish} from './dish-analysis.mjs';
@@ -461,7 +461,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const layer=Collage.photo(asset,1200*x/canvas.width,800*y/canvas.height,390,350,{fit:'contain',mask:'rect',paperEdge:5});
       edit(()=>{
         if(target){
-          for(const key of ['points','windowUV','artUV','supperCut','cutPath','focusX','focusY'])delete target[key];
+          for(const key of ['points','windowUV','artUV','gridFrame','supperCut','cutPath','focusX','focusY'])delete target[key];
           if(target.dishInk)Object.assign(target.dishInk,studyDish(asset.image));
           Object.assign(target,{asset:asset.id,fit:'contain',mask:'rect'});
         }else{state.layers.push(layer);selectedId=layer.id}
@@ -1071,6 +1071,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         layer.asset = asset.id;
         delete layer.windowUV;
         delete layer.artUV;
+        delete layer.gridFrame;
         if(!hasTransparency){delete layer.paperEdge;delete layer.asciiEdge;}
         if (state.journal?.photos.includes(target.asset) && layer.journalRole === 'photo-' + target.asset) {
           state.journal.photos = state.journal.photos.map(id => id === target.asset ? asset.id : id);
@@ -2524,12 +2525,21 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const items=gridPlan()&&state.example?[]:artSources();
     const list=items.length?items:gridStock.map(a=>images.get(a.id));
     $('grid-count').textContent=items.length?items.length+' 张照片':'札幌冬日 · 内置样片';
+    const quantity=$('grid-quantity');
+    const used=new Set(state.layers.filter(l=>l.gridFrame&&l.kind==='photo').map(l=>l.asset));
+    quantity.max=gridCapacity(p.word,list.length);
+    quantity.value=Math.min(p.count||8,Number(quantity.max));
+    quantity.parentElement.hidden=Number(quantity.max)<2;
+    $('grid-used').textContent=quantity.value+' 张';
     const thumbs=$('grid-thumbs');
     if(thumbs.dataset.ids!==list.map(a=>a.id).join('|')){
       thumbs.dataset.ids=list.map(a=>a.id).join('|');
       thumbs.replaceChildren(...list.map(a=>{const img=imageElement(a.src);img.alt=a.name;return img}));
     }
+    Array.from(thumbs.children).forEach((img,i)=>img.classList.toggle('unused',used.size>0&&!used.has(list[i].id)));
   }
+  $('grid-quantity').oninput=e=>$('grid-used').textContent=e.target.value+' 张';
+  $('grid-quantity').onchange=e=>changeGrid({count:Number(e.target.value)});
   $('grid-import').onclick=openFilePicker;
   $('grid-next').onclick=remixGrid;
   $('grid-regions').onclick=()=>{if(!gridPlan())changeGrid({});showTab('regions',true)};

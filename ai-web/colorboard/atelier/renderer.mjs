@@ -112,11 +112,24 @@ export const Renderer = (() => {
     const ih = image.naturalHeight || image.height;
     if (!iw || !ih) return [0, 0];
     const fit = layer.fit === 'contain' ? Math.min : Math.max;
+    // Fit the parent exposure once, at the same scale for every slice.
+    if(layer.gridFrame){
+      w/=layer.gridFrame[2];
+      h/=layer.gridFrame[3];
+    }
     const ratio = fit(w / iw, h / ih);
     return [iw * ratio, ih * ratio];
   }
 
   function photoOffset(layer, dw, dh, w, h) {
+    if(layer.gridFrame){
+      const [u,v,a,b]=layer.gridFrame;
+      const fw=w/a,fh=h/b;
+      return [
+        (dw-fw)*(.5-layer.focusX)+fw*(.5-u-a/2),
+        (dh-fh)*(.5-layer.focusY)+fh*(.5-v-b/2)
+      ];
+    }
     return [
       Math.max(0, dw - w) * (.5 - (layer.focusX ?? .5)),
       Math.max(0, dh - h) * (.5 - (layer.focusY ?? .5))
@@ -842,7 +855,7 @@ export const Renderer = (() => {
       if(cut){
         ctx.save();
         ctx.scale(panelWidth/1200,panelHeight/1200);
-        ctx.clip(gridStencil(scene.gridPlan),'evenodd');
+        ctx.clip(gridStencil(scene.gridPlan,!!layer.gridFrame),'evenodd');
         ctx.scale(1200/panelWidth,1200/panelHeight);
       }
       drawLayer(ctx, layer, panelWidth, panelHeight, width, height, images);
@@ -902,7 +915,7 @@ export const Renderer = (() => {
     return scene.layers.findLast(layer => {
       if (layer.hidden || !layer.opacity) return false;
       if(layer.gridCut && scene.style==='glyph' && scene.gridPlan &&
-          !ctx.isPointInPath(gridStencil(scene.gridPlan),x*1200/panelWidth,y*1200/height,'evenodd'))return false;
+          !ctx.isPointInPath(gridStencil(scene.gridPlan,!!layer.gridFrame),x*1200/panelWidth,y*1200/height,'evenodd'))return false;
       const box = placement(layer, panelWidth, height);
       if (!validBox(box)) return false;
       const dx = x - box.x;
