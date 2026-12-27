@@ -1,3 +1,4 @@
+import {gridDesign,gridStock,gridDefaults,cleanWord,gridLayers,prepareGridFont} from './type-grid.mjs';
 import {travelDesign,travelDefaults,travelLayers,tripPosition,nextTrip,styles,places} from './travel.mjs';
 import {dishControls} from './dish-controls.mjs';
 import {studyDish} from './dish-analysis.mjs';
@@ -40,10 +41,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   const stage = $('stage');
   const canvas = $('canvas');
   const smartDesign = {id:'journal-smart', title:'摄影手记 · 智能拼贴', group:'journal', action:'编辑照片图层'};
-  const designs = [...Collage.designs, ...CollageTemplates.byId.values(), JournalArt.design, ...lilyTemplates, smartDesign, travelDesign];
+  const designs = [...Collage.designs, ...CollageTemplates.byId.values(), JournalArt.design, ...lilyTemplates, smartDesign, travelDesign, gridDesign];
   $('template-photo-credits').href = assetRoot + 'lily-real/SOURCES.txt';
   const ridgeStock=['rail','sea','town'].map((key,i)=>({id:'ridge-'+key,file:'ridge-'+key+'.webp',name:['山与列车','海边路口','街角'][i],kind:'source'}));
-  const library = [...tableArt,...ridgeStock,...Collage.library, ...CollageTemplates.library, ...JournalArt.library, ...additions, ...lilyPhotoLibrary.filter(a=>!a.privateSample)];
+  const library = [...gridStock,...tableArt,...ridgeStock,...Collage.library, ...CollageTemplates.library, ...JournalArt.library, ...additions, ...lilyPhotoLibrary.filter(a=>!a.privateSample)];
   const styleById = new Map(designs.map(design => [design.id, design]));
   const images = new Map();
   const history = [];
@@ -299,6 +300,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function resetExample() {
+    if(gridPlan())return edit(()=>buildGrid({...gridDefaults},true));
     if(tripPlan())return changeTrip({photo:'ridge-town',focusX:50,focusY:50},true);
     if(activeArt()){
       const opts=activeArt();
@@ -365,6 +367,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       state.uploads = state.uploads.filter(id => id !== asset.id);
       if(plan&&plan.auto&&!artPanel.hidden&&artSources().length){
         return buildArt(artSources(),settingsFor(artSources()));
+      }
+      if(gridPlan()&&!state.example&&state.layers.some(l=>l.asset===asset.id&&l.gridPart)){
+        state.layers=state.layers.filter(l=>l.asset!==asset.id);
+        return buildGrid(gridPlan(),!artSources().length);
       }
       if(tripPlan()?.photo===asset.id){
         return applyTrip({...tripPlan(),photo:artSources()[0]?.id||'ridge-town',focusX:50,focusY:50});
@@ -734,6 +740,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function syncRegionSelection() {
+    $('region-guides').classList.toggle('grid-proof',state.style==='glyph'&&activeTab==='compose');
     for (const button of $('region-map').querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(Number(button.dataset.region) === selectedRegion));
     }
@@ -796,7 +803,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const [w, h] = Renderer.dimensions(state);
     if (!currentLayer()) selectedId = null;
     const soloTitle = state.style === smartDesign.id && (state.journalPlan?.theme || state.journalPlan?.rule === 'dish-sketch');
-    $('work-title').textContent = tripPlan() ? '日本旅行 · '+tripPlan().latin : soloTitle ? '单主体' : activeArt() ? '艺术拼贴 · '+(state.artPlan.poster?'网格海报':isClassic(state.artPlan)?design.title:'几何重组') : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
+    $('work-title').textContent = gridPlan() ? '字形九宫 · '+gridPlan().word : tripPlan() ? '日本旅行 · '+tripPlan().latin : soloTitle ? '单主体' : activeArt() ? '艺术拼贴 · '+(state.artPlan.poster?'网格海报':isClassic(state.artPlan)?design.title:'几何重组') : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
     $('work-subtitle').textContent = state.example ? (design.group ? '可编辑模板' : '工作室示例') : w + ' × ' + h + ' px';
     $('style-note').textContent = design.action;
     $('variation').value = state.variation;
@@ -825,6 +832,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     syncDish();
     syncArt();
     syncTrip();
+    syncGrid();
     enqueuePaint();
     const pending = state.layers.map(layer => layer.asset).filter(id => images.has(id) && !images.get(id).image);
     if (pending.length) void loadAssets(pending).then(enqueuePaint);
@@ -970,6 +978,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }
     edit(() => {
       state.example = false;
+      if(((append&&activeTab==='compose'&&!glyph.hidden)||(!append&&gridPlan()))&&materials.every(a=>a.kind==='source')){
+        state.uploads=append?combined:ids;
+        buildGrid(gridPlan()||gridDefaults,false);
+        return;
+      }
       if(((append&&activeTab==='compose'&&!trip.hidden)||(!append&&tripPlan()))&&materials.every(a=>a.kind==='source')){
         applyTrip({...tripOptions(),photo:ids[0],focusX:50,focusY:50},append?combined:ids);
         return;
@@ -1043,6 +1056,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       const alpha = alphaPreview(asset.image);
       const hasTransparency = alpha.pixels.some((value, index) => index % 4 === 3 && value < 32);
       edit(() => {
+        if(gridPlan() && layer.gridPart && !state.uploads.includes(asset.id)){
+          const others=state.layers.some(l=>l!==layer && l.asset===target.asset);
+          const kept=state.uploads.filter(id=>id!==target.asset||others);
+          if(kept.length<MAX_UPLOADS)state.uploads=[...kept,asset.id];
+        }
         if(layer.travelRole==='photo'&&tripPlan()){
           applyTrip({...tripPlan(),photo:asset.id},[...new Set([...state.uploads.filter(id=>id!==target.asset),asset.id])]);
         }
@@ -1103,6 +1121,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   function updateLayer(layer, key, value) {
     layer[key] = value;
+    if(key==='text' && gridPlan() && layer.gridCaption)gridPlan().caption=value;
     if (key==='text' && tripPlan() && layer.travelRole) {
       const role=layer.travelRole;
       if(role==='caption')tripPlan().customCaption=true;
@@ -1301,6 +1320,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   async function loadArtworkFonts(layers) {
     const textLayers = layers.filter(layer => layer.kind === 'type');
+    if(layers.some(l=>l.gridCut))await prepareGridFont(gridPlan()?.mode);
     if (!textLayers.length) return;
     const requests = textLayers.flatMap(layer => {
       const font = JournalArt.fonts.find(item => item.id === layer.font);
@@ -2458,6 +2478,72 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   const templateFilters = $('template-filters');
   const templateIndex = $('template-index');
+  const glyph=$('glyph-studio');
+  const gridPlan=()=>state.style==='glyph'?state.gridPlan:null;
+  function buildGrid(plan,example=false){
+    const sources=example?[]:artSources();
+    const layers=gridLayers(sources,plan);
+    if(gridPlan())layers.push(...state.layers.filter(l=>!l.gridPart));
+    state={...state,style:'glyph',aspect:'square',regionCount:9,bg:'#ffffff',flat:true,example:!sources.length,
+      gridPlan:{...plan},layers,travelPlan:null,journal:null,journalPlan:null,montage:null,artPlan:null};
+    selectedId=null;
+    void loadArtworkFonts(layers).then(enqueuePaint);
+  }
+  function changeGrid(patch){
+    if(!ready||saving)return;
+    edit(()=>{
+      const prev=gridPlan(),plan={...(prev||gridDefaults),...patch};
+      if(prev && !('word' in patch) && ('background' in patch || 'caption' in patch)){
+        const role='background' in patch?'gridBackdrop':'gridCaption';
+        const replacements=gridLayers(state.example?[]:artSources(),plan).filter(l=>l[role]);
+        const old=state.layers.find(l=>l[role]);
+        if(old&&replacements.length&&role==='gridCaption'){
+          old.name=old.text=plan.caption;
+        }else{
+          state.layers=state.layers.filter(l=>!l[role]);
+          if(role==='gridBackdrop')state.layers.unshift(...replacements);
+          else state.layers.push(...replacements);
+          if(old?.id===selectedId)selectedId=null;
+        }
+        state.gridPlan=plan;
+        void loadArtworkFonts(replacements).then(enqueuePaint);
+      }else buildGrid(plan,prev&&state.example);
+    });
+  }
+  function remixGrid(){
+    changeGrid(gridPlan()?{seed:gridPlan().seed+1}:{});
+  }
+  function syncGrid(){
+    if(glyph.hidden)return;
+    const p=gridPlan()||gridDefaults;
+    $('grid-next').textContent=gridPlan()?'换一版':'套用模板';
+    $('grid-word').value=p.word;
+    $('grid-caption').value=p.caption;
+    for(const b of glyph.querySelectorAll('[data-grid-mode]'))b.setAttribute('aria-pressed',String(b.dataset.gridMode===p.mode));
+    for(const b of glyph.querySelectorAll('[data-grid-bg]'))b.setAttribute('aria-pressed',String(b.dataset.gridBg===p.background));
+    const items=gridPlan()&&state.example?[]:artSources();
+    const list=items.length?items:gridStock.map(a=>images.get(a.id));
+    $('grid-count').textContent=items.length?items.length+' 张照片':'札幌冬日 · 内置样片';
+    const thumbs=$('grid-thumbs');
+    if(thumbs.dataset.ids!==list.map(a=>a.id).join('|')){
+      thumbs.dataset.ids=list.map(a=>a.id).join('|');
+      thumbs.replaceChildren(...list.map(a=>{const img=imageElement(a.src);img.alt=a.name;return img}));
+    }
+  }
+  $('grid-import').onclick=openFilePicker;
+  $('grid-next').onclick=remixGrid;
+  $('grid-regions').onclick=()=>{if(!gridPlan())changeGrid({});showTab('regions',true)};
+  $('grid-caption').onchange=e=>changeGrid({caption:e.target.value.trim()});
+  $('grid-word').onchange=e=>{
+    const word=cleanWord(e.target.value),prev=gridPlan()||gridDefaults;
+    const auto=places.find(([city,local])=>local===prev.word&&city.toUpperCase()===prev.caption);
+    const caption=auto||!prev.caption?places.find(([,local])=>local===word)?.[0]?.toUpperCase()||'':prev.caption;
+    changeGrid({word,caption});
+  };
+  for(const b of glyph.querySelectorAll('[data-grid-mode]'))b.onclick=()=>{
+    if(gridPlan()?.mode!==b.dataset.gridMode)changeGrid({mode:b.dataset.gridMode});
+  };
+  for(const b of glyph.querySelectorAll('[data-grid-bg]'))b.onclick=()=>changeGrid({background:b.dataset.gridBg});
   const trip=$('travel-studio'), tripPhoto=$('trip-photo'), tripStatus=$('trip-status');
   const tripNext=$('trip-next');
   const tripFields=trip.querySelectorAll('[data-trip-field]');
@@ -2641,6 +2727,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     } else if (job && !job.signal.aborted) {
       soloReset('');
     }
+    glyph.hidden=filter!=='glyph';
+    if(!glyph.hidden){
+      if(ready&&!gridPlan()&&(!state.layers.length||state.layers.every(l=>l.kind==='photo'&&l.fit==='contain')))changeGrid({});
+      syncGrid();
+    }
     trip.hidden=filter!=='travel';
     if(!trip.hidden){
       if(ready&&!tripPlan()&&(!state.layers.length||state.layers.every(l=>l.kind==='photo'&&l.fit==='contain')))changeTrip({});
@@ -2772,7 +2863,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     render();
     mountStyles();
     showTab('compose');
-    if(tripPlan()){
+    if(gridPlan())openTemplateSection('glyph');
+    else if(tripPlan()){
       openTemplateSection('travel');
       if(tripPlan().depth && inputs?.some(input=>input.id===tripPlan().photo)){
         state.layers=state.layers.filter(l=>l.travelRole!=='front');
@@ -3299,6 +3391,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   });
   $('restore').addEventListener('click', resetExample);
   $('remix').addEventListener('click', () => {
+    if(gridPlan())return remixGrid();
     if(tripPlan())return remixTrip();
     if(activeArt())return shuffleArt();
     if (state.style !== smartDesign.id) return applyDesign(state.style, true);
@@ -3432,7 +3525,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function pasteLayer(source) {
     if (!source) return;
     edit(() => {
-      const copy = {...structuredClone(source), travelRole:undefined, journalRole:undefined, journalEdits:undefined,
+      const copy = {...structuredClone(source), travelRole:undefined, gridPart:undefined,gridBackdrop:undefined,gridCaption:undefined,gridCut:undefined, journalRole:undefined, journalEdits:undefined,
         journalManual:Boolean(state.journal), id:Collage.uid(), x:source.x+28, y:source.y+20, name:source.name+' 副本'};
       const selected = currentLayer();
       state.layers.splice(selected ? state.layers.indexOf(selected)+1 : state.layers.length, 0, copy);

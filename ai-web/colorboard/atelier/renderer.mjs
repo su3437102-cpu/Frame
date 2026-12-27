@@ -1,3 +1,4 @@
+import {gridStencil} from './type-grid.mjs';
 import {drawInk} from './art-ink.mjs';
 import {paintDish} from './dish-drawing.mjs';
 import {sketchRim} from './rim-sketch.mjs';
@@ -221,7 +222,15 @@ export const Renderer = (() => {
     ctx.drawImage(tile,-w/2,-h/2,w,h);
   }
 
+  function gridWindows(w,h){
+    const holes=new Path2D();
+    holes.rect(-w/2,-h/2,w,h);
+    for(const y of [-.215,.10])holes.rect(-w*.32,y*h,w*.64,h*.115);
+    return holes;
+  }
+
   function drawPhoto(ctx, image, layer, w, h, inkFilter) {
+    if(layer.gridCounters)ctx.clip(gridWindows(w,h),'evenodd');
     if(layer.dishInk&&image)return paintDish(ctx,image,layer.dishInk,w,h);
     image=photoWindow(image,layer);
     if (!image) return;
@@ -828,7 +837,17 @@ export const Renderer = (() => {
       ctx.fillRect(0, 0, width, height);
       grain(ctx, 0, 0, width, height, .8);
     }
-    for (const layer of scene.layers) drawLayer(ctx, layer, panelWidth, panelHeight, width, height, images);
+    for (const layer of scene.layers) {
+      const cut=layer.gridCut && scene.style==='glyph' && scene.gridPlan;
+      if(cut){
+        ctx.save();
+        ctx.scale(panelWidth/1200,panelHeight/1200);
+        ctx.clip(gridStencil(scene.gridPlan),'evenodd');
+        ctx.scale(1200/panelWidth,1200/panelHeight);
+      }
+      drawLayer(ctx, layer, panelWidth, panelHeight, width, height, images);
+      if(cut)ctx.restore();
+    }
     if (!scene.flat) grain(ctx, 0, 0, width, height, .36);
     if (draft) drawLayer(ctx, draft, panelWidth, panelHeight, width, height, images);
     if (showTextBoxes) {
@@ -882,6 +901,8 @@ export const Renderer = (() => {
     const [panelWidth, height] = sizes[scene.aspect];
     return scene.layers.findLast(layer => {
       if (layer.hidden || !layer.opacity) return false;
+      if(layer.gridCut && scene.style==='glyph' && scene.gridPlan &&
+          !ctx.isPointInPath(gridStencil(scene.gridPlan),x*1200/panelWidth,y*1200/height,'evenodd'))return false;
       const box = placement(layer, panelWidth, height);
       if (!validBox(box)) return false;
       const dx = x - box.x;
@@ -892,6 +913,7 @@ export const Renderer = (() => {
       const localY = (-dx * sin + dy * cos) / box.sy;
       const path = cutPath(layer.mask, box.contentW, box.contentH, layer.points);
       if (!ctx.isPointInPath(path, localX, localY)) return false;
+      if(layer.gridCounters&&!ctx.isPointInPath(gridWindows(box.contentW,box.contentH),localX,localY,'evenodd'))return false;
       if(layer.registration)return Math.min(box.contentW/2-Math.abs(localX),box.contentH/2-Math.abs(localY))<7;
       if (layer.kind === 'stroke') return BrushArt.hit(layer, box.contentW, box.contentH, localX, localY);
       const asset = images?.get(layer.asset);

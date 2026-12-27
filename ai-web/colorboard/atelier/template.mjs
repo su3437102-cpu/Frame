@@ -6,7 +6,8 @@ const templateSections = [
   {id:'solo', name:'单主体', description:'通用模板、食物与建筑', covers:['index-city','index-solo']},
   {id:'art', name:'艺术拼贴', description:'几何重组与网格海报', covers:['index-poster','index-art']},
   {id:'journal', name:'摄影手记', description:'智能拼贴与七款手记版式', covers:['study-lily-envelope','study-lily-disc']},
-  {id:'travel', name:'日本旅行', description:'城市封面与旅行题字', covers:['travel-street','travel-sun']}
+  {id:'travel', name:'日本旅行', description:'城市封面与旅行题字', covers:['travel-street','travel-sun']},
+  {id:'glyph',name:'字形九宫',description:'照片成字与留白成字',covers:['grid-space','grid-photo']}
 ];
 
 export function atelierMarkup(assetRoot) {
@@ -167,6 +168,29 @@ export function atelierMarkup(assetRoot) {
                     <button id="journal-smart-apply" type="button" class="button primary" disabled>套用智能拼贴</button>
                   </div>
                 </details>
+                <section id="glyph-studio" aria-label="字形九宫" hidden>
+                  <div class="trip-header"><div><strong>字形九宫</strong><span id="grid-count"></span></div>
+                    <button type="button" id="grid-next" class="button compact">换一版</button>
+                  </div>
+                  <div class="grid-choices" role="group" aria-label="字形方式">
+                    <button type="button" data-grid-mode="photo"><img alt="" src="${assetRoot}grid-photo.webp">照片成字</button>
+                    <button type="button" data-grid-mode="space"><img alt="" src="${assetRoot}grid-space.webp">留白成字</button>
+                  </div>
+                  <div class="trip-pair">
+                    <label>字形 · 1–4 字<input id="grid-word" type="text" maxlength="8" value="札幌"></label>
+                    <label>题字<input id="grid-caption" type="text" maxlength="28" value="SAPPORO"></label>
+                  </div>
+                  <div class="grid-picks" role="group" aria-label="背景"><span>背景</span>
+                    <button type="button" data-grid-bg="white">纯白</button>
+                    <button type="button" data-grid-bg="blur">照片虚化</button>
+                  </div>
+                  <div id="grid-thumbs" aria-label="照片预览"></div>
+                  <div class="grid-actions">
+                    <button type="button" class="button outline compact" id="grid-import">导入照片 · 可多选</button>
+                    <button type="button" class="button compact" id="grid-regions">九宫格编辑</button>
+                  </div>
+                  <p>可在画布上移动照片，在九宫格编辑中按编号导出。<a href="${assetRoot}sapporo/SOURCES.txt" target="_blank" rel="noopener">样片来源</a></p>
+                </section>
                 <section id="travel-studio" aria-label="日本旅行" hidden>
                   <div class="trip-header">
                     <img id="trip-cover" alt="" width="48" height="60">
