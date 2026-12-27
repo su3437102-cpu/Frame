@@ -2534,11 +2534,27 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function applyTrip(p,uploads=state.uploads,reset=false){
     const prev=tripPlan(),photo=images.get(p.photo);
     if(!photo)return;
-    if(p.edition===2)p={...p,lit:!!photo.image};
+    if(p.edition>=2)p={...p,lit:!!photo.image};
     const fresh=reset||!prev||prev.style!==p.style;
-    if(!fresh && prev.photo!==p.photo && !p.manual)p.position=styles.find(row=>row[0]===p.style)[3];
+    // A manually dragged heading stays where the user put it.
+    const refit=!fresh && p.edition===3 && !p.manual && p.depth &&
+      (prev.latin!==p.latin || prev.size!==p.size || prev.focusX!==p.focusX || prev.focusY!==p.focusY) &&
+      state.layers.some(l=>l.travelRole==='title' && Math.abs(l.y-prev.position*8)<1);
+    if(!fresh && (prev.photo!==p.photo || refit) && !p.manual)p.position=styles.find(row=>row[0]===p.style)[3];
     const replace=fresh||prev.photo!==p.photo||prev.depth!==p.depth||!!prev.latin!==!!p.latin;
-    const layers=travelLayers(photo,p);
+    let layers=travelLayers(photo,p);
+    if(refit && p.depth && !replace){
+      const front=state.layers.find(l=>l.travelRole==='front');
+      const alpha=front && images.get(front.asset)?.alpha;
+      const title=layers.find(l=>l.travelRole==='title');
+      if(alpha && title){
+        const position=tripPosition(p,alpha,title,photo);
+        if(position!==p.position){
+          p={...p,position};
+          layers=travelLayers(photo,p);
+        }
+      }
+    }
     if(fresh){
       if(prev && prev.style!==p.style)layers.push(...state.layers.filter(l=>!l.travelRole));
       state={...state,style:'travel',aspect:'portrait',regionCount:1,bg:'#161514',flat:true,
@@ -2573,7 +2589,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }
     if(!tripDrag||fresh)void Promise.all([loadAssets([p.photo]),loadArtworkFonts(layers)]).then(()=>{
       if(signal.aborted||tripPlan()!==p)return;
-      if(p.edition===2&&!p.lit&&photo.image){
+      if(p.edition>=2&&!p.lit&&photo.image){
         applyTrip(p);
         render();
       }else {syncTrip();enqueuePaint()}

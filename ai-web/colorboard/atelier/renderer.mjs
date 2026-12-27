@@ -293,7 +293,8 @@ export const Renderer = (() => {
     const pathHeight = layer.curvePath ? Math.max(...layer.curvePath.map(point => Math.abs(point.y))) : 0;
     const shrink = Math.min(.43, Math.max(.37 * bend, .65 * pathHeight));
     const size = Math.max(1, lineHeight * (1 - shrink) * (artistic?.size ?? (brush ? .90 : layer.mono ? .77 : 1.25)));
-    const weight = layer.fineTitle ? 400 : artistic?.weight ?? (brush ? 400 : layer.mono ? 700 : 950);
+    const headingWeight=layer.font==='travel-sans'?layer.tripHeading?.weight:undefined;
+    const weight = layer.fineTitle ? 400 : headingWeight ?? artistic?.weight ?? (brush ? 400 : layer.mono ? 700 : 950);
     ctx.font = (artistic?.italic ? 'italic ' : '') + weight + ' ' + size + 'px ' + family;
     return layer.travelFit || !(artistic || brush || layer.mono);
   }
@@ -425,6 +426,41 @@ export const Renderer = (() => {
       const m=ctx.measureText(line);
       const inkW=Math.max(1,m.actualBoundingBoxLeft+m.actualBoundingBoxRight);
       const inkH=Math.max(1,m.actualBoundingBoxAscent+m.actualBoundingBoxDescent);
+      if(layer.tripHeading){
+        // Align the visible capitals with the notes. Descenders (Tokyo, Kyoto)
+        // hang below the baseline instead of pushing the entire word up.
+        const {cap,roundStop,stroke}=layer.tripHeading;
+        const latin=/^[a-zA-Z]/.test(line);
+        const body=roundStop && line.endsWith('.') && line.length>1 ? line.slice(0,-1) : line;
+        const b=body===line?m:ctx.measureText(body);
+        const top=latin?Math.max(b.actualBoundingBoxAscent,ctx.measureText('H').actualBoundingBoxAscent):b.actualBoundingBoxAscent;
+        const full=Math.max(1,top+(latin?0:b.actualBoundingBoxDescent));
+        const dot=body===line?0:full*.18;
+        const extent=latin?top/2+Math.max(0,b.actualBoundingBoxDescent):full/2;
+        const sy=Math.min(lh*cap/full,lh*.49/extent);
+        const sx=Math.min(w*.96/Math.max(1,b.actualBoundingBoxLeft+b.actualBoundingBoxRight+dot*1.65),sy*1.45);
+        const run=(b.actualBoundingBoxLeft+b.actualBoundingBoxRight+dot*1.65)*sx;
+        const start=layer.align==='left'?-w*.48:layer.align==='right'?w*.48-run:-run/2;
+        const k=Math.min(sy,sx*(latin?1.68:1.08));
+        const baseline=(i+.5)*lh-h/2+(top-full*.5)*k;
+        ctx.save();
+        ctx.translate(start,baseline);
+        ctx.scale(sx,k);
+        if(stroke && layer.font==='travel-bodoni'){
+          ctx.lineJoin='round';
+          ctx.lineWidth=lh*stroke;
+          ctx.strokeStyle=layer.color;
+          ctx.strokeText(body,b.actualBoundingBoxLeft,0);
+          ctx.shadowColor='transparent';
+        }
+        ctx.fillText(body,b.actualBoundingBoxLeft,0);
+        ctx.restore();
+        if(dot){
+          const r=dot*Math.min(sx,k)/2;
+          ctx.beginPath();ctx.arc(start+run-r,baseline-r,r,0,Math.PI*2);ctx.fill();
+        }
+        return;
+      }
       const fit=layer.font==='travel-anton'?1.44:1.18;
       const sx=Math.min(layer.travelFit?fit:1,w*.96/inkW);
       const sy=Math.min(1,lh*.95/inkH,sx*(layer.travelFit?1.34:1.16));

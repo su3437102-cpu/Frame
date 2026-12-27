@@ -7,10 +7,10 @@ export const places = [['Japan','日本'],['Tokyo','東京'],['Osaka','大阪'],
   ['Kamakura','鎌倉'],['Fujisan','富士山'],['Sapporo','札幌'],['Nara','奈良'],['Fukuoka','福岡'],['Okinawa','沖縄']];
 export const styles = [
   ['sun','日之丸','旅の記憶',42],
-  ['street','街头','A day on foot',55],
-  ['serif','随笔','Things I noticed in',50],
+  ['street','街头','Daytime spots to see',60],
+  ['serif','随笔','Things I noticed in',52],
   ['quiet','月记','stills in motion',42],
-  ['flight','航程','A world to discover',65]
+  ['flight','航程','A world to discover',59]
 ];
 // Remember the current round in the project so undo and reopen keep the sequence.
 export function nextTrip(p,random=Math.random) {
@@ -23,15 +23,15 @@ export function nextTrip(p,random=Math.random) {
   const [style,,suggestion,position]=choices[Math.floor(random()*choices.length)];
   const oldCaption={sun:'いらっしゃいませ',street:'Daytime spots to see'};
   const autoCaption=p.customCaption===undefined
-    ? styles.some(row=>row[0]===p.style&&row[2]===p.caption)||(!p.edition&&oldCaption[p.style]===p.caption)
+    ? styles.some(row=>row[0]===p.style&&row[2]===p.caption)||(!p.edition&&oldCaption[p.style]===p.caption)||(p.edition===2&&p.style==='street'&&p.caption==='A day on foot')
     : !p.customCaption;
-  return {...p,edition:2,style,tripSeen:[...seen,style],caption:autoCaption?suggestion:p.caption,
+  return {...p,edition:3,style,tripSeen:[...seen,style],caption:autoCaption?suggestion:p.caption,
     position:p.manual?p.position:position};
 }
 
 export function travelDefaults() {
   const now=new Date();
-  return {edition:2,style:'sun', latin:'Japan',local:'日本',caption:styles[0][2],position:styles[0][3],size:100,depth:true,
+  return {edition:3,style:'sun', latin:'Japan',local:'日本',caption:styles[0][2],position:styles[0][3],size:100,depth:true,
     date:now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0'),
     left:'旅の途中で',right:'光を集める',route:'HND',from:'SHA',accent:'#da151c',shade:12,focusX:50,focusY:50};
 }
@@ -42,10 +42,11 @@ export function tripPosition(p,alpha,title,photo){
   const {width:w,height:h,pixels}=alpha;
   const scale=Math.max(1200/w,1500/h);
   const ox=(w*scale-1200)*p.focusX/100,oy=(h*scale-1500)*p.focusY/100;
-  const span=title.w*.95,band=title.h*.66;
+  const span=title.w*.95,band=title.h*(title.tripHeading?.cap||.66);
   const n=Math.max(3,Math.min(12,p.latin.length));
-  const read=p.edition===2&&photo?measureCover(photo,p):null;
-  const [lo,hi]=p.edition===2?({sun:[32,56],street:[34,63],serif:[33,59],flight:[36,69],quiet:[32,54]})[p.style]:[31,69];
+  const read=p.edition>=2&&photo?measureCover(photo,p):null;
+  const [lo,hi]=p.edition>=2?({sun:[32,56],street:[34,63],serif:[33,59],flight:[36,69],quiet:[32,54]})[p.style]:[31,69];
+  const limit=p.edition===3 ? (p.style==='quiet' ? .13 : .25) : .35;
   let best=Infinity,chosen=p.position;
   for(let y=Math.max(lo,p.position-30);y<=Math.min(hi,p.position+12);y++){
     let sum=0,peak=0;
@@ -60,8 +61,8 @@ export function tripPosition(p,alpha,title,photo){
     }
     const contrast=read?.(title.x,y*15,span,band);
     const noise=contrast?contrast.detail*.46+Math.max(0,.22-Math.abs(contrast.light-.53))*.22:0;
-    const cost=p.edition===2
-      ? Math.abs(y-p.position)*.01+Math.abs(sum-.085)*1.3+Math.max(0,peak-.35)*3+noise
+    const cost=p.edition>=2
+      ? Math.abs(y-p.position)*.01+Math.abs(sum-.085)*1.3+Math.max(0,peak-limit)*3+noise
       : Math.abs(y-p.position)*.009+Math.max(0,y-62)*.037+Math.abs(sum-.09)*1.2+Math.max(0,peak-.39)*2.4;
     if(cost<best){chosen=y;best=cost}
   }
@@ -83,7 +84,7 @@ export function travelLayers(photo,p,front){
     text('title',str,font,600,y,w*s,h*s,color,{travelFit:true,...extra});
     if(front&&p.depth&&str)layers.push(picture(front,'前景 · 遮挡标题','front'));
   };
-  if(p.edition===2){
+  if(p.edition>=2){
     composeCover(p,measureCover(photo,p),{text,title,shape});
     return layers;
   }

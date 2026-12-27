@@ -36,7 +36,7 @@ test('legacy covers keep their original composition until remixed',()=>{
   const title=travelLayers(photo,old).find(l=>l.travelRole==='title');
   assert.equal(title.w,832);
   assert.ok(!title.tripPrint);
-  assert.equal(nextTrip(old,()=>0).edition,2);
+  assert.equal(nextTrip(old,()=>0).edition,3);
   assert.equal(nextTrip(old,()=>0).caption,styles[1][2]);
 });
 
@@ -87,4 +87,34 @@ test('automatic placement protects letters over the visible part of the photo',(
   for(let j=38;j<100;j++)for(let i=33;i<47;i++)alpha.pixels[(j*80+i)*4+3]=255;
   const pos=tripPosition(p,alpha,title);
   assert.ok(pos>=31&&pos<p.position);
+});
+
+
+test('second edition projects preserve headings and upgrade on explicit remix',()=>{
+  const old={...p,edition:2,style:'flight',latin:'Kyoto',local:'京都'};
+  const heading=travelLayers(photo,old).find(l=>l.travelRole==='title');
+  assert.equal(heading.text,'KYOTO');
+  assert.equal(heading.font,'travel-anton');
+  assert.equal(heading.tripHeading,undefined);
+  assert.equal(nextTrip(old).edition,3);
+});
+
+test('third edition aligns supporting type with headline edges at different scales',()=>{
+  for(const size of [66,100,116])for(const latin of ['Tokyo','Kamakura','Kawaguchiko Station']){
+    const roles=style=>Object.fromEntries(travelLayers(photo,{...p,style,size,latin,caption:'Daytime spots to see'})
+      .map(layer=>[layer.travelRole,layer]));
+    const left=l=>l.x-.48*l.w,right=l=>l.x+.48*l.w;
+    const {day,year,title}=roles('flight');
+    assert.ok(Math.abs(left(day)-left(title))<.001 && Math.abs(right(year)-right(title))<.001);
+    assert.equal(title.text,latin);
+    const street=roles('street');
+    assert.ok(Math.abs(left(street.caption)-left(street.title))<.001);
+    assert.ok(street.title.tripHeading.roundStop);
+    const quiet=roles('quiet');
+    assert.ok(quiet.caption.y>quiet.title.y && right(quiet.caption)>right(quiet.title));
+    assert.equal(quiet['题记短线'].color,quiet.caption.color);
+    const sun=roles('sun');
+    assert.equal(sun.caption.color,sun.title.color);
+    assert.ok(sun.title.opacity<100 && sun.local.opacity===100);
+  }
 });
