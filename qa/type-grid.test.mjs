@@ -6,7 +6,8 @@ import {gridLayers,gridDefaults,gridStock,gridCapacity,cleanWord} from '../ai-we
 test('Sapporo keeps editable upright photographic strokes across the nine panels',()=>{
   const scene=gridLayers([],gridDefaults),photos=scene.filter(l=>l.kind==='photo');
   assert.ok(photos.every(l=>l.fit==='cover'&&!l.rotation&&!l.gridCut));
-  assert.ok(photos.every(l=>l.gridFrame&&!l.gridCounters));
+  assert.ok(photos.every(l=>l.gridFrame));
+  assert.equal(photos.filter(l=>l.gridCounters).length,1);
   assert.ok(photos.some(l=>l.artBorder>0));
   assert.equal(new Set(photos.map(l=>l.asset)).size,11);
   for(const stock of gridStock)assert.ok(existsSync(new URL('../ai-web/colorboard/atelier/assets/'+stock.file,import.meta.url)));
@@ -64,7 +65,24 @@ test('both Sapporo layouts keep broad photos and only a few fine inset edges',()
     assert.deepEqual(geometry(photos),geometry(exposures('blur')));
     assert.equal(new Set(photos.map(l=>l.asset)).size,11);
     assert.ok(photos.filter(l=>l.w*l.h>=750*600).length>=3);
-    assert.ok(photos.every(l=>l.mask==='rect'&&!l.gridCut&&l.artBorder<=3));
+    assert.ok(photos.every(l=>!l.gridCut&&l.artBorder<=3));
+    assert.ok(photos.filter(l=>mode==='space'||l.y<1180||l.x<1100).every(l=>l.mask==='rect'&&!l.gridCounters));
     assert.ok(photos.filter(l=>l.artBorder).length<photos.length/2);
+  }
+});
+test('the openings in 幌 survive changing photographs and shuffling',()=>{
+  for(const count of [1,3,8,11,12])for(let seed=0;seed<25;seed++){
+    const layers=gridLayers([],{...gridDefaults,seed,count}).filter(l=>l.gridFrame);
+    const [stem,bridge,right,beam,foot,hook,day]=layers.slice(-7);
+    const x=(l,u)=>l.x/3+(u-.5)*l.w/3;
+    const y=(l,v)=>l.y/2+(v-.5)*l.h/3;
+    assert.ok(day.gridCounters);
+    assert.ok(y(day,.715)<y(beam,0));
+    assert.ok(y(right,1)<y(beam,1));
+    assert.ok(x(bridge,bridge.points[5][0])+12<x(stem,0));
+    assert.ok(x(stem,1)+12<x(bridge,bridge.points[3][0]));
+    assert.ok(y(stem,1)>y(bridge,1)+60);
+    assert.ok(x(foot,1)<x(hook,0));
+    assert.ok(y(beam,1)+75<Math.min(y(hook,1),y(foot,1)));
   }
 });

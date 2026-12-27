@@ -21,14 +21,22 @@ const positive=[
   [2,813,67,322,303],
   [3,72,671,242,353],
   [7,226,630,147,123],
-  [8,443,637,181,483,87],
-  [8,398,706,251,331,100,3],
-  [9,668,596,404,196],
-  [10,923,738,227,122],
-  [1,635,816,464,319],
-  [1,578,883,191,269,100,3],
-  [1,942,887,215,189,100,3]
 ];
+// Keep the center stem visible inside 巾. The gaps under the bridge and
+// between the two feet of 光 must stay open even on a shuffled sheet.
+function horo(){
+  return [
+    {slot:8,points:rect(489,632,90,511),opacity:89},
+    {slot:8,polygon:true,points:[[397,706],[655,706],[655,992],[603,992],[603,801],[464,801],[464,1043],[397,1043]]},
+    {slot:10,polygon:true,points:[[1021,802],[1140,802],[1140,836],[1073,890],[979,890]]},
+    {slot:1,polygon:true,points:[[683,805],[787,805],[823,878],[850,878],[850,759],[955,759],[955,903],[1145,903],[1145,1041],[665,1041],[665,903],[750,903]]},
+    {slot:1,polygon:true,points:[[758,1000],[906,1000],[793,1149],[623,1149]],border:2},
+    {slot:1,polygon:true,points:[[935,1017],[1050,1017],[1050,1082],[1110,1082],[1110,1034],[1167,1034],[1167,1131],[935,1131]]},
+    // The top of 光 tucks under the lower edge of 日, clear of both windows.
+    {slot:9,polygon:true,points:[[704,600],[1068,600],[1068,649],[1103,649],[1103,785],[704,785]],counters:true,border:2}
+  ];
+}
+
 const negative=[
   [4,90,44,192,145],
   [6,302,96,139,101],
@@ -87,9 +95,10 @@ function printCuts(n){
 
 function layout(word,space){
   if(word==='札幌'){
-    return (space?negative:positive).map(([slot,x,y,w,h,opacity=100,border=0])=>({
+    const prints=(space?negative:positive).map(([slot,x,y,w,h,opacity=100,border=0])=>({
       slot,points:rect(x,y,w,h),opacity,border
     }));
+    return space?prints:prints.concat(horo().map(print=>({...print,linked:true})));
   }
   const n=Array.from(word).length;
   const extras=n===2?corners:n===3?[rect(668,660,435,315)]:[];
@@ -161,12 +170,16 @@ export function gridLayers(sources,plan){
     const focusX=builtIn&&handmade&&i===0 ? (space ? .28 : .55) : focus();
     return {source,left,top,width,height,focusX,focusY:focus()};
   });
-  prints.forEach(({points,cut=false,opacity=100,border=0},j)=>{
+  prints.forEach(({points,cut=false,opacity=100,border=0,polygon,counters,linked},j)=>{
     const {source,left,top,width,height,focusX,focusY}=crops[slots[j]];
     const [x,y,w,h]=bounds(points);
-    const drift=variation*Math.min(18,w*.12,h*.12);
-    layers.push(image(source,x+drift*Math.sin(j*3),y+drift*Math.cos(j*5),w,h,{
-      mask:'rect',opacity,artBorder:border,
+    // Move the seven prints of 幌 together so narrow channels stay clear.
+    const drift=variation*(linked?12:Math.min(18,w*.12,h*.12));
+    const phase=linked?1:j;
+    layers.push(image(source,x+drift*Math.sin(phase*3),y+drift*Math.cos(phase*5),w,h,{
+      mask:polygon?'polygon':'rect',opacity,artBorder:border,
+      ...(polygon?{points:points.map(([px,py])=>[(px-x)/w,(py-y)/h])}:{}),
+      ...(counters?{gridCounters:true}:{}),
       gridCut:cut,gridFrame:[(x-left)/width,(y-top)/height,w/width,h/height],
       focusX,focusY
     }));
