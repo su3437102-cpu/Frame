@@ -184,7 +184,7 @@ export function atelierMarkup(assetRoot) {
                     <button type="button" data-grid-bg="white">纯白</button>
                     <button type="button" data-grid-bg="blur">照片虚化</button>
                   </div>
-                  <label class="grid-quantity"><span>取图张数</span><input type="range" min="1" max="12" value="8" id="grid-quantity"><output for="grid-quantity" id="grid-used">8 张</output></label>
+                  <label class="grid-quantity"><span>取图张数</span><input type="range" min="1" max="12" value="11" id="grid-quantity"><output for="grid-quantity" id="grid-used">11 张</output></label>
                   <div id="grid-thumbs" aria-label="照片预览"></div>
                   <div class="grid-actions">
                     <button type="button" class="button outline compact" id="grid-import">导入照片 · 可多选</button>

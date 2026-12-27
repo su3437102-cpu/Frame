@@ -7,8 +7,8 @@ test('Sapporo keeps editable upright photographic strokes across the nine panels
   const scene=gridLayers([],gridDefaults),photos=scene.filter(l=>l.kind==='photo');
   assert.ok(photos.every(l=>l.fit==='cover'&&!l.rotation&&!l.gridCut));
   assert.ok(photos.every(l=>l.gridFrame&&!l.gridCounters));
-  assert.ok(photos.some(l=>l.mask==='polygon'));
-  assert.equal(new Set(photos.map(l=>l.asset)).size,8);
+  assert.ok(photos.some(l=>l.artBorder>0));
+  assert.equal(new Set(photos.map(l=>l.asset)).size,11);
   for(const stock of gridStock)assert.ok(existsSync(new URL('../ai-web/colorboard/atelier/assets/'+stock.file,import.meta.url)));
   for(const x of [600,1800,3000])for(const y of [400,1200,2000]){
     assert.ok(photos.some(l=>Math.abs(l.x-x)<600+l.w/2&&Math.abs(l.y-y)<400+l.h/3));
@@ -22,7 +22,7 @@ test('grid uses only uploads and caps the initial exposure count without losing 
       const layers=gridLayers(photos,plan);
       assert.equal(layers[0].gridBackdrop,true);
       assert.equal(layers[0].asset,photos[0].id);
-      assert.deepEqual(new Set(layers.slice(1).filter(l=>l.kind==='photo').map(l=>l.asset)),new Set(photos.slice(0,Math.min(8,gridCapacity(word,n))).map(l=>l.id)));
+      assert.deepEqual(new Set(layers.slice(1).filter(l=>l.kind==='photo').map(l=>l.asset)),new Set(photos.slice(0,Math.min(11,gridCapacity(word,n))).map(l=>l.id)));
       assert.equal(layers.some(l=>l.gridCut),word!=='札幌');
       assert.ok(layers.every(l=>l.x>=0&&l.x<=3600&&l.y>=0&&l.y<=2400));
     }
@@ -54,5 +54,17 @@ test('count varies independently of the outline and one photo shares one crop',(
         crops.set(asset,crop);
       }
     }
+  }
+});
+test('both Sapporo layouts keep broad photos and only a few fine inset edges',()=>{
+  for(const mode of ['photo','space']){
+    const exposures=background=>gridLayers([],{...gridDefaults,mode,background}).filter(l=>l.gridFrame);
+    const photos=exposures('white');
+    const geometry=layers=>layers.map(({asset,x,y,w,h,gridFrame})=>[asset,x,y,w,h,gridFrame]);
+    assert.deepEqual(geometry(photos),geometry(exposures('blur')));
+    assert.equal(new Set(photos.map(l=>l.asset)).size,11);
+    assert.ok(photos.filter(l=>l.w*l.h>=750*600).length>=3);
+    assert.ok(photos.every(l=>l.mask==='rect'&&!l.gridCut&&l.artBorder<=3));
+    assert.ok(photos.filter(l=>l.artBorder).length<photos.length/2);
   }
 });

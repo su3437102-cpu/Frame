@@ -855,7 +855,7 @@ export const Renderer = (() => {
       if(cut){
         ctx.save();
         ctx.scale(panelWidth/1200,panelHeight/1200);
-        ctx.clip(gridStencil(scene.gridPlan,!!layer.gridFrame),'evenodd');
+        ctx.clip(gridStencil(scene.gridPlan,layer.gridCut==='edge'?'edge':!!layer.gridFrame),'evenodd');
         ctx.scale(1200/panelWidth,1200/panelHeight);
       }
       drawLayer(ctx, layer, panelWidth, panelHeight, width, height, images);
@@ -915,7 +915,7 @@ export const Renderer = (() => {
     return scene.layers.findLast(layer => {
       if (layer.hidden || !layer.opacity) return false;
       if(layer.gridCut && scene.style==='glyph' && scene.gridPlan &&
-          !ctx.isPointInPath(gridStencil(scene.gridPlan,!!layer.gridFrame),x*1200/panelWidth,y*1200/height,'evenodd'))return false;
+          !ctx.isPointInPath(gridStencil(scene.gridPlan,layer.gridCut==='edge'?'edge':!!layer.gridFrame),x*1200/panelWidth,y*1200/height,'evenodd'))return false;
       const box = placement(layer, panelWidth, height);
       if (!validBox(box)) return false;
       const dx = x - box.x;

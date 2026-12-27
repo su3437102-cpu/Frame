@@ -2528,7 +2528,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const quantity=$('grid-quantity');
     const used=new Set(state.layers.filter(l=>l.gridFrame&&l.kind==='photo').map(l=>l.asset));
     quantity.max=gridCapacity(p.word,list.length);
-    quantity.value=Math.min(p.count||8,Number(quantity.max));
+    quantity.value=Math.min(p.count||used.size||gridDefaults.count,Number(quantity.max));
     quantity.parentElement.hidden=Number(quantity.max)<2;
     $('grid-used').textContent=quantity.value+' 张';
     const thumbs=$('grid-thumbs');

@@ -4,61 +4,56 @@ export const gridDesign={id:'glyph',group:'glyph',title:'字形九宫',action:'�
 export const gridStock=['雪中等车','薄野夜色','雪街出租车','红色电车','夜班巴士','雪屋','风雪','冬日斜阳','车窗','店前','暮色','站台'].map((name,i)=>({
   id:'sapporo-'+i,file:'sapporo/'+i+'.webp',name,kind:'source'
 }));
-export const gridDefaults={word:'札幌',mode:'photo',background:'white',caption:'SAPPORO',seed:0};
+export const gridDefaults={word:'札幌',mode:'photo',background:'white',caption:'SAPPORO',seed:0,count:11};
 export const cleanWord=value=>Array.from(value.replace(/\s/g,'')).slice(0,4).join('')||'札幌';
 
-// Sheet units are 1/1200 of the board. Each group is cut from one
-// exposure, even when the resulting prints land on different tiles.
+// The first number assigns a print to a shared exposure. Broad windows
+// cross the nine-panel seams; smaller offsets only interrupt their edges.
+// [exposure, x, y, width, height, optional paper opacity, optional keyline]
+const positive=[
+  [0,148,49,211,503,88],
+  [0,62,133,359,260],
+  [0,42,352,142,108,100,3],
+  [0,218,229,210,207,100,3],
+  [4,451,88,228,367],
+  [5,489,393,279,168,100,3],
+  [6,342,481,173,91],
+  [2,813,67,322,303],
+  [3,72,671,242,353],
+  [7,226,630,147,123],
+  [8,443,637,181,483,87],
+  [8,398,706,251,331,100,3],
+  [9,668,596,404,196],
+  [10,923,738,227,122],
+  [1,635,816,464,319],
+  [1,578,883,191,269,100,3],
+  [1,942,887,215,189,100,3]
+];
+const negative=[
+  [4,90,44,192,145],
+  [6,302,96,139,101],
+  [0,34,216,248,237],
+  [0,99,358,183,177,100,3],
+  [0,302,216,139,306],
+  [0,465,67,241,331],
+  [0,486,234,273,197,100,3],
+  [5,465,452,204,123],
+  [2,829,92,294,285],
+  [3,64,650,269,377],
+  [3,211,857,150,198,100,3],
+  [8,392,631,146,491],
+  [7,559,593,178,150],
+  [7,559,762,138,321],
+  [9,763,636,304,138],
+  [10,825,795,335,106],
+  [1,723,814,83,241],
+  [1,716,923,229,241],
+  [1,965,923,160,198],
+  [1,660,995,189,124,100,3]
+];
 const rect=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
-const strokes=[
-  [
-    [[40,141],[370,141],[370,213],[329,213],[329,254],[40,254]],
-    rect(166,39,119,513),
-    [[28,357],[126,251],[201,253],[201,291],[81,448],[28,448]],
-    [[295,262],[369,317],[369,394],[295,330]],
-    [[431,87],[588,61],[554,515],[408,515]],
-    [[407,426],[644,426],[670,354],[747,354],[747,525],[667,525],[667,563],[407,563]]
-  ],[
-    [[436,704],[681,704],[681,960],[623,960],[623,780],[501,780],[501,1029],[436,1029]],
-    rect(517,621,91,522),
-    rect(717,597,352,72),
-    rect(771,687,347,52),
-    rect(717,754,357,60),
-    rect(884,823,89,103),
-    [[717,836],[803,836],[865,916],[783,916]],
-    [[1041,829],[1132,829],[1061,910],[988,910]],
-    rect(689,925,471,77),
-    [[784,998],[906,998],[772,1147],[635,1147]],
-    [[919,1003],[1036,1003],[1036,1072],[1083,1072],[1083,1048],[1147,1048],[1147,1129],[919,1129]]
-  ]
-];
-// The open channels between adjacent edges suggest 木 / 乚 and 巾 / 晃.
-// No overlaid lettering or inverted type mask is used for these windows.
-const spaces=[
-  [
-    [[53,64],[232,64],[232,189],[103,189],[103,148],[53,148]],
-    rect(263,33,156,156),
-    [[38,219],[198,219],[101,394],[38,394]],
-    [[80,463],[229,256],[229,553],[80,553]],
-    [[263,255],[317,303],[317,272],[278,219],[426,219],[426,504],[263,504]],
-    [[464,99],[762,99],[762,347],[708,347],[708,442],[464,442]],
-    rect(388,478,312,86)
-  ],[
-    [[391,671],[551,671],[551,737],[457,737],[457,1059],[391,1059]],
-    [[582,597],[729,597],[729,978],[671,978],[671,737],[582,737]],
-    rect(487,766,64,380),
-    [[582,766],[640,766],[640,1012],[791,1012],[704,1120],[582,1120]],
-    rect(762,635,334,64),
-    rect(799,727,346,70),
-    [[762,825],[847,825],[891,922],[762,922]],
-    [[879,825],[1010,825],[965,922],[926,922]],
-    [[1053,815],[1134,815],[1134,922],[1002,922]],
-    [[749,953],[835,953],[810,986],[749,986]],
-    [[876,953],[964,953],[964,1162],[725,1162]],
-    [[1000,952],[1177,952],[1177,998],[1127,998],[1127,1084],[1000,1084]]
-  ]
-];
 const corners=[rect(844,86,280,277),rect(71,638,265,385)];
+
 function bounds(points){
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
   const x=Math.min(...xs),y=Math.min(...ys);
@@ -75,28 +70,66 @@ function fields(n){
 
 // Stagger the edges of adjacent frames. Only the inner photographs take
 // part in the stencil. Surrounding photographs keep their original shapes.
-function mosaic(n){
+function printCuts(n){
   const cuts=[
-    [[0,.08,.56,.41],[.575,0,.425,.49],[.04,.51,.32,.49],[.375,.51,.55,.39]],
-    [[.02,0,.36,.9],[.395,.09,.54,.37],[.395,.485,.31,.515],[.72,.485,.28,.43]],
+    [[0,.08,.56,.46],[.58,0,.37,.51],[.04,.56,.32,.44],[.38,.54,.59,.36],[.45,.77,.24,.19]],
+    [[.355,.47,.605,.46],[.38,.055,.54,.39],[0,.06,.33,.73],[.09,.81,.23,.19]],
     [[0,.03,.54,.97],[.555,0,.43,.68],[.555,.695,.37,.305]],
     [[.06,0,.94,.44],[0,.46,.49,.5],[.51,.46,.46,.54]]
   ];
-  if(n===1)cuts[0]=[[0,.12,.31,.53],[.32,.02,.64,.29],[.32,.32,.4,.48],[.73,.32,.27,.32],[.07,.66,.24,.29],[.32,.81,.4,.18],[.73,.65,.21,.24]];
-  return fields(n).map(([x,y,w,h],index)=>cuts[index].map(([u,v,a,b])=>rect(x+w*u,y+h*v,w*a,h*b)));
+  if(n===1)cuts[0]=[
+    [.23,.24,.46,.46],[.04,.1,.17,.39],[.23,.04,.31,.18],[.56,.085,.26,.135],
+    [.71,.24,.26,.29],[0,.51,.21,.24],[.71,.55,.2,.14],[.08,.77,.13,.14],
+    [.23,.72,.29,.28],[.54,.72,.27,.2],[.83,.71,.17,.18]
+  ];
+  return cuts;
 }
 
 function layout(word,space){
+  if(word==='札幌'){
+    return (space?negative:positive).map(([slot,x,y,w,h,opacity=100,border=0])=>({
+      slot,points:rect(x,y,w,h),opacity,border
+    }));
+  }
   const n=Array.from(word).length;
-  const groups=word==='札幌'?(space?spaces:strokes):mosaic(n);
   const extras=n===2?corners:n===3?[rect(668,660,435,315)]:[];
-  return {groups,frames:[...groups,...extras.map(points=>[points])]};
+  const cuts=printCuts(n);
+  const groups=fields(n).map(([x,y,w,h],index)=>cuts[index].map(([u,v,a,b])=>rect(x+w*u,y+h*v,w*a,h*b)));
+  const frames=[...groups,...extras.map(points=>[points])];
+  let slot=frames.length;
+  return frames.flatMap((pieces,k)=>pieces.map((points,j)=>({
+    points,slot:j===0?k:slot++,cut:k<groups.length&&j!==0&&j!==3&&j!==4?'edge':false,border:j===4?3:0
+  })));
 }
 
 export function gridCapacity(word,available){
-  const {frames}=layout(cleanWord(word),false);
-  return Math.min(available,frames.flat().length);
+  return Math.min(available,layout(cleanWord(word),false).length);
 }
+
+// Reducing the count joins adjacent frames. Once every scene has a
+// photograph, extra sources can replace individual secondary slices.
+function assignPhotos(prints,count){
+  const total=Math.max(...prints.map(p=>p.slot))+1;
+  // Treat each exposure as one unit even when it spans several panels.
+  const centers=Array.from({length:total},(_,i)=>{
+    const [x,y,w,h]=bounds(prints.filter(p=>p.slot===i).flatMap(p=>p.points));
+    return [x+w/2,y+h/2];
+  });
+  const slots=prints.map(({slot})=>{
+    if(slot<count)return slot;
+    const [x,y]=centers[slot];
+    const distances=centers.slice(0,count).map(([cx,cy])=>Math.hypot(cx-x,cy-y));
+    return distances.indexOf(Math.min(...distances));
+  });
+  for(let next=total;next<count;next++){
+    const counts=Array(next).fill(0);
+    for(const i of slots)counts[i]++;
+    const split=counts.indexOf(Math.max(...counts));
+    slots[slots.lastIndexOf(split)]=next;
+  }
+  return slots;
+}
+
 
 export function gridLayers(sources,plan){
   const {seed,mode,background,caption}=plan;
@@ -111,54 +144,34 @@ export function gridLayers(sources,plan){
   }
   const space=mode==='space',handmade=word==='札幌';
   const builtIn=!sources.length&&!seed;
-  const picks=space?[7,4,6,3,2,10,5,1]:[0,1,6,3,9,4,5,11];
+  const picks=space?[7,4,6,3,2,5,9,10,8,11,1]:[0,1,6,3,9,5,7,2,10,4,11];
   const order=builtIn?[...picks.map(i=>photos[i]),...photos.filter((_,i)=>!picks.includes(i))]:photos.slice();
   if(seed)for(let i=order.length-1;i>0;i--){
     const k=Math.floor(random()*(i+1));
     [order[i],order[k]]=[order[k],order[i]];
   }
-  const {groups,frames}=layout(word,space);
-  order.length=Math.min(order.length,Math.max(1,Math.round(plan.count||8)),frames.flat().length);
-  // Reserve the large connected runs for the first exposures. Extra
-  // photos can take over an entire turn, never every individual stroke.
-  const turns=handmade
-    ? (space?[[0,0,1],[1,0,1,2,3],[0,6],[1,4,5]]:[[0,4,5],[1,0,1],[0,5],[1,6,7]])
-    : groups.map((pieces,k)=>[k,pieces.length-1]);
-  const slots=frames.map((pieces,k)=>pieces.map(()=>k%order.length));
-  turns.slice(0,Math.max(0,order.length-frames.length)).forEach(([k,...indices],i)=>{
-    for(const index of indices)slots[k][index]=frames.length+i;
-  });
-  // Beyond the editorial default, release one slice from the most
-  // populated exposure at a time, keeping the existing cuts in place.
-  for(let i=frames.length+turns.length;i<order.length;i++){
-    const counts=Array(i).fill(0);
-    slots.flat().forEach(slot=>counts[slot]++);
-    const split=counts.indexOf(Math.max(...counts));
-    const row=slots.find(indices=>indices.includes(split));
-    row[row.lastIndexOf(split)]=i;
-  }
-  const focus=()=>seed ? .28+random()*.44 : .5;
+  const prints=layout(word,space);
+  order.length=Math.min(order.length,Math.max(1,Math.round(plan.count||gridDefaults.count)),prints.length);
+  const slots=assignPhotos(prints,order.length);
   const variation=seed?random()-.5:0;
+  const focus=()=>seed ? .28+random()*.44 : .5;
   const crops=order.map((source,i)=>{
-    const points=frames.flatMap((pieces,k)=>pieces.filter((_,j)=>slots[k][j]===i)).flat();
-    if(!points.length)return;
+    const points=prints.flatMap((p,j)=>slots[j]===i?p.points:[]);
     const [left,top,width,height]=bounds(points);
-    const focusX=builtIn&&handmade&&i===0 ? (space ? .28 : .59) : focus();
+    const focusX=builtIn&&handmade&&i===0 ? (space ? .28 : .55) : focus();
     return {source,left,top,width,height,focusX,focusY:focus()};
   });
-  frames.forEach((pieces,k)=>{
-    for(const [j,points] of pieces.entries()){
-      const {source,left,top,width,height,focusX,focusY}=crops[slots[k][j]];
-      const [x,y,w,h]=bounds(points);
-      const cut=k<groups.length;
-      const drift=cut?variation*Math.min(16,w*.12,h*.12):0;
-      layers.push(image(source,x+drift*Math.sin(j*3),y+drift*Math.cos(j*5),w,h,{
-        mask:'polygon',points:points.map(([px,py])=>[(px-x)/w,(py-y)/h]),
-        gridCut:!handmade&&cut,gridFrame:[(x-left)/width,(y-top)/height,w/width,h/height],
-        focusX,focusY
-      }));
-    }
+  prints.forEach(({points,cut=false,opacity=100,border=0},j)=>{
+    const {source,left,top,width,height,focusX,focusY}=crops[slots[j]];
+    const [x,y,w,h]=bounds(points);
+    const drift=variation*Math.min(18,w*.12,h*.12);
+    layers.push(image(source,x+drift*Math.sin(j*3),y+drift*Math.cos(j*5),w,h,{
+      mask:'rect',opacity,artBorder:border,
+      gridCut:cut,gridFrame:[(x-left)/width,(y-top)/height,w/width,h/height],
+      focusX,focusY
+    }));
   });
+
 
   const ink='#1c2124',red='#c5432e';
   const text=(value,font,x,y,w,h,color=ink,align='left',gridCaption=false)=>{
@@ -214,18 +227,19 @@ export function gridStencil(plan,flow=false){
   canvas.width=canvas.height=res;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   const letters=Array.from(word);
+  const open=flow==='edge'?printCuts(letters.length):null;
   fields(letters.length).forEach(([x,y,w,h],i)=>{
     ctx.clearRect(0,0,res,res);
     ctx.font=face;
     const ch=letters[i],m=ctx.measureText(ch);
     const a=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,b=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
-    if(!a||!b)return;
+    if((!a||!b)&&!open)return;
     ctx.save();
     const margin=flow ? (inverse ? -16 : 33) : (inverse ? 89 : 42);
     const small=/[ぁぃぅぇぉっゃゅょァィゥェォッャュョ]/.test(ch);
     if(small){ctx.translate(res*.12,res*.24);ctx.scale(.73,.73)}
     ctx.translate(margin,margin);
-    ctx.scale((res-margin*2)/a,(res-margin*2)/b);
+    ctx.scale((res-margin*2)/(a||1),(res-margin*2)/(b||1));
     ctx.fillText(ch,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);
     if(inverse&&flow){
       // Open the ends into the gutters and retain more of the scene.
@@ -237,6 +251,15 @@ export function gridStencil(plan,flow=false){
       ctx.strokeText(ch,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);
     }
     ctx.restore();
+    // Keep each photograph legible. Only its outer edges follow the
+    // glyph, so even a very sparse character retains every exposure.
+    if(open){
+      for(const [u,v,a,b] of open[i]){
+        const x=(u+a*.13)*res,y=(v+b*.15)*res;
+        if(inverse)ctx.clearRect(x,y,a*.74*res,b*.7*res);
+        else ctx.fillRect(x,y,a*.74*res,b*.7*res);
+      }
+    }
     const pixels=ctx.getImageData(0,0,res,res).data;
     // Merge consecutive identical runs to keep flat strokes inexpensive.
     const runs=new Map();
