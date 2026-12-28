@@ -7,7 +7,7 @@ test('Sapporo keeps editable upright photographic strokes across the nine panels
   const scene=gridLayers([],gridDefaults),photos=scene.filter(l=>l.kind==='photo');
   assert.ok(photos.every(l=>l.fit==='cover'&&!l.rotation&&!l.gridCut));
   assert.ok(photos.every(l=>l.gridFrame));
-  assert.equal(photos.filter(l=>l.gridCounters).length,1);
+  assert.equal(photos.filter(l=>l.gridCounters).length,0);
   assert.ok(photos.some(l=>l.artBorder>0));
   assert.equal(new Set(photos.map(l=>l.asset)).size,11);
   for(const stock of gridStock)assert.ok(existsSync(new URL('../ai-web/colorboard/atelier/assets/'+stock.file,import.meta.url)));
@@ -70,19 +70,34 @@ test('both Sapporo layouts keep broad photos and only a few fine inset edges',()
     assert.ok(photos.filter(l=>l.artBorder).length<photos.length/2);
   }
 });
-test('the openings in 幌 survive changing photographs and shuffling',()=>{
+test('幌 keeps gaps around the rail, inset street views and separated feet across photo counts',()=>{
+  const panels=(seed,count)=>gridLayers([],{...gridDefaults,seed,count}).filter(l=>l.gridFrame).slice(10);
+  const left=l=>(l.x-l.w/2)/3,right=l=>(l.x+l.w/2)/3;
+  const top=l=>l.y/2-l.h/6,bottom=l=>l.y/2+l.h/6;
   for(const count of [1,3,8,11,12])for(let seed=0;seed<25;seed++){
-    const layers=gridLayers([],{...gridDefaults,seed,count}).filter(l=>l.gridFrame);
-    const [stem,bridge,right,beam,foot,hook,day]=layers.slice(-7);
-    const x=(l,u)=>l.x/3+(u-.5)*l.w/3;
-    const y=(l,v)=>l.y/2+(v-.5)*l.h/3;
-    assert.ok(day.gridCounters);
-    assert.ok(y(day,.715)<y(beam,0));
-    assert.ok(y(right,1)<y(beam,1));
-    assert.ok(x(bridge,bridge.points[5][0])+12<x(stem,0));
-    assert.ok(x(stem,1)+12<x(bridge,bridge.points[3][0]));
-    assert.ok(y(stem,1)>y(bridge,1)+60);
-    assert.ok(x(foot,1)<x(hook,0));
-    assert.ok(y(beam,1)+75<Math.min(y(hook,1),y(foot,1)));
+    const frames=panels(seed,count);
+    const [bridge,west,east,shaft,day,band,upper,lower,center,,,foot]=frames;
+    const beam=frames.at(-1);
+    assert.ok(frames.every(l=>!l.gridCounters&&!l.gridCut));
+    assert.ok(frames.filter(l=>l.mask==='rect').length>=12);
+    assert.ok(right(west)+15<left(shaft)&&right(shaft)+15<left(east));
+    assert.ok(bottom(shaft)>bottom(west)+70&&top(shaft)<top(bridge));
+    assert.ok(left(band)<left(day)&&right(day)<right(band));
+    for(const pane of [upper,lower]){
+      assert.ok(left(day)<left(pane)&&right(day)>right(pane));
+      assert.ok(top(day)<top(pane)&&bottom(day)>bottom(pane));
+      assert.ok(pane.artBorder>0);
+      if(pane.asset===day.asset)assert.ok(pane.travelShade>0);
+    }
+    assert.ok(bottom(upper)+35<top(lower));
+    assert.ok(bottom(lower)<top(center)&&bottom(center)>top(beam));
+    assert.ok(beam.w/3>450&&bottom(foot)>bottom(beam)+75);
+    if(count===11){
+      assert.notEqual(shaft.asset,bridge.asset);
+      assert.notEqual(upper.asset,day.asset);
+      assert.equal(upper.asset,lower.asset);
+      assert.equal(bridge.asset,beam.asset);
+    }
   }
+  assert.notEqual(panels(0,11)[5].w,panels(1,11)[5].w);
 });

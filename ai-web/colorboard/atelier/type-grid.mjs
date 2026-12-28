@@ -9,7 +9,7 @@ export const cleanWord=value=>Array.from(value.replace(/\s/g,'')).slice(0,4).joi
 
 // The first number assigns a print to a shared exposure. Broad windows
 // cross the nine-panel seams; smaller offsets only interrupt their edges.
-// [exposure, x, y, width, height, optional paper opacity, optional keyline]
+// [exposure, x, y, width, height, opacity, keyline, horizontal shear, backing slot]
 const positive=[
   [0,148,49,211,503,88],
   [0,62,133,359,260],
@@ -22,18 +22,46 @@ const positive=[
   [3,72,671,242,353],
   [7,226,630,147,123],
 ];
-// Keep the center stem visible inside 巾. The gaps under the bridge and
-// between the two feet of 光 must stay open even on a shuffled sheet.
-function horo(){
+// The train window supplies the long vertical. A single street
+// panorama crosses both halves, with two inset views in 日.
+function horo(seed){
+  // On alternate shuffles, group the upper and lower streets into
+  // different exposures and shift the tall print toward the center.
+  if(seed%2)return [
+    [8,396,726,304,93],
+    [8,396,806,76,231],
+    [8,632,794,68,193],
+    [10,493,600,119,551,100,3],
+    [1,750,597,345,251],
+    [1,719,677,418,96,100,3],
+    [9,805,630,232,55,98,3,0,1],
+    [9,805,764,232,49,98,3,0,1],
+    [8,878,832,94,149],
+    [8,731,859,106,76,100,0,.32],
+    [8,1002,844,128,81,100,0,-.3],
+    [8,668,1008,203,143,100,0,-.45],
+    [8,913,1031,112,99],
+    [8,1004,1078,162,52],
+    [8,1104,1050,62,46],
+    [8,685,944,467,101,100,3]
+  ];
   return [
-    {slot:8,points:rect(489,632,90,511),opacity:89},
-    {slot:8,polygon:true,points:[[397,706],[655,706],[655,992],[603,992],[603,801],[464,801],[464,1043],[397,1043]]},
-    {slot:10,polygon:true,points:[[1021,802],[1140,802],[1140,836],[1073,890],[979,890]]},
-    {slot:1,polygon:true,points:[[683,805],[787,805],[823,878],[850,878],[850,759],[955,759],[955,903],[1145,903],[1145,1041],[665,1041],[665,903],[750,903]]},
-    {slot:1,polygon:true,points:[[758,1000],[906,1000],[793,1149],[623,1149]],border:2},
-    {slot:1,polygon:true,points:[[935,1017],[1050,1017],[1050,1082],[1110,1082],[1110,1034],[1167,1034],[1167,1131],[935,1131]]},
-    // The top of 光 tucks under the lower edge of 日, clear of both windows.
-    {slot:9,polygon:true,points:[[704,600],[1068,600],[1068,649],[1103,649],[1103,785],[704,785]],counters:true,border:2}
+    [1,423,701,282,147],
+    [1,398,778,93,279,100,2],
+    [1,639,759,105,206,100,3],
+    [10,513,609,105,542,100,3],
+    [8,793,596,266,222],
+    [8,757,661,363,106,100,3],
+    [9,818,626,208,64,100,2,0,8],
+    [9,818,728,208,69,100,2,0,8],
+    [1,885,814,92,133],
+    [1,771,844,88,55,100,0,.18],
+    [1,1001,835,122,61,100,0,-.22],
+    [1,707,991,180,162,100,0,-.35],
+    [1,932,990,107,143],
+    [1,1020,1073,140,60],
+    [1,1107,1058,53,43],
+    [1,677,915,468,127,100,3]
   ];
 }
 
@@ -93,12 +121,12 @@ function printCuts(n){
   return cuts;
 }
 
-function layout(word,space){
+function layout(word,space,seed=0){
   if(word==='札幌'){
-    const prints=(space?negative:positive).map(([slot,x,y,w,h,opacity=100,border=0])=>({
-      slot,points:rect(x,y,w,h),opacity,border
+    const windows=space?negative:positive.concat(horo(seed));
+    return windows.map(([slot,x,y,w,h,opacity=100,border=0,offset=0,under],i)=>({
+      slot,points:rect(x,y,w,h),offset,opacity,border,under,linked:!space&&i>=positive.length
     }));
-    return space?prints:prints.concat(horo().map(print=>({...print,linked:true})));
   }
   const n=Array.from(word).length;
   const extras=n===2?corners:n===3?[rect(668,660,435,315)]:[];
@@ -153,13 +181,13 @@ export function gridLayers(sources,plan){
   }
   const space=mode==='space',handmade=word==='札幌';
   const builtIn=!sources.length&&!seed;
-  const picks=space?[7,4,6,3,2,5,9,10,8,11,1]:[0,1,6,3,9,5,7,2,10,4,11];
+  const picks=space?[7,4,6,3,2,5,9,10,8,11,1]:[0,1,6,3,9,5,7,2,10,4,handmade?8:11];
   const order=builtIn?[...picks.map(i=>photos[i]),...photos.filter((_,i)=>!picks.includes(i))]:photos.slice();
   if(seed)for(let i=order.length-1;i>0;i--){
     const k=Math.floor(random()*(i+1));
     [order[i],order[k]]=[order[k],order[i]];
   }
-  const prints=layout(word,space);
+  const prints=layout(word,space,seed);
   order.length=Math.min(order.length,Math.max(1,Math.round(plan.count||gridDefaults.count)),prints.length);
   const slots=assignPhotos(prints,order.length);
   const variation=seed?random()-.5:0;
@@ -170,16 +198,21 @@ export function gridLayers(sources,plan){
     const focusX=builtIn&&handmade&&i===0 ? (space ? .28 : .55) : focus();
     return {source,left,top,width,height,focusX,focusY:focus()};
   });
-  prints.forEach(({points,cut=false,opacity=100,border=0,polygon,counters,linked},j)=>{
+  const backing=new Map(prints.map((p,i)=>[p.slot,slots[i]]));
+  prints.forEach(({points,cut=false,opacity=100,border=0,linked,offset,under},j)=>{
     const {source,left,top,width,height,focusX,focusY}=crops[slots[j]];
     const [x,y,w,h]=bounds(points);
-    // Move the seven prints of 幌 together so narrow channels stay clear.
+    // Keep seams aligned when changing photographs.
     const drift=variation*(linked?12:Math.min(18,w*.12,h*.12));
     const phase=linked?1:j;
     layers.push(image(source,x+drift*Math.sin(phase*3),y+drift*Math.cos(phase*5),w,h,{
-      mask:polygon?'polygon':'rect',opacity,artBorder:border,
-      ...(polygon?{points:points.map(([px,py])=>[(px-x)/w,(py-y)/h])}:{}),
-      ...(counters?{gridCounters:true}:{}),
+      opacity,artBorder:border,
+      // When the two scenes share one upload, separate the insets by
+      // tone without changing their registration or drawing white bars.
+      ...(under!==undefined&&backing.get(under)===slots[j]?{travelShade:28,tone:'warm'}:{}),
+      ...(offset?{mask:'polygon',points:offset>0
+        ? [[0,0],[1-offset,0],[1,1],[offset,1]]
+        : [[-offset,0],[1,0],[1+offset,1],[0,1]]}:{}),
       gridCut:cut,gridFrame:[(x-left)/width,(y-top)/height,w/width,h/height],
       focusX,focusY
     }));
