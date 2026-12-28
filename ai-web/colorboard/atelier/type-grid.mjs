@@ -59,28 +59,60 @@ function horo(seed){
   ];
 }
 
-const negative=[
-  [4,90,44,192,145],
-  [6,302,96,139,101],
-  [0,34,216,248,237],
-  [0,99,358,183,177,100,3],
-  [0,302,216,139,306],
-  [0,465,67,241,331],
-  [0,486,234,273,197,100,3],
-  [5,465,452,204,123],
-  [2,829,92,294,285],
-  [3,64,650,269,377],
-  [3,211,857,150,198,100,3],
-  [8,392,631,146,491],
-  [7,559,593,178,150],
-  [7,559,762,138,321],
-  [9,763,636,304,138],
-  [10,825,795,335,106],
-  [1,723,814,83,241],
-  [1,716,923,229,241],
-  [1,965,923,160,198],
-  [1,660,995,189,124,100,3]
-];
+// Each gap is the exposed background between editable photographs.
+// Move the small framed prints on remix while keeping shared crop registration.
+function negative(seed){
+  const alternate=seed%2;
+  const print=(slot,x,y,w,h,border=0,extra)=>({slot,points:rect(x,y,w,h),border,extra,linked:true});
+  const piece=(slot,points)=>({slot,points,polygon:true,linked:true});
+  return [
+    // 札 · a connected cross and two diagonal channels cut through one street.
+    print(0,66,68,163,125),
+    print(0,258,61,174,132),
+    piece(0,[[34,221],[229,221],[229,236],[76,411],[34,411]]),
+    piece(0,[[79,444],[229,272],[229,525],[79,525]]),
+    piece(0,[[258,221],[432,221],[432,390],[399,390],[258,258]]),
+    piece(0,[[258,290],[389,417],[432,417],[432,533],[258,533]]),
+    print(0,464,54,219,378),
+    print(0,476,195,173,182,3),
+    // The overlapping building frames turn the vertical gap into a hook.
+    print(5,395,462,358,91),
+    print(5,711,357,69,158,3),
+    print(4,alternate?66:42,43,159,122,3),
+    print(6,alternate?258:299,87,133,106,3),
+    print(2,822,64,305,316),
+    print(2,alternate?787:952,alternate?197:172,198,165,3,13),
+    print(0,34,257,104,75,3),
+    print(0,alternate?464:556,31,127,131,3,11),
+    print(5,332,493,148,60,3,15),
+    // 巾 · extend the central channel below the two shorter side gaps.
+    print(3,64,651,323,362),
+    print(3,alternate?48:180,860,207,189,3,12),
+    print(3,336,615,185,94),
+    print(1,553,615,213,94),
+    print(1,416,739,105,402),
+    print(1,553,740,99,382),
+    print(1,682,633,84,415),
+    print(1,640,1010,104,106),
+    // 晃 · the tram spans both openings and the splayed lower channels.
+    print(9,756,592,337,32),
+    print(10,793,646,275,66),
+    print(10,793,737,275,87),
+    print(7,1093,603,64,221),
+    piece(10,[[742,851],[801,851],[858,949],[742,949]]),
+    piece(10,[[839,851],[906,851],[906,950],[890,950]]),
+    piece(10,[[932,851],[1045,851],[979,950],[932,950]]),
+    piece(10,[[1080,851],[1154,851],[1154,950],[1014,950]]),
+    piece(10,[[693,977],[875,977],[752,1149],[693,1149]]),
+    piece(10,[[914,977],[957,977],[957,1160],[790,1160]]),
+    print(10,988,977,127,117),
+    piece(10,[[1142,1043],[1168,1043],[1168,1160],[913,1160],[913,1123],[1142,1123]]),
+    print(8,alternate?565:601,alternate?1036:995,166,113,3),
+    print(9,alternate?777:997,579,146,45,3),
+    print(1,416,alternate?904:821,105,193,3,14)
+  ];
+}
+
 const rect=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
 const corners=[rect(844,86,280,277),rect(71,638,265,385)];
 
@@ -117,9 +149,10 @@ function printCuts(n){
 
 function layout(word,space,seed=0){
   if(word==='札幌'){
-    const windows=space?negative:positive.concat(horo(seed));
+    if(space)return negative(seed);
+    const windows=positive.concat(horo(seed));
     return windows.map(([slot,x,y,w,h,opacity=100,border=0],i)=>({
-      slot,points:rect(x,y,w,h),opacity,border,linked:!space&&i>=positive.length
+      slot,points:rect(x,y,w,h),opacity,border,linked:i>=positive.length
     }));
   }
   const n=Array.from(word).length;
@@ -153,6 +186,12 @@ function assignPhotos(prints,count){
     return distances.indexOf(Math.min(...distances));
   });
   for(let next=total;next<count;next++){
+    // Reuse inset frames for extra uploads before splitting the central scenery.
+    const inset=prints.findIndex(p=>p.extra===next);
+    if(inset>=0){
+      slots[inset]=next;
+      continue;
+    }
     const counts=Array(next).fill(0);
     for(const i of slots)counts[i]++;
     const split=counts.indexOf(Math.max(...counts));
@@ -189,10 +228,10 @@ export function gridLayers(sources,plan){
   const crops=order.map((source,i)=>{
     const points=prints.flatMap((p,j)=>slots[j]===i?p.points:[]);
     const [left,top,width,height]=bounds(points);
-    const focusX=builtIn&&handmade&&i===0 ? (space ? .28 : .55) : focus();
+    const focusX=builtIn&&handmade&&i===0 ? (space ? .055 : .55) : focus();
     return {source,left,top,width,height,focusX,focusY:focus()};
   });
-  prints.forEach(({points,cut=false,opacity=100,border=0,linked},j)=>{
+  prints.forEach(({points,cut=false,opacity=100,border=0,linked,polygon},j)=>{
     const {source,left,top,width,height,focusX,focusY}=crops[slots[j]];
     const [x,y,w,h]=bounds(points);
     // Keep seams aligned when changing photographs.
@@ -200,6 +239,7 @@ export function gridLayers(sources,plan){
     const phase=linked?1:j;
     layers.push(image(source,x+drift*Math.sin(phase*3),y+drift*Math.cos(phase*5),w,h,{
       opacity,artBorder:border,
+      ...(polygon?{mask:'polygon',points:points.map(([px,py])=>[(px-x)/w,(py-y)/h])}:{}),
       gridCut:cut,gridFrame:[(x-left)/width,(y-top)/height,w/width,h/height],
       focusX,focusY
     }));

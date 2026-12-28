@@ -66,7 +66,7 @@ test('both Sapporo layouts keep broad photos and only a few fine inset edges',()
     assert.equal(new Set(photos.map(l=>l.asset)).size,11);
     assert.ok(photos.filter(l=>l.w*l.h>=750*600).length>=3);
     assert.ok(photos.every(l=>!l.gridCut&&l.artBorder<=3));
-    assert.ok(photos.every(l=>l.mask==='rect'&&!l.gridCounters));
+    if(mode==='photo')assert.ok(photos.every(l=>l.mask==='rect'&&!l.gridCounters));
     assert.ok(photos.filter(l=>l.artBorder).length<photos.length/2);
   }
 });
@@ -107,4 +107,41 @@ test('幌 keeps a single upright street and staggered horizontal gaps on remix',
     }
   }
   assert.notEqual(frames(0,11)[4].w,frames(1,11)[4].w);
+});
+test('札幌 negative space is exposed paper between registered photos, even after remix',()=>{
+  const sources=Array.from({length:16},(_,i)=>({id:'source-'+i,name:'scene'}));
+  // Test the visible channels, including the diagonal cuts, in sheet coordinates.
+  function covers(layer,x,y){
+    const u=(3*x-layer.x)/layer.w+.5,v=(3*y-layer.y*1.5)/layer.h+.5;
+    if(u<0||v<0||u>1||v>1)return false;
+    if(layer.mask==='rect')return true;
+    let inside=false;
+    const poly=layer.points;
+    for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+      const [a,b]=poly[i],[c,d]=poly[j];
+      if((b>v)!==(d>v)&&u<a+(v-b)*(c-a)/(d-b))inside=!inside;
+    }
+    return inside;
+  }
+  for(const seed of [0,1,2,7,13])for(const count of [1,3,11,12,16]){
+    const layers=gridLayers(sources,{...gridDefaults,mode:'space',background:'blur',seed,count});
+    const photos=layers.filter(l=>l.gridFrame);
+    assert.equal(new Set(photos.map(l=>l.asset)).size,count);
+    assert.ok(photos.every(l=>!l.gridCut&&!l.gridCounters&&['rect','polygon'].includes(l.mask)));
+    for(const l of photos.filter(l=>l.mask==='polygon')){
+      assert.ok(l.points.flat().every(v=>v>=0&&v<=1));
+      if(count===16)assert.ok(photos.filter(p=>p.asset===l.asset).length>1);
+    }
+    for(const [x,y] of [[243,119],[243,443],[130,206],[156,341],[326,338],[448,319],[580,447],
+      [400,828],[536,672],[536,998],[479,724],[667,897],[780,701],[954,725],[1029,838],
+      [920,896],[810,963],[826,1072],[972,1024],[1074,1109]]){
+      assert.ok(!photos.some(l=>covers(l,x,y)),`closed gap at ${x},${y}`);
+    }
+    for(const [x,y] of [[102,300],[202,415],[307,414],[407,275],[560,290],[585,506],
+      [347,788],[466,865],[600,912],[717,779],[902,686],[936,787],[1100,910],[1020,1048]]){
+      assert.ok(photos.some(l=>covers(l,x,y)),`missing print at ${x},${y}`);
+    }
+    assert.ok(photos.filter(l=>covers(l,540,264)).length>=2);
+    assert.ok(photos.filter(l=>covers(l,160,965)||covers(l,252,965)).length>=2);
+  }
 });
