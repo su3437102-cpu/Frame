@@ -77,20 +77,29 @@ test('幌 keeps a single upright street and staggered horizontal gaps on remix',
   const top=l=>l.y/2-l.h/6,bottom=l=>l.y/2+l.h/6;
   for(const count of [1,3,8,11,12,16])for(let seed=0;seed<25;seed++){
     const parts=frames(seed,count);
-    const [bridge,west,east,stem,first,middle,last,a,sign,b,tram,foot,tip]=parts;
+    const [stem,bridge,west,east,first,middle,last,inset,sign,tram,foot,tip,a,b]=parts;
     assert.ok(parts.every(l=>l.mask==='rect'&&!l.gridCounters&&!l.gridCut));
     assert.ok([west,east,stem].every(l=>l.asset===bridge.asset));
     assert.ok(top(stem)<top(bridge)-60&&bottom(stem)>Math.max(bottom(west),bottom(east))+85);
-    assert.ok(bottom(bridge)>Math.max(top(west),top(east)));
-    assert.ok(right(west)+12<left(stem)&&right(stem)+12<left(east));
+    assert.ok(bottom(bridge)>Math.max(top(west),top(east))+30);
+    assert.ok(right(west)+8<left(stem)&&right(stem)+8<left(east));
     assert.ok([first,middle,last].every(l=>l.w>4*l.h&&l.asset===first.asset));
     // Additional uploads take the two low windows, then the panorama.
     assert.equal(first.asset===tram.asset,count<14);
     assert.ok(Math.abs(left(first)-left(middle))>40&&Math.abs(left(last)-left(middle))>35);
     assert.ok(bottom(first)+12<top(middle)&&bottom(middle)+12<top(last));
+    // One registered print bridges just part of the two horizontal gaps.
+    assert.equal(inset.asset,first.asset);
+    assert.ok(top(inset)<bottom(first)-20&&bottom(inset)>top(last)+15);
+    assert.ok(inset.w<middle.w/2&&left(inset)<right(middle)&&right(inset)>left(middle));
+    assert.ok([inset,west,east,a,b].every(l=>l.artBorder===3));
+    assert.ok(left(a)<right(east)-25&&top(a)<bottom(east)-25);
     assert.ok(right(a)<left(sign)&&right(sign)<left(b)&&bottom(sign)>top(tram));
     assert.ok(tram.w>3*tram.h&&tram.h>=330);
-    assert.ok(bottom(tram)+12<Math.min(top(foot),top(tip)));
+    for(const corner of [foot,tip]){
+      const overlap=bottom(tram)-top(corner);
+      assert.ok(overlap>10&&overlap<tram.h/6);
+    }
     assert.ok(right(foot)+50<left(tip)&&foot.w>foot.h&&tip.w>tip.h);
     if(count===11){
       assert.equal(new Set(parts.map(l=>l.asset)).size,4);
