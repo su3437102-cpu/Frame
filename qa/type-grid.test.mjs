@@ -66,38 +66,34 @@ test('both Sapporo layouts keep broad photos and only a few fine inset edges',()
     assert.equal(new Set(photos.map(l=>l.asset)).size,11);
     assert.ok(photos.filter(l=>l.w*l.h>=750*600).length>=3);
     assert.ok(photos.every(l=>!l.gridCut&&l.artBorder<=3));
-    assert.ok(photos.filter(l=>mode==='space'||l.y<1180||l.x<1100).every(l=>l.mask==='rect'&&!l.gridCounters));
+    assert.ok(photos.every(l=>l.mask==='rect'&&!l.gridCounters));
     assert.ok(photos.filter(l=>l.artBorder).length<photos.length/2);
   }
 });
-test('幌 keeps gaps around the rail, inset street views and separated feet across photo counts',()=>{
-  const panels=(seed,count)=>gridLayers([],{...gridDefaults,seed,count}).filter(l=>l.gridFrame).slice(10);
+test('幌 uses overlapping prints and a continuous panorama like 札, including on remix',()=>{
+  const frames=(seed,count)=>gridLayers([],{...gridDefaults,seed,count}).filter(l=>l.gridFrame).slice(10);
   const left=l=>(l.x-l.w/2)/3,right=l=>(l.x+l.w/2)/3;
   const top=l=>l.y/2-l.h/6,bottom=l=>l.y/2+l.h/6;
+  const overlap=(a,b)=>Math.max(0,Math.min(right(a),right(b))-Math.max(left(a),left(b)))*
+    Math.max(0,Math.min(bottom(a),bottom(b))-Math.max(top(a),top(b)));
   for(const count of [1,3,8,11,12])for(let seed=0;seed<25;seed++){
-    const frames=panels(seed,count);
-    const [bridge,west,east,shaft,day,band,upper,lower,center,,,foot]=frames;
-    const beam=frames.at(-1);
-    assert.ok(frames.every(l=>!l.gridCounters&&!l.gridCut));
-    assert.ok(frames.filter(l=>l.mask==='rect').length>=12);
-    assert.ok(right(west)+15<left(shaft)&&right(shaft)+15<left(east));
-    assert.ok(bottom(shaft)>bottom(west)+70&&top(shaft)<top(bridge));
-    assert.ok(left(band)<left(day)&&right(day)<right(band));
-    for(const pane of [upper,lower]){
-      assert.ok(left(day)<left(pane)&&right(day)>right(pane));
-      assert.ok(top(day)<top(pane)&&bottom(day)>bottom(pane));
-      assert.ok(pane.artBorder>0);
-      if(pane.asset===day.asset)assert.ok(pane.travelShade>0);
-    }
-    assert.ok(bottom(upper)+35<top(lower));
-    assert.ok(bottom(lower)<top(center)&&bottom(center)>top(beam));
-    assert.ok(beam.w/3>450&&bottom(foot)>bottom(beam)+75);
+    const parts=frames(seed,count);
+    assert.equal(parts.length,10);
+    assert.ok(parts.every(l=>l.mask==='rect'&&!l.gridCounters&&!l.gridCut&&Math.min(l.w,l.h)>270));
+    assert.ok(parts.every(l=>parts.some(r=>l!==r&&overlap(l,r)>3500)));
+    const [column,alley,edge,window,street,inset,sign,tram,west,east]=parts;
+    assert.ok(top(column)<top(alley)-60&&bottom(column)>bottom(window)+60);
+    assert.ok(left(edge)<left(alley)&&bottom(edge)>bottom(alley));
+    assert.ok(overlap(window,alley)>20000&&overlap(west,window)>1500);
+    assert.ok(overlap(street,inset)>20000&&overlap(street,sign)>4500);
+    assert.ok(tram.w>=1050&&tram.h>=600);
+    assert.ok(right(west)+75<left(east)&&bottom(west)>bottom(tram)+45&&bottom(east)>bottom(tram)+40);
     if(count===11){
-      assert.notEqual(shaft.asset,bridge.asset);
-      assert.notEqual(upper.asset,day.asset);
-      assert.equal(upper.asset,lower.asset);
-      assert.equal(bridge.asset,beam.asset);
+      assert.equal(new Set(parts.map(l=>l.asset)).size,4);
+      assert.equal(street.asset,inset.asset);
+      assert.ok([west,east,sign].every(l=>l.asset===tram.asset));
+      assert.notEqual(alley.asset,window.asset);
     }
   }
-  assert.notEqual(panels(0,11)[5].w,panels(1,11)[5].w);
+  assert.notEqual(frames(0,11)[7].w,frames(1,11)[7].w);
 });

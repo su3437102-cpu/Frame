@@ -9,7 +9,7 @@ export const cleanWord=value=>Array.from(value.replace(/\s/g,'')).slice(0,4).joi
 
 // The first number assigns a print to a shared exposure. Broad windows
 // cross the nine-panel seams; smaller offsets only interrupt their edges.
-// [exposure, x, y, width, height, opacity, keyline, horizontal shear, backing slot]
+// [exposure, x, y, width, height, opacity, keyline]
 const positive=[
   [0,148,49,211,503,88],
   [0,62,133,359,260],
@@ -22,46 +22,32 @@ const positive=[
   [3,72,671,242,353],
   [7,226,630,147,123],
 ];
-// The train window supplies the long vertical. A single street
-// panorama crosses both halves, with two inset views in 日.
+// Keep each scene on a shared crop. Overlapping windows break the
+// outside edges, with just a few interior seams as in 札.
 function horo(seed){
-  // On alternate shuffles, group the upper and lower streets into
-  // different exposures and shift the tall print toward the center.
   if(seed%2)return [
-    [8,396,726,304,93],
-    [8,396,806,76,231],
-    [8,632,794,68,193],
-    [10,493,600,119,551,100,3],
-    [1,750,597,345,251],
-    [1,719,677,418,96,100,3],
-    [9,805,630,232,55,98,3,0,1],
-    [9,805,764,232,49,98,3,0,1],
-    [8,878,832,94,149],
-    [8,731,859,106,76,100,0,.32],
-    [8,1002,844,128,81,100,0,-.3],
-    [8,668,1008,203,143,100,0,-.45],
-    [8,913,1031,112,99],
-    [8,1004,1078,162,52],
-    [8,1104,1050,62,46],
-    [8,685,944,467,101,100,3]
+    [8,489,626,146,519,86],
+    [8,408,690,293,274],
+    [8,397,830,116,210,100,3],
+    [10,537,736,139,304,100,3],
+    [9,805,597,288,224,93],
+    [9,738,666,301,133,100,3],
+    [1,854,778,194,174],
+    [1,726,850,408,215],
+    [1,642,939,227,184,100,3],
+    [1,958,926,151,217,100,3]
   ];
   return [
-    [1,423,701,282,147],
-    [1,398,778,93,279,100,2],
-    [1,639,759,105,206,100,3],
-    [10,513,609,105,542,100,3],
-    [8,793,596,266,222],
-    [8,757,661,363,106,100,3],
-    [9,818,626,208,64,100,2,0,8],
-    [9,818,728,208,69,100,2,0,8],
-    [1,885,814,92,133],
-    [1,771,844,88,55,100,0,.18],
-    [1,1001,835,122,61,100,0,-.22],
-    [1,707,991,180,162,100,0,-.35],
-    [1,932,990,107,143],
-    [1,1020,1073,140,60],
-    [1,1107,1058,53,43],
-    [1,677,915,468,127,100,3]
+    [8,478,611,145,504,86],
+    [8,407,703,295,245],
+    [8,398,848,93,171,100,3],
+    [10,511,761,165,282,100,3],
+    [9,777,601,276,213,94],
+    [9,749,683,355,116,100,3],
+    [1,827,777,185,187],
+    [1,724,850,362,228],
+    [1,645,962,191,180,100,3],
+    [1,955,950,199,174,100,3]
   ];
 }
 
@@ -124,8 +110,8 @@ function printCuts(n){
 function layout(word,space,seed=0){
   if(word==='札幌'){
     const windows=space?negative:positive.concat(horo(seed));
-    return windows.map(([slot,x,y,w,h,opacity=100,border=0,offset=0,under],i)=>({
-      slot,points:rect(x,y,w,h),offset,opacity,border,under,linked:!space&&i>=positive.length
+    return windows.map(([slot,x,y,w,h,opacity=100,border=0],i)=>({
+      slot,points:rect(x,y,w,h),opacity,border,linked:!space&&i>=positive.length
     }));
   }
   const n=Array.from(word).length;
@@ -198,8 +184,7 @@ export function gridLayers(sources,plan){
     const focusX=builtIn&&handmade&&i===0 ? (space ? .28 : .55) : focus();
     return {source,left,top,width,height,focusX,focusY:focus()};
   });
-  const backing=new Map(prints.map((p,i)=>[p.slot,slots[i]]));
-  prints.forEach(({points,cut=false,opacity=100,border=0,linked,offset,under},j)=>{
+  prints.forEach(({points,cut=false,opacity=100,border=0,linked},j)=>{
     const {source,left,top,width,height,focusX,focusY}=crops[slots[j]];
     const [x,y,w,h]=bounds(points);
     // Keep seams aligned when changing photographs.
@@ -207,12 +192,6 @@ export function gridLayers(sources,plan){
     const phase=linked?1:j;
     layers.push(image(source,x+drift*Math.sin(phase*3),y+drift*Math.cos(phase*5),w,h,{
       opacity,artBorder:border,
-      // When the two scenes share one upload, separate the insets by
-      // tone without changing their registration or drawing white bars.
-      ...(under!==undefined&&backing.get(under)===slots[j]?{travelShade:28,tone:'warm'}:{}),
-      ...(offset?{mask:'polygon',points:offset>0
-        ? [[0,0],[1-offset,0],[1,1],[offset,1]]
-        : [[-offset,0],[1,0],[1+offset,1],[0,1]]}:{}),
       gridCut:cut,gridFrame:[(x-left)/width,(y-top)/height,w/width,h/height],
       focusX,focusY
     }));
