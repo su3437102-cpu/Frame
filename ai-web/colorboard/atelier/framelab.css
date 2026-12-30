@@ -608,7 +608,7 @@
   .atelier #layer-controls .color-row {min-height:38px}
 }
 
-.atelier #glyph-studio:not([hidden]) {display:grid;gap:14px;min-width:0}
+.atelier #glyph-studio:not([hidden]),#essay-controls:not([hidden]),#glyph-controls:not([hidden]) {display:grid;gap:14px;min-width:0}
 #grid-next {margin-left:auto;min-width:76px}
 #grid-count,#glyph-studio p {color:var(--muted);font-size:12px;line-height:1.6;margin:0}
 #glyph-studio p a {color:var(--accent-ink);white-space:nowrap}
@@ -623,12 +623,24 @@
 .grid-picks button[aria-pressed=true],.grid-choices button[aria-pressed=true] {color:var(--accent-ink);background:var(--soft);border-color:currentColor}
 #glyph-studio .grid-quantity {display:grid;grid-template-columns:auto minmax(0,1fr) 42px;align-items:center;gap:12px}
 #glyph-studio .grid-quantity[hidden] {display:none}
-#grid-quantity {width:100%;margin:0;accent-color:var(--accent-ink);cursor:pointer}
-#grid-used {text-align:right;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+#essay-density,#grid-quantity {width:100%;margin:0;accent-color:var(--accent-ink);cursor:pointer}
+#essay-level,#grid-used {text-align:right;color:var(--accent-ink);font-variant-numeric:tabular-nums}
 #grid-thumbs img.unused {opacity:.38}
 #grid-thumbs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 #grid-thumbs img {width:100%;max-height:52px;aspect-ratio:1;object-fit:cover;border-radius:3px}
 [data-open-template=glyph] .template-covers img {aspect-ratio:1}
 .atelier .region-guides.grid-proof {display:none}
+.essay-choices {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.essay-choices button {padding:6px 5px;font-size:12px}
+.essay-choices img {max-height:120px}
+.essay-notes {display:flex;align-items:center;gap:6px;cursor:pointer}
+.essay-notes input {margin:0;accent-color:var(--accent-ink)}
+.atelier .region-guides.essay-proof .region-guide {border:0;padding:0}
+.atelier .region-guides.essay-proof span {display:none}
+.atelier .region-guides.essay-proof {
+  --seam:linear-gradient(to right,transparent 32.6%,var(--canvas) 32.6% 34%,transparent 34% 66%,var(--canvas) 66% 67.4%,transparent 67.4%);
+  background:var(--seam);
+}
+.atelier .region-guides.essay-proof::after {content:'';position:absolute;inset:0;background:var(--seam);transform:rotate(90deg)}
 @container(max-width:310px){.atelier #template-filters {grid-template-columns:repeat(3,1fr)}}
 @media(pointer:coarse){#glyph-studio button {min-height:44px}}

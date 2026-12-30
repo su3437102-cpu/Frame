@@ -1,3 +1,4 @@
+import {essayLayers,essayDefaults,essayLimit} from './photo-essay.mjs';
 import {destinations,gridCity} from './hokkaido.mjs';
 import {gridDesign,gridStock,gridDefaults,cleanWord,gridCapacity,gridLayers,prepareGridFont} from './type-grid.mjs';
 import {travelDesign,travelDefaults,travelLayers,tripPosition,nextTrip,styles,places} from './travel.mjs';
@@ -301,7 +302,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function resetExample() {
-    if(gridPlan())return edit(()=>buildGrid({...gridDefaults},true));
+    if(gridPlan())return edit(()=>buildGrid({...gridPlan(),seed:0},true));
     if(tripPlan())return changeTrip({photo:'ridge-town',focusX:50,focusY:50},true);
     if(activeArt()){
       const opts=activeArt();
@@ -741,7 +742,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function syncRegionSelection() {
-    $('region-guides').classList.toggle('grid-proof',state.style==='glyph'&&activeTab==='compose');
+    const proof=state.style==='glyph'&&activeTab==='compose';
+    const essay=gridPlan()?.mode==='essay';
+    $('region-guides').classList.toggle('grid-proof',proof&&!essay);
+    $('region-guides').classList.toggle('essay-proof',proof&&essay&&state.regionCount===9);
     for (const button of $('region-map').querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(Number(button.dataset.region) === selectedRegion));
     }
@@ -804,7 +808,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const [w, h] = Renderer.dimensions(state);
     if (!currentLayer()) selectedId = null;
     const soloTitle = state.style === smartDesign.id && (state.journalPlan?.theme || state.journalPlan?.rule === 'dish-sketch');
-    $('work-title').textContent = gridPlan() ? '字形九宫 · '+gridPlan().word : tripPlan() ? '日本旅行 · '+tripPlan().latin : soloTitle ? '单主体' : activeArt() ? '艺术拼贴 · '+(state.artPlan.poster?'网格海报':isClassic(state.artPlan)?design.title:'几何重组') : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
+    $('work-title').textContent = gridPlan() ? (gridPlan().mode==='essay'?'九宫拼贴 · 影像手记':'字形九宫 · '+gridPlan().word) : tripPlan() ? '日本旅行 · '+tripPlan().latin : soloTitle ? '单主体' : activeArt() ? '艺术拼贴 · '+(state.artPlan.poster?'网格海报':isClassic(state.artPlan)?design.title:'几何重组') : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
     $('work-subtitle').textContent = state.example ? (design.group ? '可编辑模板' : '工作室示例') : w + ' × ' + h + ' px';
     $('style-note').textContent = design.action;
     $('variation').value = state.variation;
@@ -981,7 +985,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       state.example = false;
       if(((append&&activeTab==='compose'&&!glyph.hidden)||(!append&&gridPlan()))&&materials.every(a=>a.kind==='source')){
         state.uploads=append?combined:ids;
-        buildGrid(gridPlan()||gridDefaults,false);
+        buildGrid(gridPlan()||essayDefaults,false);
         return;
       }
       if(((append&&activeTab==='compose'&&!trip.hidden)||(!append&&tripPlan()))&&materials.every(a=>a.kind==='source')){
@@ -1124,6 +1128,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function updateLayer(layer, key, value) {
     layer[key] = value;
     if(key==='text' && gridPlan() && layer.gridCaption)gridPlan().caption=value;
+    if(key==='text'&&gridPlan()?.mode==='essay'&&layer.essayNote){
+      const plan=gridPlan();
+      plan.copy={...plan.copy,[layer.essayNote]:value};
+    }
     if (key==='text' && tripPlan() && layer.travelRole) {
       const role=layer.travelRole;
       if(role==='caption')tripPlan().customCaption=true;
@@ -2484,7 +2492,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   const gridPlan=()=>state.style==='glyph'?state.gridPlan:null;
   function buildGrid(plan,example=false){
     const sources=example?[]:artSources();
-    const layers=gridLayers(sources,plan);
+    const layers=plan.mode==='essay'?essayLayers(sources.length?sources:gridStock,plan,!sources.length):gridLayers(sources,plan);
     if(gridPlan())layers.push(...state.layers.filter(l=>!l.gridPart));
     state={...state,style:'glyph',aspect:'square',regionCount:9,bg:'#ffffff',flat:true,example:!sources.length,
       gridPlan:{...plan},layers,travelPlan:null,journal:null,journalPlan:null,montage:null,artPlan:null};
@@ -2494,7 +2502,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function changeGrid(patch){
     if(!ready||saving)return;
     edit(()=>{
-      const prev=gridPlan(),plan={...(prev||gridDefaults),...patch};
+      const prev=gridPlan();
+      const switching=prev&&patch.mode&&((prev.mode==='essay')!==(patch.mode==='essay'));
+      const plan={...(switching?{}:prev||essayDefaults),...patch};
       if(prev && !('word' in patch) && ('background' in patch || 'caption' in patch)){
         const role='background' in patch?'gridBackdrop':'gridCaption';
         const replacements=gridLayers(state.example?[]:artSources(),plan).filter(l=>l[role]);
@@ -2517,8 +2527,22 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
   function syncGrid(){
     if(glyph.hidden)return;
-    const p=gridPlan()||gridDefaults;
+    const p=gridPlan()||essayDefaults;
+    const essay=p.mode==='essay';
+    $('essay-controls').hidden=!essay;
+    $('glyph-controls').hidden=essay;
+    for(const b of glyph.querySelectorAll('[data-grid-style]'))b.setAttribute('aria-pressed',String((b.dataset.gridStyle==='essay')===essay));
+    $('grid-help').textContent=essay?'分隔线仅供预览。可移动照片、编辑文字，在九宫格编辑中按编号导出。':'可在画布上移动照片，在九宫格编辑中按编号导出。';
     $('grid-next').textContent=gridPlan()?'换一版':'套用模板';
+    if(essay){
+      $('essay-density').value=p.density;
+      $('essay-level').value=p.density+'%';
+      $('essay-notes').checked=p.notes;
+      for(const b of glyph.querySelectorAll('[data-density]'))b.setAttribute('aria-pressed',String(Number(b.dataset.density)===p.density));
+    }else syncGridType(p);
+    syncGridPool(p);
+  }
+  function syncGridType(p){
     $('grid-word').value=p.word;
     $('grid-caption').value=p.caption;
     const word=gridCity(p.word),city=destinations[word]?.id;
@@ -2545,12 +2569,14 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(img.getAttribute('src')!==src)img.src=src;
     }
     for(const b of glyph.querySelectorAll('[data-grid-bg]'))b.setAttribute('aria-pressed',String(b.dataset.gridBg===p.background));
+  }
+  function syncGridPool(p){
     const items=gridPlan()&&state.example?[]:artSources();
     const list=items.length?items:gridStock.map(a=>images.get(a.id));
     $('grid-count').textContent=items.length?items.length+' 张照片':'札幌冬日 · 内置样片';
     const quantity=$('grid-quantity');
-    const used=new Set(state.layers.filter(l=>l.gridFrame&&l.kind==='photo').map(l=>l.asset));
-    quantity.max=gridCapacity(p.word,list.length);
+    const used=new Set(state.layers.filter(l=>l.gridPart&&!l.gridBackdrop&&l.kind==='photo').map(l=>l.asset));
+    quantity.max=p.mode==='essay'?Math.min(essayLimit,list.length):gridCapacity(p.word,list.length);
     quantity.value=Math.min(p.count||used.size||gridDefaults.count,Number(quantity.max));
     quantity.parentElement.hidden=Number(quantity.max)<2;
     $('grid-used').textContent=quantity.value+' 张';
@@ -2561,6 +2587,29 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }
     Array.from(thumbs.children).forEach((img,i)=>img.classList.toggle('unused',used.size>0&&!used.has(list[i].id)));
   }
+  for(const b of glyph.querySelectorAll('[data-grid-style]'))b.onclick=()=>{
+    const essay=b.dataset.gridStyle==='essay';
+    if(gridPlan()&&(gridPlan().mode==='essay')===essay)return;
+    changeGrid(essay?essayDefaults:gridDefaults);
+  };
+  for(const b of glyph.querySelectorAll('[data-density]'))b.onclick=()=>changeGrid({density:Number(b.dataset.density)});
+  $('essay-notes').onchange=e=>{
+    const notes=e.target.checked;
+    if(!gridPlan())return changeGrid({notes});
+    edit(()=>{
+      gridPlan().notes=notes;
+      for(const layer of state.layers)if(layer.essayNote)layer.hidden=!notes;
+    });
+  };
+  const density=$('essay-density');
+  density.oninput=()=>{
+    if(!ready||saving)return;
+    filterEdit??=structuredClone(state);
+    buildGrid({...(gridPlan()||essayDefaults),density:density.valueAsNumber},gridPlan()&&state.example);
+    syncGrid();
+    enqueuePaint();
+  };
+  density.onchange=density.onblur=()=>{if(filterEdit){finishFilter();render()}};
   $('grid-quantity').oninput=e=>$('grid-used').textContent=e.target.value+' 张';
   $('grid-quantity').onchange=e=>changeGrid({count:Number(e.target.value)});
   $('grid-import').onclick=openFilePicker;
@@ -3564,7 +3613,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function pasteLayer(source) {
     if (!source) return;
     edit(() => {
-      const copy = {...structuredClone(source), travelRole:undefined, gridPart:undefined,gridBackdrop:undefined,gridCaption:undefined,gridCut:undefined, journalRole:undefined, journalEdits:undefined,
+      const copy = {...structuredClone(source), travelRole:undefined, gridPart:undefined,essayNote:undefined,gridBackdrop:undefined,gridCaption:undefined,gridCut:undefined, journalRole:undefined, journalEdits:undefined,
         journalManual:Boolean(state.journal), id:Collage.uid(), x:source.x+28, y:source.y+20, name:source.name+' 副本'};
       const selected = currentLayer();
       state.layers.splice(selected ? state.layers.indexOf(selected)+1 : state.layers.length, 0, copy);

@@ -8,7 +8,7 @@ const templateSections = [
   {id:'art', name:'艺术拼贴', description:'几何重组与网格海报', covers:['index-poster','index-art']},
   {id:'journal', name:'摄影手记', description:'智能拼贴与七款手记版式', covers:['study-lily-envelope','study-lily-disc']},
   {id:'travel', name:'日本旅行', description:'城市封面与旅行题字', covers:['travel-street','travel-sun']},
-  {id:'glyph',name:'字形九宫',description:'照片成字与留白成字',covers:['grid-space','grid-photo']}
+  {id:'glyph',name:'九宫拼贴',description:'影像手记与字形九宫',covers:['essay-dense','essay-air','grid-space']}
 ];
 
 export function atelierMarkup(assetRoot) {
@@ -169,10 +169,22 @@ export function atelierMarkup(assetRoot) {
                     <button id="journal-smart-apply" type="button" class="button primary" disabled>套用智能拼贴</button>
                   </div>
                 </details>
-                <section id="glyph-studio" aria-label="字形九宫" hidden>
-                  <div class="trip-header"><div><strong>字形九宫</strong><span id="grid-count"></span></div>
+                <section id="glyph-studio" aria-label="九宫拼贴" hidden>
+                  <div class="trip-header"><div><strong>九宫拼贴</strong><span id="grid-count"></span></div>
                     <button type="button" id="grid-next" class="button compact">换一版</button>
                   </div>
+                  <div class="grid-picks grid-cities" role="group" aria-label="九宫拼贴方式">
+                    <button type="button" data-grid-style="essay">影像手记</button>
+                    <button type="button" data-grid-style="type">字形九宫</button>
+                  </div>
+                  <div id="essay-controls">
+                    <div class="grid-choices essay-choices" role="group" aria-label="拼贴复杂度预设">
+                      ${[[100,'dense','满版叠放'],[50,'mix','错落拼贴'],[0,'air','留白手记']].map(([n,file,title])=>`<button type="button" data-density="${n}"><img src="${assetRoot}essay-${file}.webp" alt="">${title}</button>`).join('')}
+                    </div>
+                    <label class="grid-quantity"><span>复杂度</span><input id="essay-density" type="range" min="0" max="100" value="100"><output for="essay-density" id="essay-level">100%</output></label>
+                    <label class="essay-notes"><input id="essay-notes" type="checkbox" checked>手记文字</label>
+                  </div>
+                  <div id="glyph-controls" hidden>
                   <div class="grid-picks grid-cities" role="group" aria-label="北海道地名">
                     ${Object.keys(destinations).map(word=>`<button type="button" data-grid-city="${word}">${word}</button>`).join('')}
                   </div>
@@ -189,13 +201,14 @@ export function atelierMarkup(assetRoot) {
                     <button type="button" data-grid-bg="white">纯白</button>
                     <button type="button" data-grid-bg="blur">照片虚化</button>
                   </div>
+                  </div>
                   <label class="grid-quantity"><span>取图张数</span><input type="range" min="1" max="12" value="11" id="grid-quantity"><output for="grid-quantity" id="grid-used">11 张</output></label>
                   <div id="grid-thumbs" aria-label="照片预览"></div>
                   <div class="grid-actions">
                     <button type="button" class="button outline compact" id="grid-import">导入照片 · 可多选</button>
                     <button type="button" class="button compact" id="grid-regions">九宫格编辑</button>
                   </div>
-                  <p>可在画布上移动照片，在九宫格编辑中按编号导出。<a href="${assetRoot}sapporo/SOURCES.txt" target="_blank" rel="noopener">样片来源</a></p>
+                  <p><span id="grid-help">可在画布上移动照片，在九宫格编辑中按编号导出。</span><a href="${assetRoot}sapporo/SOURCES.txt" target="_blank" rel="noopener">样片来源</a></p>
                 </section>
                 <section id="travel-studio" aria-label="日本旅行" hidden>
                   <div class="trip-header">
