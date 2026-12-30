@@ -24,7 +24,7 @@ import { MontageArt } from './montage.mjs';
 import { CollageTemplates } from './templates.mjs';
 import { Renderer } from './renderer.mjs';
 import { JournalArt } from './journal.mjs';
-import { lilyTemplates, buildLilyTemplate } from './lily-templates.mjs';
+import { lilyTemplates, buildLilyTemplate, rearrangeJournal } from './lily-templates.mjs';
 import { analyzeJournalPhoto, journalPlans, validatePlan } from './journal-planner.mjs';
 import { createCutoutEngine } from './extract.mjs';
 import { lilyPhotoLibrary, lilySamples } from './lily-photo-pack.mjs';
@@ -270,6 +270,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   function applyDesign(id, remix = false, assetIds = state.uploads) {
     if (!ready) return;
+    if(remix&&lilyTemplates.some(r=>r.id===id))return remixJournal();
     if (id === JournalArt.design.id) {
       regenerateJournal();
       return;
@@ -302,7 +303,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
 
   function resetExample() {
-    if(gridPlan())return edit(()=>buildGrid({...gridPlan(),seed:0},true));
+    if(gridPlan())return edit(()=>buildGrid({...gridPlan(),seed:0,layout:0},true));
     if(tripPlan())return changeTrip({photo:'ridge-town',focusX:50,focusY:50},true);
     if(activeArt()){
       const opts=activeArt();
@@ -809,6 +810,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if (!currentLayer()) selectedId = null;
     const soloTitle = state.style === smartDesign.id && (state.journalPlan?.theme || state.journalPlan?.rule === 'dish-sketch');
     $('work-title').textContent = gridPlan() ? (gridPlan().mode==='essay'?'九宫拼贴 · 影像手记':'字形九宫 · '+gridPlan().word) : tripPlan() ? '日本旅行 · '+tripPlan().latin : soloTitle ? '单主体' : activeArt() ? '艺术拼贴 · '+(state.artPlan.poster?'网格海报':isClassic(state.artPlan)?design.title:'几何重组') : state.montage ? '规则拼贴' : state.example || state.journal || ['film','journal'].includes(design.group) ? design.title : '我的拼贴';
+    syncJournalLayout();
     $('work-subtitle').textContent = state.example ? (design.group ? '可编辑模板' : '工作室示例') : w + ' × ' + h + ' px';
     $('style-note').textContent = design.action;
     $('variation').value = state.variation;
@@ -2449,16 +2451,32 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   levelControl.addEventListener('change',endSlide);
   levelControl.addEventListener('blur',endSlide);
 
+  function syncJournalLayout(){
+    if($('template-choices').hidden)return;
+    const recipe=lilyTemplates.find(r=>r.id===state.style);
+    $('journal-next').disabled=!recipe||saving;
+    $('journal-current').textContent=recipe?recipe.name:'选择手记版式';
+    $('template-guide').hidden=!recipe;
+    $('template-guide-text').textContent=recipe?recipe.rule+(packReady()?' 样片已载入。':' 优先使用你的照片，剩余位置由素材盘补齐。'):'';
+    for(const b of root.querySelectorAll('[data-journal-layout]')){
+      b.setAttribute('aria-pressed',String(b.dataset.journalLayout===recipe?.id));
+    }
+  }
+  function remixJournal(){
+    const recipe=lilyTemplates.find(r=>r.id===state.style);
+    if(!recipe||!ready||saving)return;
+    edit(()=>rearrangeJournal(recipe,state.layers),'已切换手记布局。');
+  }
+  $('journal-next').onclick=remixJournal;
+
   async function pickTemplate(id) {
     pickedTemplate = {id};
     for (const button of root.querySelectorAll('#template-choices button')) {
       button.setAttribute('aria-pressed', String(button.dataset.journalLayout === id));
     }
-    const guide = $('template-guide');
     const recipe = styleById.get(id);
-    guide.hidden = !recipe;
-    $('template-guide-text').textContent = recipe
-      ? recipe.rule + (packReady()?' 样片已载入。':' 优先使用你的照片，剩余位置由素材盘补齐。') : '';
+    $('journal-next').disabled=true;
+    $('journal-current').textContent='正在载入'+recipe.name+'…';
     const choice = pickedTemplate;
     if (!ready) await loaded;
     if (signal.aborted || activeTab!=='compose' || pickedTemplate !== choice) return;
@@ -2472,6 +2490,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const assets = await loadAssets(layers.map(layer => layer.asset));
     if (signal.aborted || activeTab!=='compose' || pickedTemplate !== choice) return;
     if (assets.some(result => result.status === 'rejected')) {
+      syncJournalLayout();
       notice('部分模板照片未能载入，请重试。');
       return;
     }
@@ -2523,7 +2542,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     });
   }
   function remixGrid(){
-    changeGrid(gridPlan()?{seed:gridPlan().seed+1}:{});
+    const plan=gridPlan();
+    changeGrid(plan?{seed:plan.seed+1,layout:(plan.layout||0)+1}:{});
   }
   function syncGrid(){
     if(glyph.hidden)return;
@@ -2810,7 +2830,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     templateIndex.hidden = filter !== 'all';
     solo.hidden = filter !== 'solo';
     if (!solo.hidden) {
-      if (solo.open && ready) populateSolo();
+      if(ready&&state.style===smartDesign.id&&state.journalPlan?.theme)restoreGeneral();
+      else if (solo.open && ready) populateSolo();
       solo.open = true;
     } else if (job && !job.signal.aborted) {
       soloReset('');
@@ -2834,6 +2855,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }
     smartPreview.closest('details').hidden = filter !== 'journal';
     $('template-choices').hidden = filter !== 'journal';
+    syncJournalLayout();
     if (pickedTemplate && filter !== 'journal') {
       pickedTemplate = undefined;
       $('template-choices').querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
@@ -3197,7 +3219,19 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   }
   function restoreGeneral(){
     const plan=state.journalPlan;
-    if(plan?.theme!=='general'||state.style!==smartDesign.id)return;
+    if(state.style!==smartDesign.id)return;
+    if(plan?.theme==='city'||plan?.theme==='food'){
+      theme=plan.theme==='city'?cityTheme:subjects.find(s=>s.key==='food');
+      inkMode=false;
+      layoutSeed=plan.seed||0;
+      recentLayouts=[];
+      manualLead=true;
+      populateSolo(plan.lead||plan.source);
+      nextSolo.disabled=false;
+      for(const b of $('solo-themes').children)b.setAttribute('aria-pressed',String(b.dataset.subject===theme.key));
+      return;
+    }
+    if(plan?.theme!=='general')return;
     theme=general;
     manualLead=true;
     layoutSeed=plan.seed;
@@ -3326,6 +3360,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         plates.render(entries);
         await loadArtworkFonts(plan.art);
         cancel.throwIfAborted();
+        plan.lead=lead;
         const scene=smartScene(plan);
         soloScene={scene,original,support:all.slice(1)};
         proof.hidden=applySolo.disabled=nextSolo.disabled=false;
@@ -3420,7 +3455,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     await loaded;
     if(!signal.aborted&&solo.open&&!solo.hidden){
       populateSolo(manualLead?picker.value:localPhoto?.id||smartSources()[0]?.id||'');
-      if(!layoutSeed&&picker.value&&!cityKit)resetLayout(true);
+      if(state.style===smartDesign.id&&state.journalPlan?.theme)nextSolo.disabled=false;
+      else if(!layoutSeed&&picker.value&&!cityKit)resetLayout(true);
     }
   };
   $('ridge-demo').onchange=()=>{manualLead=true;picker.value='';resetLayout(false);previewSolo()};
@@ -3483,10 +3519,17 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if(tripPlan())return remixTrip();
     if(activeArt())return shuffleArt();
     if (state.style !== smartDesign.id) return applyDesign(state.style, true);
+    const plan=state.journalPlan;
+    if(plan?.theme||plan?.rule==='dish-sketch'){
+      showTab('compose');
+      openTemplateSection('solo');
+      return nextSolo.click();
+    }
     showTab('compose');
     openTemplateSection('journal');
     $('journal-smart-generate').closest('details').open = true;
-    $('journal-smart-generate').focus();
+    if(smartDraft&&!smartNext.disabled)return smartNext.click();
+    smartGenerate.click();
   });
   $('variation').addEventListener('input', updateVariation);
   $('variation').title = '改变下一次重组构图的幅度';

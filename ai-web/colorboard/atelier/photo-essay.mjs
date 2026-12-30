@@ -16,13 +16,14 @@ export function essayLayers(photos,plan,example=false){
   order.length=Math.min(order.length,essayLimit,Math.max(1,plan.count));
   if(!order.length)return [];
   const layers=[];
-  const offset=()=>plan.seed?(random()-.5)*46:0;
+  const edition=(plan.layout||0)%6;
+  const offset=()=>plan.seed?(random()-.5)*(edition?14:46):0;
   const shifts=Array.from({length:essayLimit},()=>[offset(),offset()]);
   const mix=(a,b)=>a+(b-a)*t;
   const box=(a,b)=>a.map((v,i)=>mix(v,b[i]));
   const move=(slot,[x,y,w,h])=>[Math.max(0,Math.min(1200-w,x+shifts[slot][0])),
     Math.max(0,Math.min(1200-h,y+shifts[slot][1])),w,h];
-  const coords=([x,y,w,h])=>[(x+w/2)*3,(y+h/2)*2,w*3,h*3];
+  const coords=([x,y,w,h])=>[((edition>=3?1200-x-w:x)+w/2)*3,(y+h/2)*2,w*3,h*3];
   const photo=(slot,frame,props={},shared=false)=>{
     const [dx,dy]=shifts[slot];
     const x=.5+dx/100,y=.5+dy/100;
@@ -37,12 +38,12 @@ export function essayLayers(photos,plan,example=false){
       focusX:crop?(.12+((slot*37)%77)/100):.3+.4*x,
       focusY:crop?(.12+((slot*23)%77)/100):.3+.4*y,
       ...(detail?{gridFrame:[u,v,zoom,zoom]}:{}),
-      ...(shared&&order.length===1?{gridFrame:frame.map(v=>v/1200),focusX:.5+shifts[0][0]/100,focusY:.5+shifts[0][1]/100}:{}),
+      ...(shared&&order.length===1?{gridFrame:[(edition>=3?1200-frame[0]-frame[2]:frame[0])/1200,...frame.slice(1).map(v=>v/1200)],focusX:.5+shifts[0][0]/100,focusY:.5+shifts[0][1]/100}:{}),
       ...props
     }));
   };
-  const paper=(color,frame,opacity=100,angle=0)=>{
-    layers.push(Collage.paper('色纸',color,...coords(frame),'rect',angle,{gridPart:true,opacity}));
+  const paper=(color,frame,opacity=100,angle=0,tag)=>{
+    layers.push(Collage.paper('色纸',color,...coords(frame),'rect',angle,{gridPart:true,opacity,...(tag?{essayNote:tag,hidden:!plan.notes}:{})}));
   };
   const text=(key,value,frame,props={})=>{
     layers.push(Collage.label(plan.copy?.[key]??value,'#262522',...coords(frame),0,
@@ -50,6 +51,10 @@ export function essayLayers(photos,plan,example=false){
   };
   const pale='#f1eee5',blue='#253e70',gold='#dfa92e';
   const f=(slot,a,b)=>move(slot,box(a,b));
+  if(edition%3){
+    spread({vertical:edition%3===1,reverse:edition>=3,t,photo,paper,text,f,count:order.length});
+    return layers;
+  }
   // Underprints grow from the edges. Leave a white lane in the middle
   // even at maximum density, where the small prints cross the fold.
   if(t>0){
@@ -133,4 +138,73 @@ export function essayLayers(photos,plan,example=false){
     if(t>=.78)text('season','光の記憶',[516,865,123,22],{color:'#322517'});
   }
   return layers;
+}
+
+// Each pair describes the airy and full-bleed endpoints of the same
+// exposure. The spine is vertical in one edition, horizontal in the other.
+const column=[
+  [[434,0,307,642],[400,0,400,800]], [[32,40,331,224],[0,0,400,400]],
+  [[682,94,254,180],[693,56,260,255]], [[977,97,190,190],[957,0,243,400]],
+  [[0,451,219,310],[0,400,283,400]], [[160,582,220,161],[118,557,260,188]],
+  [[850,455,350,256],[800,400,400,400]], [[716,665,205,128],[674,588,230,177]],
+  [[50,910,227,208],[0,800,400,400]], [[280,853,338,226],[220,834,451,288]],
+  [[660,989,221,158],[716,800,203,400]], [[904,824,246,267],[882,855,272,278]],
+  [[25,266,123,100],[37,45,120,132]], [[551,297,222,134],[489,288,276,185]],
+  [[1001,661,143,100],[960,460,190,147]], [[542,1006,95,123],[456,1047,213,123]]
+];
+const horizon=[
+  [[0,469,842,294],[0,400,919,400]], [[25,67,229,295],[0,0,400,400]],
+  [[201,47,269,170],[176,67,344,225]], [[519,75,188,231],[480,0,251,400]],
+  [[749,0,376,305],[800,0,400,400]], [[1011,226,165,137],[900,170,214,177]],
+  [[734,333,175,211],[707,252,170,283]], [[922,579,233,179],[875,470,279,251]],
+  [[20,847,252,170],[0,800,320,400]], [[244,950,226,206],[212,948,268,202]],
+  [[535,823,211,293],[400,800,307,400]], [[803,908,397,274],[800,800,400,400]],
+  [[83,1044,130,98],[522,836,142,111]], [[57,554,208,135],[62,508,241,158]],
+  [[866,47,117,90],[872,38,183,122]], [[722,930,142,109],[756,886,204,182]]
+];
+function spread({vertical,reverse,t,photo,paper,text,f,count}){
+  const frames=vertical?column:horizon;
+  const [dark,warm,bright]=vertical?['#162e35','#b54f34','#e7b847']:['#292236','#924333','#94baca'];
+  if(t){
+    paper(dark,[0,0,1200,1200],t*100);
+    paper(warm,vertical?[800,0,400,400]:[400,0,400,400],t*100);
+    paper(bright,[400,800,400,400],t*100);
+    paper(bright,vertical?[0,400,400,400]:[800,400,400,400],t*100);
+    photo(6,vertical?[800,800,400,400*t]:[0,800,400,400*t],{tone:'mono',opacity:t*83});
+  }
+  frames.forEach(([a,b],i)=>{
+    const strength=i<13||i<count?1:Math.min(1,Math.max(0,(t-[.23,.39,.57][i-13])*4));
+    if(!strength)return;
+    const [x,y,w,h]=f(i,a,b);
+    const frame=[x,y,w,h*strength];
+    if(i===5||i===12)paper(i===5?'#e6d7b7':warm,[x-6,y-6,w+12,h*strength+12],strength*97);
+    const detail=i>=count&&i>=12?{gridFrame:[.15,.23,.48,.48]}:{};
+    photo(i,frame,{...detail,tone:t>.53&&[2,7,9,13].includes(i)?'mono':'original'},i<12);
+  });
+  if(t>.65){
+    const alpha=(t-.65)/.35*100;
+    paper(bright,vertical?[50,503,46,72]:[610,685,98,30],alpha);
+    paper(warm,vertical?[833,847,124,78]:[608,1114,136,56],alpha);
+    photo(3,vertical?[1044,318,115,112]:[1068,691,132,193],{opacity:alpha});
+  }
+  if(t<.6){
+    // Cut-paper title follows the fold. Notes live on the unprinted stock.
+    const x=vertical?337:27,y=vertical?328:391;
+    ['旅行','的','片段'].forEach((v,i)=>{
+      const w=i===1?52:94;
+      const u=x+(vertical?[0,25,8]:reverse?[154,98,0]:[0,98,154])[i],b=y+(vertical?i*49:[0,-7,3][i]);
+      paper('#f1eee5',[u,b,w,45],96,0,'tag'+i);
+      text('title'+i,v,[u+6,b+6,w-12,33],{align:'center'});
+    });
+    if(t<.24){
+      const notes=vertical?[[164,293],[960,324],[461,697],[52,830],[916,1150]]:
+        [[286,285],[510,360],[950,475],[292,855],[924,831]];
+      const lines=['出发的时候，街上还很安静。\n沿着反光的路面，慢慢往前走。','在街角停了几分钟。\n光穿过云层，落在屋顶。','路过的风景　　03','有些路绕远一点，\n才看得见另一面的风景。','FIELD NOTES   /   09'];
+      notes.forEach(([u,b],i)=>text('line'+(i===4?9:i+1),lines[i],[u,b,195,i===4||i===2?17:36],{opacity:Math.min(100,600*(.24-t))}));
+    }
+  }else{
+    const [x,y]=vertical?[68,422]:[977,422];
+    text('heading','In passing',[x,y,132,26],{font:'travel-bodoni'});
+    text('index','No. 01',vertical?[492,1145,96,22]:[724,42,70,20],{font:'travel-bodoni',color:vertical?'#272321':'#fff9ef'});
+  }
 }

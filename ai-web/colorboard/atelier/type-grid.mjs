@@ -212,6 +212,45 @@ function assignPhotos(prints,count){
 }
 
 
+// Apply the same change of register to prints, captions and their
+// clipping paths. Move complete letter groups, never reverse the type.
+function register(word,layout,x,y,w,h,photo=true){
+  const n=Array.from(word).length;
+  const cx=x+w/2,cy=y+h/2;
+  const kana=kanaBoxes(word);
+  const turn=(layout||0)%4;
+  if(!turn)return [x,y,w,h];
+  if(n===2){
+    if(cy<580 && turn!==2)x+=cx<790?382:-772;
+    if(cy>=580 && turn!==3)x+=cx<400?770:-374;
+  }else if(kana && n===3){
+    if(cy<280 && turn!==2)x+=cx<800?350:-780;
+    if(cy>900 && turn!==3)x+=cx<600?764:-602;
+  }else if(kana){
+    // Bring the colophon to the top or tighten just one row.
+    if(turn!==2)y+=photo?146:-1010;
+    if(photo && (cy<510)===(turn===1)){
+      x=x*.81+(turn===1?210:18);
+      w*=.81;
+    }
+  }else if(n===3){
+    if(cy>580&&turn!==2)x+=cx<600?573:-570;
+    if(cy<580&&turn!==1){
+      x=x*.78+(turn===2?230:22);
+      y=y*.8+106;
+      w*=.78;h*=.8;
+    }
+  }else if(!photo){
+    if(turn!==2)y+=1138;
+  }else{
+    const scale=turn===1?.86:.78;
+    x=x*scale+(turn===1?86:turn===2?238:18);
+    y=y*scale+(turn===1?34:turn===2?185:150);
+    w*=scale;h*=scale;
+  }
+  return [x,y,w,h];
+}
+
 export function gridLayers(sources,plan){
   const {seed,mode,background,caption}=plan;
   const word=cleanWord(plan.word),n=Array.from(word).length;
@@ -294,6 +333,11 @@ export function gridLayers(sources,plan){
     text(caption,'travel-sans',35,5,760,30,ink,'left',true);
     text(word,'travel-mincho',814,5,345,30,ink,'right');
   }
+  if(plan.layout)for(const l of layers){
+    if(l.gridBackdrop)continue;
+    const [x,y,w,h]=register(word,plan.layout,(l.x-l.w/2)/3,l.y/2-l.h/6,l.w/3,l.h/3,l.kind==='photo');
+    l.x=(x+w/2)*3;l.y=(y+h/2)*2;l.w=w*3;l.h=h*3;
+  }
   return layers;
 }
 
@@ -318,7 +362,7 @@ export function gridStencil(plan,flow=false){
   const word=cleanWord(plan.word);
   const weight=plan.mode==='space'?700:900;
   const face=weight+' 360px "FrameLab Grid JP", "HarmonyOS Sans SC", sans-serif';
-  const key=word+':'+weight+':'+readyFaces.has(weight)+':'+flow;
+  const key=word+':'+weight+':'+readyFaces.has(weight)+':'+flow+':'+(plan.layout||0);
   if(cached?.key===key)return cached.path;
   const path=new Path2D(),inverse=plan.mode==='space';
   if(inverse)path.rect(0,0,3600,3600);
@@ -329,7 +373,8 @@ export function gridStencil(plan,flow=false){
   const letters=Array.from(word);
   const open=flow==='edge'?printCuts(letters.length):null;
   const kana=flow==='kana'&&kanaBoxes(word);
-  (kana||fields(letters.length)).forEach(([x,y,w,h],i)=>{
+  (kana||fields(letters.length)).forEach((frame,i)=>{
+    const [x,y,w,h]=register(word,plan.layout,...frame);
     ctx.clearRect(0,0,res,res);
     ctx.font=face;
     const ch=letters[i],m=ctx.measureText(ch);

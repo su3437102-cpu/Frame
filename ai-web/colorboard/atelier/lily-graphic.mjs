@@ -34,7 +34,7 @@ export const lilyGraphic = [
     name: '春日放射字',
     rule: '一张满版照片，主角在右下。细白文字从左上沿不同角度展开。',
     slots: ['满版主照片'],
-  build(tools) { return ["spring","rays"].flatMap(key=>graphicParts[key](tools));
+  build(tools) { return ["spring","rays"].flatMap(key=>graphicParts[key](tools).map(l=>({...l,journalPart:key})));
     }
   },
   {
@@ -42,7 +42,7 @@ export const lilyGraphic = [
     name: '林间悬花',
     rule: '背景铺满，主体浮在上方，短诗居中，下方放一张横幅照片。主体位适合透明底图片。',
     slots: ['林道或树林背景', '透明底主体', '下方横幅照片'],
-  build(tools) { return ["road","float","verse","banner"].flatMap(key=>graphicParts[key](tools));
+  build(tools) { return ["road","float","verse","banner"].flatMap(key=>graphicParts[key](tools).map(l=>({...l,journalPart:key})));
     }
   },
   {
@@ -50,7 +50,7 @@ export const lilyGraphic = [
     name: '花间时钟',
     rule: '一张满版照片，围绕主体摆放十二处独立字标，再叠放黄白指针。',
     slots: ['满版主照片'],
-  build(tools) { return ["bottle","flower","dial","hands"].flatMap(key=>graphicParts[key](tools));
+  build(tools) { return ["bottle","flower","dial","hands"].flatMap(key=>graphicParts[key](tools).map(l=>({...l,journalPart:key})));
     }
   },
   {
@@ -58,7 +58,7 @@ export const lilyGraphic = [
     name: '慢时双联',
     rule: '环境照铺满，两张横幅沿同一中轴排列，顶部放一行等宽白字。',
     slots: ['树林或小径背景', '上方横幅照片', '下方横幅照片'],
-  build(tools) { return ["blur","title","upper","lower"].flatMap(key=>graphicParts[key](tools));
+  build(tools) { return ["blur","title","upper","lower"].flatMap(key=>graphicParts[key](tools).map(l=>({...l,journalPart:key})));
     }
   }
 ];

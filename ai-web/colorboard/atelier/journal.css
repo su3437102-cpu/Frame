@@ -339,3 +339,13 @@
   font-weight: 600;
   font-display: swap;
 }
+
+.journal-layout-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0;
+  font-size: 13px;
+  font-weight: 600;
+}

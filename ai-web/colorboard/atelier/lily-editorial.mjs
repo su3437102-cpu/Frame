@@ -71,7 +71,7 @@ const disc = {
   id:'lily-disc', name:'百合唱片与手记',
   rule:'一张草地背景铺满，左上为圆盘，右上叠两张白边相片，底部放摊开的手记和耳机。',
   slots:['背景全景','圆盘花枝','后置白边照片','前置白边照片','手记细节一','手记细节二','手记细节三','手记右页小图','手记右页大图'],
-  build(tools) { return ["shade","caption","disc","prints","phones","book"].flatMap(key=>editorialParts[key](tools));
+  build(tools) { return ["shade","caption","disc","prints","phones","book"].flatMap(key=>editorialParts[key](tools).map(l=>({...l,journalPart:key})));
   }
 };
 
@@ -79,7 +79,7 @@ const envelope = {
   id:'lily-envelope', name:'林间信封与叠页',
   rule:'森林背景铺满，墨绿编辑页和影像页交叠，信封托住两张相片，中间放撕边便笺。',
   slots:['森林背景','左页影像','右页脚注一','右页脚注二','右页脚注三','左前白边相片','右前白边相片'],
-  build(tools) { return ["forest","envelope","tag","leaf","calendar","note","pair"].flatMap(key=>editorialParts[key](tools));
+  build(tools) { return ["forest","envelope","tag","leaf","calendar","note","pair"].flatMap(key=>editorialParts[key](tools).map(l=>({...l,journalPart:key})));
   }
 };
 
@@ -87,7 +87,7 @@ const record = {
   id:'lily-record', name:'蕨影黑胶与乐谱',
   rule:'蕨叶作全页背景，左上画五线谱，右上叠撕纸短句，左下以黑胶卡和前景重叠。',
   slots:['蕨叶背景','黑胶中心照片','底部前景'],
-  build(tools) { return ["fern","score","poem","player","foreground"].flatMap(key=>editorialParts[key](tools));
+  build(tools) { return ["fern","score","poem","player","foreground"].flatMap(key=>editorialParts[key](tools).map(l=>({...l,journalPart:key})));
   }
 };
 

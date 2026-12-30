@@ -277,7 +277,12 @@ export function atelierMarkup(assetRoot) {
                   <div id="art-tip" role="status" hidden></div>
                   <button type="button" id="art-print" data-art-fx="signal" class="button compact outline" aria-pressed="false" disabled>切片后效 · 复杂度 70% 起启用</button>
                 </section>
-                <div id="template-choices" hidden><ul aria-label="摄影手记版式"></ul></div>
+                <div id="template-choices" hidden>
+                  <div class="journal-layout-bar">
+                    <span id="journal-current" role="status">选择手记版式</span>
+                    <button id="journal-next" type="button" class="button compact primary" disabled>换一版</button>
+                  </div>
+                  <ul aria-label="摄影手记版式"></ul></div>
                 <p id="template-guide" class="style-note" hidden><span id="template-guide-text" role="status"></span>
                   <button class="button outline" type="button" id="journal-import">载入本机样片包</button>
                   <input type="file" id="journal-pack" accept=".journal" hidden>

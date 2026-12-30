@@ -286,7 +286,16 @@ function posterLayout(photos,{shape,level,seed},rng){
   const layers=[{...paper('制图方格','#454540',[0,0,100,100],{opacity:72}),
     kind:'mark',markGroup:'fill',pattern:'grid',seed:729}];
   const strip=(r,props={})=>paper('网印黄纸',gold,flip(r),{pressStock:true,...props});
-  const label=(text,r,props={})=>caption(text,flip(r),{align:'left',color:'#121213',...props});
+  // A type column moves as one unit, keeping its original reading order.
+  const label=(text,r,props)=>{
+    const layer=caption(text,flip(r),{align:'left',color:'#121213',...props});
+    const [x,y]=r;
+    if(shape>=4 && y>=6 && y<94){
+      const axis=x===6&&y<70?57.7:x===column-15?53:x===column+21?87.3:layer.y/8;
+      layer.y+=8*(100-2*axis);
+    }
+    return layer;
+  };
   const bold=(text,r,props={})=>label(text,r,{mono:false,pressFace:true,...props});
   const index=String(shape+1).padStart(2,'0');
   const dx=shape>=4?4:shape>=2?-3:0;
@@ -352,6 +361,16 @@ function posterLayout(photos,{shape,level,seed},rng){
     const asset=photos[i];
     layers.push(Collage.photo(asset,...box(flip([48+(i-cuts.length)*6,94,5.7,4.5])),
       {name:'底片 · '+asset.name,fit:'contain',tone:'mono',artColor:false}));
+  }
+  // Shift the entire register (including the press marks) between
+  // masthead, top-led and bottom-led editions. Keep the contact strip
+  // and folio fixed and preserve reading order inside each type block.
+  if(shape>=2)for(const l of layers){
+    const y=l.y/8;
+    if(l.pattern==='grid'||y<6||y>=94)continue;
+    if(shape<4){
+      l.y+=8*(y<37?57:-31);
+    }else if(l.kind!=='type')l.y=800-l.y;
   }
   return layers;
 }

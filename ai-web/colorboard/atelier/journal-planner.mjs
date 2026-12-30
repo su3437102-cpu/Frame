@@ -120,7 +120,20 @@ export function journalPlans(photos, seed, {library=references, pack=rules, subj
   if(photos.length===1 || photos.length>5){
     const layers=photos.length===1?[fit(photos[0],[64,64,772,1072],'lead',0)]:arrange(photos,'lead');
     const plan={schema:1,analyzer:1,references:library.version,rules:pack.version,seed,rule:'full',layers,score:1};
-    return validatePlan(plan,photos)?[plan]:[];
+    // Keep a choice even with one photo or a full roll. All frames
+    // contain the original; the two alternatives change the margins
+    // or move the lead shot to a side column.
+    const single=photos.length===1;
+    const editions=single?[[52,64,653,796],[197,312,651,820]]:[false,true];
+    const alternatives=editions.map(frame=>({...plan,layers:photos.map((photo,i)=>{
+      if(single)return fit(photo,frame,'lead',0);
+      const lead=frame?i===photos.length-1:i===0;
+      const k=frame?i:i-1;
+      const box=lead?[frame?466:48,56,386,1088]:
+        [(frame?48:466)+200*(k%2),56+370*Math.floor(k/2),184,348];
+      return fit(photo,box,lead?'hero':'detail',i);
+    })}));
+    return [plan,...alternatives].filter(p=>validatePlan(p,photos));
   }
   const ordered = [...photos].sort((a,b)=>(b.detail||0)-(a.detail||0));
   const similar = photos.length===2 && photos.every(photo=>photo.signature?.length===16) &&
