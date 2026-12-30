@@ -1,3 +1,4 @@
+import {destinations,gridCity} from './hokkaido.mjs';
 import {gridDesign,gridStock,gridDefaults,cleanWord,gridCapacity,gridLayers,prepareGridFont} from './type-grid.mjs';
 import {travelDesign,travelDefaults,travelLayers,tripPosition,nextTrip,styles,places} from './travel.mjs';
 import {dishControls} from './dish-controls.mjs';
@@ -2520,7 +2521,29 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('grid-next').textContent=gridPlan()?'换一版':'套用模板';
     $('grid-word').value=p.word;
     $('grid-caption').value=p.caption;
-    for(const b of glyph.querySelectorAll('[data-grid-mode]'))b.setAttribute('aria-pressed',String(b.dataset.gridMode===p.mode));
+    const word=gridCity(p.word),city=destinations[word]?.id;
+    for(const b of glyph.querySelectorAll('[data-grid-city]'))b.setAttribute('aria-pressed',String(b.dataset.gridCity===word));
+    const letters=glyph.querySelector('.grid-letters');
+    letters.hidden=!city;
+    if(city&&letters.dataset.city!==city){
+      letters.dataset.city=city;
+      letters.replaceChildren(...[word,...word].map(value=>{
+        const btn=document.createElement('button');
+        btn.type='button';
+        btn.dataset.gridLetter=value;
+        btn.textContent=value===word?'整组':value;
+        btn.onclick=()=>selectGridWord(value);
+        return btn;
+      }));
+    }
+    for(const b of letters.children)b.setAttribute('aria-pressed',String(b.dataset.gridLetter===p.word));
+    const preview=city&&word!==p.word?city+'-'+word.indexOf(p.word):city;
+    for(const b of glyph.querySelectorAll('[data-grid-mode]')){
+      b.setAttribute('aria-pressed',String(b.dataset.gridMode===p.mode));
+      const img=b.querySelector('img');
+      const src=assetRoot+'grid-'+(preview?preview+'-':'')+b.dataset.gridMode+'.webp';
+      if(img.getAttribute('src')!==src)img.src=src;
+    }
     for(const b of glyph.querySelectorAll('[data-grid-bg]'))b.setAttribute('aria-pressed',String(b.dataset.gridBg===p.background));
     const items=gridPlan()&&state.example?[]:artSources();
     const list=items.length?items:gridStock.map(a=>images.get(a.id));
@@ -2544,12 +2567,15 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   $('grid-next').onclick=remixGrid;
   $('grid-regions').onclick=()=>{if(!gridPlan())changeGrid({});showTab('regions',true)};
   $('grid-caption').onchange=e=>changeGrid({caption:e.target.value.trim()});
-  $('grid-word').onchange=e=>{
-    const word=cleanWord(e.target.value),prev=gridPlan()||gridDefaults;
-    const auto=places.find(([city,local])=>local===prev.word&&city.toUpperCase()===prev.caption);
-    const caption=auto||!prev.caption?places.find(([,local])=>local===word)?.[0]?.toUpperCase()||'':prev.caption;
+  const gridTitle=word=>destinations[gridCity(word)]?.caption||places.find(([,local])=>local===word)?.[0]?.toUpperCase()||'';
+  function selectGridWord(value){
+    const word=cleanWord(value),prev=gridPlan()||gridDefaults;
+    if(gridPlan()?.word===word){$('grid-word').value=word;return}
+    const caption=prev.caption&&prev.caption!==gridTitle(prev.word)?prev.caption:gridTitle(word);
     changeGrid({word,caption});
-  };
+  }
+  $('grid-word').onchange=e=>selectGridWord(e.target.value);
+  for(const b of glyph.querySelectorAll('[data-grid-city]'))b.onclick=()=>selectGridWord(b.dataset.gridCity);
   for(const b of glyph.querySelectorAll('[data-grid-mode]'))b.onclick=()=>{
     if(gridPlan()?.mode!==b.dataset.gridMode)changeGrid({mode:b.dataset.gridMode});
   };

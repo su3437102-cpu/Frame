@@ -1,3 +1,4 @@
+import {destinations,hokkaidoLayout,gridCity} from './hokkaido.mjs';
 import {Collage} from './artwork.mjs';
 
 export const gridDesign={id:'glyph',group:'glyph',title:'字形九宫',action:'移动照片，或在九宫格编辑中选择导出区域。',palette:['#b93828','#ffffff']};
@@ -5,7 +6,10 @@ export const gridStock=['雪中等车','薄野夜色','雪街出租车','红色�
   id:'sapporo-'+i,file:'sapporo/'+i+'.webp',name,kind:'source'
 }));
 export const gridDefaults={word:'札幌',mode:'photo',background:'white',caption:'SAPPORO',seed:0,count:11};
-export const cleanWord=value=>Array.from(value.replace(/\s/g,'')).slice(0,4).join('')||'札幌';
+export function cleanWord(value){
+  const word=Array.from(value.replace(/\s/g,'')).slice(0,4).join('')||'札幌';
+  return /^(新千)?[岁歲]$/.test(word)?word.replace(/[岁歲]/,'歳'):/^(登)?别$/.test(word)?word.replace('别','別'):word;
+}
 
 // The first number assigns a print to a shared exposure. Broad windows
 // cross the nine-panel seams; smaller offsets only interrupt their edges.
@@ -155,6 +159,8 @@ function layout(word,space,seed=0){
       slot,points:rect(x,y,w,h),opacity,border,linked:i>=positive.length
     }));
   }
+  const local=hokkaidoLayout(word,space,seed);
+  if(local)return local;
   const n=Array.from(word).length;
   const extras=n===2?corners:n===3?[rect(668,660,435,315)]:[];
   const cuts=printCuts(n);
@@ -167,7 +173,10 @@ function layout(word,space,seed=0){
 }
 
 export function gridCapacity(word,available){
-  return Math.min(available,layout(cleanWord(word),false).length);
+  const key=cleanWord(word);
+  // A single letter is one scene with a handful of inset exposures.
+  if(key.length===1&&gridCity(key))return Math.min(available,5);
+  return Math.min(available,layout(key,false).length);
 }
 
 // Reducing the count joins adjacent frames. Once every scene has a
@@ -214,14 +223,14 @@ export function gridLayers(sources,plan){
   }
   const space=mode==='space',handmade=word==='札幌';
   const builtIn=!sources.length&&!seed;
-  const picks=space?[7,4,6,3,2,5,9,10,8,11,1]:[0,1,6,3,9,5,7,2,10,4,handmade?8:11];
+  const picks=destinations[gridCity(word)]?.order || (space?[7,4,6,3,2,5,9,10,8,11,1]:[0,1,6,3,9,5,7,2,10,4,handmade?8:11]);
   const order=builtIn?[...picks.map(i=>photos[i]),...photos.filter((_,i)=>!picks.includes(i))]:photos.slice();
   if(seed)for(let i=order.length-1;i>0;i--){
     const k=Math.floor(random()*(i+1));
     [order[i],order[k]]=[order[k],order[i]];
   }
   const prints=layout(word,space,seed);
-  order.length=Math.min(order.length,Math.max(1,Math.round(plan.count||gridDefaults.count)),prints.length);
+  order.length=Math.min(n===1?gridCapacity(word,order.length):order.length,Math.max(1,Math.round(plan.count||gridDefaults.count)),prints.length);
   const slots=assignPhotos(prints,order.length);
   const variation=seed?random()-.5:0;
   const focus=()=>seed ? .28+random()*.44 : .5;
@@ -255,14 +264,15 @@ export function gridLayers(sources,plan){
   if(n===2){
     text(caption,'travel-bodoni',818,425,342,68,ink,'left',true);
     mark(824,506,324,1.6);
-    text(word==='札幌'?'さっぽろ　／　北海道':word,'travel-mincho',821,521,240,28);
+    text(destinations[word]?destinations[word].kana+'　／　北海道':word,'travel-mincho',821,521,240,28);
     mark(1128,522,18,18,red,'circle');
     text('01  —  09','frame-geist',44,1094,142,24);
     text(word,'travel-mincho',210,1085,162,39,ink,'right');
     mark(50,1080,38,3,red);
   }else if(n===3){
     text(caption,'travel-bodoni',661,992,448,84,ink,'left',true);
-    text(word,'travel-mincho',665,1084,400,31);
+    text(destinations[word]?destinations[word].kana+'　／　北海道':word,'travel-mincho',665,1084,400,31);
+    if(destinations[word])mark(1094,1091,19,19,red,'circle');
   }else{
     text(caption,'travel-sans',35,5,760,30,ink,'left',true);
     text(word,'travel-mincho',814,5,345,30,ink,'right');

@@ -145,3 +145,35 @@ test('札幌 negative space is exposed paper between registered photos, even aft
     assert.ok(photos.filter(l=>covers(l,160,965)||covers(l,252,965)).length>=2);
   }
 });
+
+test('北海道 · whole words and individual prints use real windows in both modes',()=>{
+  assert.equal(cleanWord('新 千 岁'),'新千歳');
+  assert.equal(cleanWord('登别'),'登別');
+  assert.equal(cleanWord('歲'),'歳');
+  assert.equal(cleanWord('别府'),'别府');
+  const sources=Array.from({length:16},(_,i)=>({id:'input-'+i,name:'winter'}));
+  for(const [city,id] of [['新千歳','chitose'],['小樽','otaru'],['登別','noboribetsu']]){
+    for(const word of [city,...city]){
+      const single=word!==city;
+      const max=gridCapacity(word,16);
+      assert.equal(max,single?5:16);
+      const shapes=new Set();
+      for(const mode of ['photo','space']){
+        const file=id+(single?'-'+city.indexOf(word):'')+'-'+mode;
+        assert.ok(existsSync(new URL('../ai-web/colorboard/atelier/assets/grid-'+file+'.webp',import.meta.url)));
+        for(const count of [1,3,max])for(const seed of [0,1,2]){
+          const layers=gridLayers(sources,{...gridDefaults,word,mode,count,seed});
+          const windows=layers.filter(l=>l.gridFrame);
+          assert.equal(layers.some(l=>l.gridCut||l.color==='#ffffff'),false);
+          const used=new Set(windows.map(l=>l.asset));
+          assert.equal(used.size,count);
+          assert.ok(windows.every(l=>sources.some(p=>p.id===l.asset)));
+          if(!seed)assert.deepEqual(used,new Set(sources.slice(0,count).map(p=>p.id)));
+          assert.ok(windows.every(l=>l.x-l.w/2>=0&&l.x+l.w/2<=3600&&l.y-l.h/3>=0&&l.y+l.h/3<=2400));
+          if(!seed)shapes.add(JSON.stringify(windows.map(l=>[l.x,l.y,l.w,l.h,l.points])));
+        }
+      }
+      assert.equal(shapes.size,2);
+    }
+  }
+});

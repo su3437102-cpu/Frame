@@ -1,3 +1,4 @@
+import {destinations} from './hokkaido.mjs';
 import { symbols } from './symbols.mjs';
 
 import {places} from './travel.mjs';
@@ -172,6 +173,10 @@ export function atelierMarkup(assetRoot) {
                   <div class="trip-header"><div><strong>字形九宫</strong><span id="grid-count"></span></div>
                     <button type="button" id="grid-next" class="button compact">换一版</button>
                   </div>
+                  <div class="grid-picks grid-cities" role="group" aria-label="北海道地名">
+                    ${Object.keys(destinations).map(word=>`<button type="button" data-grid-city="${word}">${word}</button>`).join('')}
+                  </div>
+                  <div class="grid-picks grid-letters" role="group" aria-label="按字选择" hidden></div>
                   <div class="grid-choices" role="group" aria-label="字形方式">
                     <button type="button" data-grid-mode="photo"><img alt="" src="${assetRoot}grid-photo.webp">照片成字</button>
                     <button type="button" data-grid-mode="space"><img alt="" src="${assetRoot}grid-space.webp">留白成字</button>
