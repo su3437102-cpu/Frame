@@ -1,4 +1,4 @@
-import {destinations,hokkaidoLayout,gridCity} from './hokkaido.mjs';
+import {destinations,hokkaidoLayout,gridCity,kanaBoxes,kanaLayout,kanaOrder} from './hokkaido.mjs';
 import {Collage} from './artwork.mjs';
 
 export const gridDesign={id:'glyph',group:'glyph',title:'字形九宫',action:'移动照片，或在九宫格编辑中选择导出区域。',palette:['#b93828','#ffffff']};
@@ -7,7 +7,9 @@ export const gridStock=['雪中等车','薄野夜色','雪街出租车','红色�
 }));
 export const gridDefaults={word:'札幌',mode:'photo',background:'white',caption:'SAPPORO',seed:0,count:11};
 export function cleanWord(value){
-  const word=Array.from(value.replace(/\s/g,'')).slice(0,4).join('')||'札幌';
+  const compact=value.replace(/\s/g,'');
+  if(kanaBoxes(compact))return compact;
+  const word=Array.from(compact).slice(0,4).join('')||'札幌';
   return /^(新千)?[岁歲]$/.test(word)?word.replace(/[岁歲]/,'歳'):/^(登)?别$/.test(word)?word.replace('别','別'):word;
 }
 
@@ -159,7 +161,7 @@ function layout(word,space,seed=0){
       slot,points:rect(x,y,w,h),opacity,border,linked:i>=positive.length
     }));
   }
-  const local=hokkaidoLayout(word,space,seed);
+  const local=kanaLayout(word,space,seed)||hokkaidoLayout(word,space,seed);
   if(local)return local;
   const n=Array.from(word).length;
   const extras=n===2?corners:n===3?[rect(668,660,435,315)]:[];
@@ -174,9 +176,9 @@ function layout(word,space,seed=0){
 
 export function gridCapacity(word,available){
   const key=cleanWord(word);
-  // A single letter is one scene with a handful of inset exposures.
-  if(key.length===1&&gridCity(key))return Math.min(available,5);
-  return Math.min(available,layout(key,false).length);
+  // Use the shared window count so switching polarity keeps all sources.
+  const windows=kanaBoxes(key)?layout(key,true):layout(key,false);
+  return Math.min(available,windows.length);
 }
 
 // Reducing the count joins adjacent frames. Once every scene has a
@@ -223,14 +225,14 @@ export function gridLayers(sources,plan){
   }
   const space=mode==='space',handmade=word==='札幌';
   const builtIn=!sources.length&&!seed;
-  const picks=destinations[gridCity(word)]?.order || (space?[7,4,6,3,2,5,9,10,8,11,1]:[0,1,6,3,9,5,7,2,10,4,handmade?8:11]);
+  const picks=kanaOrder(word)||destinations[word]?.order || (space?[7,4,6,3,2,5,9,10,8,11,1]:[0,1,6,3,9,5,7,2,10,4,handmade?8:11]);
   const order=builtIn?[...picks.map(i=>photos[i]),...photos.filter((_,i)=>!picks.includes(i))]:photos.slice();
   if(seed)for(let i=order.length-1;i>0;i--){
     const k=Math.floor(random()*(i+1));
     [order[i],order[k]]=[order[k],order[i]];
   }
   const prints=layout(word,space,seed);
-  order.length=Math.min(n===1?gridCapacity(word,order.length):order.length,Math.max(1,Math.round(plan.count||gridDefaults.count)),prints.length);
+  order.length=Math.min(!space&&kanaBoxes(word)?gridCapacity(word,order.length):order.length,Math.max(1,Math.round(plan.count||gridDefaults.count)),prints.length);
   const slots=assignPhotos(prints,order.length);
   const variation=seed?random()-.5:0;
   const focus=()=>seed ? .28+random()*.44 : .5;
@@ -261,7 +263,22 @@ export function gridLayers(sources,plan){
       {font,align,gridPart:true,gridCaption,tripPrint:true}));
   };
   const mark=(x,y,w,h,color=ink,mask='rect')=>layers.push(Collage.paper('版记',color,(x+w/2)*3,(y+h/2)*2,w*3,h*3,mask,0,{gridPart:true}));
-  if(n===2){
+  if(kanaBoxes(word)){
+    const city=gridCity(word);
+    if(n===3){
+      text(caption,'travel-bodoni',825,103,323,82,ink,'left',true);
+      mark(829,201,309,2);
+      text(city+'　／　北海道','travel-mincho',829,219,246,29);
+      mark(1116,224,18,18,red,'circle');
+      text(word,'travel-mincho',68,990,275,62);
+      text('01   —   09','frame-geist',72,1075,180,25);
+    }else{
+      mark(60,1061,1080,2);
+      mark(60,1101,23,23,red,'circle');
+      text(city+'　／　'+word,'travel-mincho',107,1090,443,43);
+      text(caption,'travel-bodoni',594,1078,548,72,ink,'right',true);
+    }
+  }else if(n===2){
     text(caption,'travel-bodoni',818,425,342,68,ink,'left',true);
     mark(824,506,324,1.6);
     text(destinations[word]?destinations[word].kana+'　／　北海道':word,'travel-mincho',821,521,240,28);
@@ -311,26 +328,27 @@ export function gridStencil(plan,flow=false){
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   const letters=Array.from(word);
   const open=flow==='edge'?printCuts(letters.length):null;
-  fields(letters.length).forEach(([x,y,w,h],i)=>{
+  const kana=flow==='kana'&&kanaBoxes(word);
+  (kana||fields(letters.length)).forEach(([x,y,w,h],i)=>{
     ctx.clearRect(0,0,res,res);
     ctx.font=face;
     const ch=letters[i],m=ctx.measureText(ch);
     const a=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,b=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
     if((!a||!b)&&!open)return;
     ctx.save();
-    const margin=flow ? (inverse ? -16 : 33) : (inverse ? 89 : 42);
+    const margin=kana?(inverse?6:53):flow ? (inverse ? -16 : 33) : (inverse ? 89 : 42);
     const small=/[ぁぃぅぇぉっゃゅょァィゥェォッャュョ]/.test(ch);
     if(small){ctx.translate(res*.12,res*.24);ctx.scale(.73,.73)}
     ctx.translate(margin,margin);
     ctx.scale((res-margin*2)/(a||1),(res-margin*2)/(b||1));
     ctx.fillText(ch,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);
-    if(inverse&&flow){
+    if(inverse&&flow&&!kana){
       // Open the ends into the gutters and retain more of the scene.
       ctx.globalCompositeOperation='destination-out';
       ctx.lineWidth=10;ctx.lineJoin='round';
       ctx.strokeText(ch,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);
     }else if(!inverse){
-      ctx.strokeStyle='black';ctx.lineWidth=8;ctx.lineJoin='round';
+      ctx.strokeStyle='black';ctx.lineWidth=kana&&'しんつとべり'.includes(ch)?21:8;ctx.lineJoin='round';
       ctx.strokeText(ch,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);
     }
     ctx.restore();

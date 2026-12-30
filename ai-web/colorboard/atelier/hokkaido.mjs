@@ -126,17 +126,16 @@ function place(windows,[left,top,width,height],first){
 }
 
 export function gridCity(word){
-  return Object.keys(destinations).find(city=>city===word || (word.length===1&&destinations[city].id&&city.includes(word)));
+  return Object.keys(destinations).find(city=>city===word || (destinations[city].id&&destinations[city].kana===word));
 }
 
 export function hokkaidoLayout(word,space,seed){
   const glyphs=space?negative:positive;
   const letters=Array.from(word);
-  if(!destinations[word]?.id && !(letters.length===1&&glyphs[word]))return null;
+  if(!destinations[word]?.id)return null;
   const pair=letters.length===2;
   const areas=pair?[[39,43,716,513],[414,611,750,542]]:
     [[39,42,532,513],[621,42,539,513],[41,614,537,526]];
-  if(letters.length===1)return place(glyphs[word],[64,81,1072,1048],0);
   // Give the main scenes first choice of uploads. Reserve the next
   // photograph for the opposite corner before filling detail windows.
   const corners=pair?[
@@ -156,3 +155,77 @@ export function hokkaidoLayout(word,space,seed){
     return {...p,slot};
   }));
 }
+
+// One reading flows across the sheet. The cuts are in sheet coordinates
+// so a scene can continue through several syllables and across panel seams.
+const readings={
+  しんちとせ:{
+    boxes:[[61,68,290,420],[387,104,375,377],[781,46,367,454],
+           [132,558,388,476],[551,524,452,480]],
+    order:[0,4,1,7,3,9,5,2,10,8,6],
+    details:[[5,55,115,126,186],[6,495,352,144,120],[7,931,81,176,100],
+             [8,135,816,154,155],[9,720,605,144,145],[10,840,844,158,145]]
+  },
+  のぼりべつ:{
+    boxes:[[34,129,379,364],[421,65,363,413],[864,88,281,417],
+           [43,547,530,403],[594,551,554,440]],
+    order:[4,9,0,1,3,2,6,5,7,10,8],
+    details:[[5,43,267,124,143],[6,442,106,122,137],[7,968,307,156,156],
+             [8,95,722,152,158],[9,408,787,162,119],[10,809,841,182,132]]
+  },
+  おたる:{
+    boxes:[[30,337,391,504],[424,297,367,509],[795,372,378,512]],
+    order:[4,0,1,7,9,3,6,5,2,8,10],
+    details:[[6,31,608,139,118],[7,525,370,121,110],[8,1052,568,118,147],
+             [9,604,89,181,129],[10,677,942,155,155]]
+  }
+};
+export const kanaBoxes=word=>readings[word]?.boxes;
+export function kanaLayout(word,space,seed){
+  const reading=readings[word];
+  if(!reading)return null;
+  const short=reading.boxes.length===3;
+  const windows=short?[
+    [0,43,349,224,467],[0,217,312,194,542],[1,427,264,323,553],
+    [1,648,320,135,458],[2,801,386,324,464],[2,936,332,212,559]
+  ]:[
+    [0,41,79,255,427],[0,231,121,166,338],[1,401,56,303,452],
+    [1,633,37,164,435],[2,811,68,340,430],[2,941,33,169,193],
+    [3,65,553,259,440],[3,260,531,304,463],[4,580,569,344,433],[4,866,514,293,424]
+  ];
+  const result=windows.map(([slot,x,y,w,h])=>({
+    slot,points:rect(x,y,w,h),linked:true,cut:'kana'
+  }));
+  const loose=short?[
+    [3,72,98,369,175],[3,37,163,149,136],[4,426,61,246,212],
+    [5,717,910,353,220],[5,1017,977,145,126]
+  ]:[];
+  // In negative space every overlapping print shares the same opening.
+  for(const [slot,x,y,w,h] of loose){
+    result.push({slot,points:rect(x,y,w,h),linked:true});
+  }
+  for(const [slot,x,y,w,h] of reading.details){
+    const outside=short&&(y+h<=297||y>=884);
+    result.push({slot,points:rect(x,y,w,h),linked:true,
+      cut:space&&!outside?'kana':false,border:3,opacity:96});
+  }
+  // Keep the location of each accent tied to its parent photograph.
+  // On paper these small fragments step beyond the curved silhouette.
+  if(!space){
+    const edges=short?[[0,121,408,120,165],[1,552,671,182,98],[2,820,646,109,133]]:
+      word==='しんちとせ'?[[0,119,340,133,111],[1,420,219,125,130],[2,836,163,156,103],
+        [3,360,872,157,113],[4,602,684,131,120]]:
+      [[0,236,363,123,101],[1,446,335,103,130],[2,905,112,72,169],
+        [3,248,632,120,126],[4,800,569,165,130]];
+    for(const [slot,x,y,w,h] of edges){
+      result.push({slot,points:rect(x,y,w,h),border:3,opacity:94,linked:true});
+    }
+  }
+  const seams=short?[[1,435,577,245,162],[0,62,394,177,149],[2,841,479,206,177]]:
+    [[1,420,240,192,212],[2,843,185,205,221],[3,266,658,204,238],[4,601,664,238,175]];
+  for(const [slot,x,y,w,h] of seams){
+    result.push({slot,points:rect(x+(seed%2?18:0),y,w,h),border:3,linked:true,cut:'kana'});
+  }
+  return result;
+}
+export const kanaOrder=word=>readings[word]?.order;

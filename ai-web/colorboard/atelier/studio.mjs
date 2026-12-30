@@ -2523,21 +2523,21 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('grid-caption').value=p.caption;
     const word=gridCity(p.word),city=destinations[word]?.id;
     for(const b of glyph.querySelectorAll('[data-grid-city]'))b.setAttribute('aria-pressed',String(b.dataset.gridCity===word));
-    const letters=glyph.querySelector('.grid-letters');
-    letters.hidden=!city;
-    if(city&&letters.dataset.city!==city){
-      letters.dataset.city=city;
-      letters.replaceChildren(...[word,...word].map(value=>{
+    const readings=glyph.querySelector('.grid-readings');
+    readings.hidden=!city;
+    if(city&&readings.dataset.city!==city){
+      readings.dataset.city=city;
+      readings.replaceChildren(...[destinations[word].kana,word].map(value=>{
         const btn=document.createElement('button');
         btn.type='button';
-        btn.dataset.gridLetter=value;
-        btn.textContent=value===word?'整组':value;
+        btn.dataset.gridReading=value;
+        btn.textContent=value;
         btn.onclick=()=>selectGridWord(value);
         return btn;
       }));
     }
-    for(const b of letters.children)b.setAttribute('aria-pressed',String(b.dataset.gridLetter===p.word));
-    const preview=city&&word!==p.word?city+'-'+word.indexOf(p.word):city;
+    for(const b of readings.children)b.setAttribute('aria-pressed',String(b.dataset.gridReading===p.word));
+    const preview=city&&word!==p.word?city+'-kana':city;
     for(const b of glyph.querySelectorAll('[data-grid-mode]')){
       b.setAttribute('aria-pressed',String(b.dataset.gridMode===p.mode));
       const img=b.querySelector('img');
@@ -2575,7 +2575,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     changeGrid({word,caption});
   }
   $('grid-word').onchange=e=>selectGridWord(e.target.value);
-  for(const b of glyph.querySelectorAll('[data-grid-city]'))b.onclick=()=>selectGridWord(b.dataset.gridCity);
+  for(const b of glyph.querySelectorAll('[data-grid-city]'))b.onclick=()=>{
+    const place=destinations[b.dataset.gridCity];
+    selectGridWord(place.id?place.kana:b.dataset.gridCity);
+  };
   for(const b of glyph.querySelectorAll('[data-grid-mode]'))b.onclick=()=>{
     if(gridPlan()?.mode!==b.dataset.gridMode)changeGrid({mode:b.dataset.gridMode});
   };

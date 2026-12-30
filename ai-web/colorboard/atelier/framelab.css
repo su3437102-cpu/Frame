@@ -617,8 +617,8 @@
 .grid-picks span {margin-right:auto}
 .grid-picks button,.grid-choices button {min-width:0;background:var(--white);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:7px 10px;font:inherit;cursor:pointer}
 .grid-cities button {flex:1;white-space:nowrap;padding-inline:3px}
-.grid-letters:not([hidden]) {justify-content:center;gap:2px;margin-top:-6px}
-.grid-letters button {padding:4px 13px;background:none;border-color:transparent}
+.grid-readings:not([hidden]) {justify-content:center;gap:2px;margin-top:-6px}
+.grid-readings button {padding:4px 13px;background:none;border-color:transparent}
 .grid-choices img {display:block;width:100%;max-height:140px;aspect-ratio:1;object-fit:contain;margin:0 auto 7px}
 .grid-picks button[aria-pressed=true],.grid-choices button[aria-pressed=true] {color:var(--accent-ink);background:var(--soft);border-color:currentColor}
 #glyph-studio .grid-quantity {display:grid;grid-template-columns:auto minmax(0,1fr) 42px;align-items:center;gap:12px}

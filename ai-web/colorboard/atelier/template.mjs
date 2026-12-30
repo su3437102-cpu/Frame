@@ -176,13 +176,13 @@ export function atelierMarkup(assetRoot) {
                   <div class="grid-picks grid-cities" role="group" aria-label="北海道地名">
                     ${Object.keys(destinations).map(word=>`<button type="button" data-grid-city="${word}">${word}</button>`).join('')}
                   </div>
-                  <div class="grid-picks grid-letters" role="group" aria-label="按字选择" hidden></div>
+                  <div class="grid-picks grid-readings" role="group" aria-label="地名写法" hidden></div>
                   <div class="grid-choices" role="group" aria-label="字形方式">
                     <button type="button" data-grid-mode="photo"><img alt="" src="${assetRoot}grid-photo.webp">照片成字</button>
                     <button type="button" data-grid-mode="space"><img alt="" src="${assetRoot}grid-space.webp">留白成字</button>
                   </div>
                   <div class="trip-pair">
-                    <label>字形 · 1–4 字<input id="grid-word" type="text" maxlength="8" value="札幌"></label>
+                    <label>地名或自定义字形<input id="grid-word" type="text" maxlength="8" value="札幌"></label>
                     <label>题字<input id="grid-caption" type="text" maxlength="28" value="SAPPORO"></label>
                   </div>
                   <div class="grid-picks" role="group" aria-label="背景"><span>背景</span>
