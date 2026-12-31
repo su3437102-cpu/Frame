@@ -971,7 +971,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     return sourceFor(currentLayer()) || sourceFor(state.layers.findLast(sourceFor));
   }
 
-  async function useMaterials(records, {append = false} = {}) {
+  async function useMaterials(records, {append = false, journalOnly = false} = {}) {
     if (!ready) await loaded;
     if (!records.length) return 0;
     if (records.length > MAX_UPLOADS) throw new Error('一次最多可拼贴 ' + MAX_UPLOADS + ' 张素材。');
@@ -982,6 +982,12 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     const combined = [...new Set([...state.uploads, ...ids])];
     if (append && combined.length > MAX_UPLOADS) {
       throw new Error('画布最多使用 ' + MAX_UPLOADS + ' 张素材，请先在素材盘移除几张。');
+    }
+    // Adding journal sources must not add loose layers over the current design.
+    if (journalOnly) {
+      edit(() => { state.uploads = combined }, '已导入 ' + ids.length + ' 张照片，请选择手记版式或生成智能拼贴。');
+      clearSmart('照片已更新，请重新生成预览。');
+      return ids.length;
     }
     edit(() => {
       state.example = false;
@@ -1308,14 +1314,14 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }
   }
 
-  async function queueFiles(files) {
+  async function queueFiles(files, {journalOnly = false} = {}) {
     const selectedFiles = Array.from(files);
     if (!selectedFiles.length) return;
     if (selectedFiles.some(file => (file.type && !file.type.startsWith('image/')) || !file.size || file.size > 32 * 1024 * 1024)) {
       notice('请选择 32 MB 以内的图片。');
       return;
     }
-    if (activeTab==='compose' && solo.open && !solo.hidden &&
+    if (!journalOnly && activeTab==='compose' && solo.open && !solo.hidden &&
         ((theme.key==='food' && inkMode && state.layers.some(l=>l.dishInk)) ||
          (theme===general && state.journalPlan?.theme==='general' && state.style===smartDesign.id))) {
       return importSolo(selectedFiles);
@@ -1324,7 +1330,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       id:crypto.randomUUID(), name:file.name, kind:'source', blob:file
     }));
     try {
-      await useMaterials(records, {append:true});
+      await useMaterials(records, {append:true, journalOnly});
     } catch (error) {
       if (!signal.aborted) notice(error.message || '无法导入这组照片。');
     }
@@ -2115,6 +2121,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   const localSamples = lilyPhotoLibrary.filter(a=>a.privateSample);
   const packReady = ()=>localSamples.every(a=>images.get(a.id)?.image);
+  $('journal-photos').onclick=()=>$('journal-images').click();
+  $('journal-images').onchange=event=>{
+    queueFiles(event.target.files, {journalOnly:true});
+    event.target.value='';
+  };
   $('journal-import').onclick=()=>$('journal-pack').click();
   $('journal-pack').onchange=async event=>{
     const file=event.target.files[0];
@@ -2454,8 +2465,13 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function syncJournalLayout(){
     if($('template-choices').hidden)return;
     const recipe=lilyTemplates.find(r=>r.id===state.style);
+    const smart=state.style===smartDesign.id && !state.journalPlan?.theme && state.journalPlan?.rule!=='dish-sketch';
+    $('journal-next').hidden=smart;
     $('journal-next').disabled=!recipe||saving;
-    $('journal-current').textContent=recipe?recipe.name:'选择手记版式';
+    smartNext.hidden=!smart;
+    const count=smartSources().length;
+    const name=recipe?.name || (smart?'智能拼贴':'选择手记版式');
+    $('journal-current').textContent=count?count+' 张照片 · '+name:name;
     $('template-guide').hidden=!recipe;
     $('template-guide-text').textContent=recipe?recipe.rule+(packReady()?' 样片已载入。':' 优先使用你的照片，剩余位置由素材盘补齐。'):'';
     for(const b of root.querySelectorAll('[data-journal-layout]')){
@@ -2828,7 +2844,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       option.setAttribute('aria-pressed', String(option === button));
     }
     templateIndex.hidden = filter !== 'all';
-    solo.hidden = filter !== 'solo';
+    $('solo-head').hidden = solo.hidden = filter !== 'solo';
     if (!solo.hidden) {
       if(ready&&state.style===smartDesign.id&&state.journalPlan?.theme)restoreGeneral();
       else if (solo.open && ready) populateSolo();
@@ -2854,7 +2870,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(ready&&uncomposed&&!activeArt()&&artSources().length)applyArt({});
     }
     smartPreview.closest('details').hidden = filter !== 'journal';
-    $('template-choices').hidden = filter !== 'journal';
+    $('journal-head').hidden = $('template-choices').hidden = filter !== 'journal';
     syncJournalLayout();
     if (pickedTemplate && filter !== 'journal') {
       pickedTemplate = undefined;
@@ -3198,20 +3214,21 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if(cityKit&&theme===cityTheme&&!photos.includes(cityKit[2]))photos.unshift(cityKit[2]);
     const samples=theme===general?subjects.map(t=>new Option('内置示例 · '+(t.key==='food'?'草莓':t.name),t.sample)):[new Option('内置示例','')];
     if(!manualLead||!photos.some(a=>a.id===id)&&!samples.some(o=>o.value===id))id=chooseLead(photos);
+    $('solo-count').textContent=photos.length?photos.length+' 张照片':'内置样片';
     picker.replaceChildren(...samples,...photos.map(a=>new Option(a.name,a.id)));
     picker.value=id||samples[0].value;
   }
   $( 'food-mode' ).onchange=()=>{resetLayout(false);previewSolo()};
   const plates=platePicker($('food-kit'),previewSolo);
   const used=document.createElement('div');
-  used.style.cssText='display:flex;gap:6px;overflow-x:auto';
+  used.className='shelf-sources';
   picker.parentElement.after(used);
   function showSources(list){
     used.replaceChildren();
     for(const a of new Set(list.filter(Boolean))){
       const b=document.createElement('button'),img=document.createElement('img');
-      b.type='button';b.className='button outline';b.style.cssText='height:auto;flex:none;padding:4px';
-      img.src=a.src;img.alt=a.name;img.style.cssText='width:60px;height:48px;object-fit:cover;display:block';
+      b.type='button';b.className='button outline';
+      img.src=a.src;img.alt=a.name;
       b.append(img,theme.key==='food'&&inkMode?(a.id===picker.value?'当前':'选用'):a===list[0]?'主图':'副图');
       b.onclick=()=>{picker.value=a.id;manualLead=true;previewSolo()};
       used.append(b);
@@ -3461,7 +3478,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   };
   $('ridge-demo').onchange=()=>{manualLead=true;picker.value='';resetLayout(false);previewSolo()};
   picker.onchange=()=>{manualLead=true;previewSolo()};
-  $('solo-upload').onclick=()=>$('solo-file').click();
+  $('solo-upload').onclick=()=>{solo.open=true; $('solo-file').click()};
   $('solo-file').onchange=e=>{
     const files=Array.from(e.target.files);
     e.target.value='';

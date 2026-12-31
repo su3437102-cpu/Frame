@@ -32,6 +32,21 @@ test('the original art and photo essay controls survive without adding sliders t
   }
 });
 
+test('every template shares the photo import and remix positions, with one control per action', () => {
+  const html = atelierMarkup('');
+  const headers = [...html.matchAll(/class="shelf-head"[^>]*>[\s\S]*?<\/div>([\s\S]*?)<\/div>/g)].map(m => m[1]);
+  const pairs = headers.map(header => [...header.matchAll(/<button [^>]*id="([^"]+)"/g)].slice(0,2).map(m => m[1]));
+  assert.deepEqual(pairs, [
+    ['solo-upload','solo-next'], ['journal-photos','journal-next'], ['grid-import','grid-next'],
+    ['trip-import','trip-next'], ['art-import','art-shuffle']
+  ]);
+  for (const id of [...pairs.flat(),'journal-smart-next','journal-import']) {
+    assert.equal(html.split('id="'+id+'"').length,2,id);
+  }
+  assert.deepEqual([...html.matchAll(/class="complexity-track">[^\n]*?<input [^>]*id="([^"]+)"/g)].map(m=>m[1]).sort(),
+    ['art-level','essay-density']);
+});
+
 test('retired film layouts still resolve for saved projects', () => {
   assert.ok(!CollageTemplates.groups.some(g=>g.id==='film'));
   assert.ok(!CollageTemplates.designs.some(d=>d.group==='film'));

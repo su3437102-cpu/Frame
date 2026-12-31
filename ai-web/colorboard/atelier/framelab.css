@@ -485,22 +485,10 @@
 /* Template navigation and the three entry points share the inspector width. */
 .atelier #travel-studio:not([hidden]) {display:grid;gap:14px}
 #travel-studio [hidden] {display:none}
-.trip-header {display:flex;align-items:center;gap:12px}
-.trip-header img {display:block;object-fit:cover;border-radius:4px}
-.trip-header div {display:grid;gap:5px}
-.trip-header strong {font-size:14px}
-#trip-variant {color:var(--muted)}
-#trip-next {margin-left:auto;min-width:78px;min-height:34px}
-@media (pointer:coarse) {#trip-next {min-height:44px}}
-.trip-source {display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:8px;border-block:1px solid var(--line);padding:10px 0}
-.trip-source img {width:36px;height:40px;object-fit:cover;border-radius:3px}
 .trip-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .trip-pair label {display:grid;gap:5px;min-width:0;color:var(--muted)}
 .trip-wide {grid-column:1/-1}
 #glyph-studio input[type=text],#travel-studio select,#travel-studio input:is([type=text],[type=date]) {font:inherit;background:var(--sand);border:1px solid var(--line);color:var(--ink);border-radius:5px;height:34px;padding:0 8px;width:100%;min-width:0;box-sizing:border-box}
-.trip-range {display:grid;grid-template-columns:auto minmax(0,1fr) 40px;align-items:center;gap:10px}
-.trip-range output {text-align:right;color:var(--accent-ink);font-variant-numeric:tabular-nums}
-.trip-range input {width:100%;margin:0}
 .trip-switches,.trip-switches label {display:flex;align-items:center;justify-content:space-between;gap:6px}
 .trip-switches input {margin:0}
 #trip-status {color:var(--muted);line-height:1.55}
@@ -609,7 +597,6 @@
 }
 
 .atelier #glyph-studio:not([hidden]),#essay-controls:not([hidden]),#glyph-controls:not([hidden]) {display:grid;gap:14px;min-width:0}
-#grid-next {margin-left:auto;min-width:76px}
 #grid-count,#glyph-studio p {color:var(--muted);font-size:12px;line-height:1.6;margin:0}
 #glyph-studio p a {color:var(--accent-ink);white-space:nowrap}
 .grid-choices,.grid-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -645,21 +632,245 @@
 @container(max-width:310px){.atelier #template-filters {grid-template-columns:repeat(3,1fr)}}
 @media(pointer:coarse){#glyph-studio button {min-height:44px}}
 
-.atelier .complexity-track {
+/* Only the template inspector shares these metrics. Keep the overview,
+   canvas, export and layer inspector independent. */
+#template-shelf {
+  --tool-height: 34px;
+  --tool-gap: 8px;
+  --section-gap: 12px;
+  --preview-height: clamp(76px, 22cqi, 114px);
+  --tool-label: 56px;
+  --tool-value: 44px;
+}
+@media(pointer:coarse) {
+  #template-shelf {--tool-height:44px}
+}
+#template-shelf :is(#glyph-studio,#travel-studio,#art-studio,#essay-controls,#glyph-controls):not([hidden]) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  margin:0;
+  gap:var(--section-gap);
+  font-size:12px;
+}
+#template-shelf .shelf-head:not([hidden]) {
+  display:flex;
+  gap:var(--tool-gap);
+  align-items:center;
+  min-width:0;
+  min-height:44px;
+}
+#template-shelf .shelf-title {
+  display:grid;
+  flex:1;
+  min-width:0;
+  gap:3px;
+}
+#template-shelf .shelf-title strong {font-size:14px;line-height:20px;font-weight:650}
+#template-shelf .shelf-title span {
+  font-size:12px;
+  font-weight:400;
+  color:var(--muted);
+  line-height:17px;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+#template-shelf #trip-cover {border-radius:4px;object-fit:cover;order:-1}
+#template-shelf .shelf-head button, #template-shelf .journal-smart-actions button {
+  margin:0;
+  width:78px;
+  padding:0 6px;
+  flex:none;
+  white-space:nowrap;
+}
+#template-shelf :is(.button,.grid-picks button,select,input[type=text],input[type=date]) {
+  min-width:0;
+  min-height:var(--tool-height);
+  box-sizing:border-box;
+  border-radius:6px;
+  font-size:12px;
+}
+#template-shelf :is(select,input[type=text],input[type=date]) {
+  width:100%;
+  max-width:100%;
+  height:var(--tool-height);
+  padding:0 9px;
+  border:1px solid var(--line);
+  color:var(--ink);
+  background-color:var(--white);
+  font-family:inherit;
+  font-weight:400;
+  text-overflow:ellipsis;
+}
+#template-shelf input[type=checkbox] {width:15px;height:15px;margin:0;accent-color:var(--accent-ink)}
+#template-shelf :is(.essay-notes,.journal-smart-cutout,.trip-switches label,#dish-tools label):not([hidden]) {
+  display:flex;
+  align-items:center;
+  gap:var(--tool-gap);
+  min-height:var(--tool-height);
+  font-size:12px;
+  cursor:pointer;
+}
+#template-shelf :is(#dish-tools,.trip-switches) input[type=color] {width:44px;height:28px}
+#template-shelf :is(.trip-source,.grid-actions,.trip-pair,.grid-picks,#dish-modes,.art-fx,.journal-smart-actions) {
+  gap:var(--tool-gap);
+}
+#template-shelf .trip-source {
+  display:grid;
+  align-items:center;
+  grid-template-columns:var(--tool-height) minmax(0,1fr);
+}
+#template-shelf .trip-source img {width:100%;height:var(--tool-height);object-fit:cover;border-radius:5px}
+#template-shelf .grid-actions {grid-template-columns:1fr}
+#template-shelf #grid-regions {background:var(--white);border:1px solid var(--line);color:var(--ink)}
+#template-shelf .color-row:not([hidden]) {
+  display:grid;
+  grid-template-columns:var(--tool-label) minmax(0,1fr);
+  gap:var(--tool-gap);
+  align-items:center;
+  font-size:12px;
+  margin-block:var(--section-gap);
+}
+#template-shelf :is(.journal-smart,#solo) {padding:0;margin:0;border:0}
+#template-shelf :is(.journal-smart,#solo,#dish-area)>summary {
+  min-height:var(--tool-height);
+  line-height:var(--tool-height);
+  cursor:pointer;
+  padding:0;
+  font-size:12px;
+  font-weight:600;
+}
+#template-shelf :is(.journal-smart,#solo) {margin-top:var(--section-gap);border-top:1px solid var(--line)}
+#template-shelf details.journal-smart[open] .journal-smart-actions {margin-block:var(--tool-gap) var(--section-gap)}
+#template-shelf :is(.style-note,#template-guide) {min-height:0;margin-block:var(--tool-gap)}
+#template-shelf .journal-smart[open] {padding-bottom:var(--tool-gap)}
+#template-shelf .journal-smart .journal-smart-actions {justify-content:flex-end}
+#template-shelf :is(#template-guide,.style-note,#trip-status,#art-tip,#glyph-studio p) {
+  font-size:12px;
+  color:var(--muted);
+  line-height:1.65;
+  overflow-wrap:anywhere;
+}
+#template-shelf #template-guide:not([hidden]) {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:var(--tool-gap);
+  margin-top:var(--section-gap);
+}
+#template-guide-text {flex-basis:100%}
+#template-shelf :is(#solo-credit,#template-photo-credits,#glyph-studio p a) {font-size:12px;color:var(--accent-ink)}
+#template-shelf #solo .journal-smart-actions {margin-top:var(--tool-gap);justify-content:flex-start}
+#template-shelf .shelf-sources {display:flex;overflow:auto;gap:var(--tool-gap)}
+#template-shelf .shelf-sources:empty {display:none}
+#template-shelf .shelf-sources button {flex:none;padding:4px 8px 4px 4px;height:auto}
+#template-shelf .shelf-sources img {width:56px;height:44px;object-fit:cover;border-radius:3px}
+
+/* Shared preview slot, caption line and selection treatment. */
+#template-shelf :is(#solo-themes,.art-choices,.grid-choices,#template-choices ul) {gap:var(--tool-gap)}
+#template-shelf :is(#solo-themes,.art-choices,.grid-choices,#template-choices) button:not(.button) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--preview-height) 18px;
+  align-items:center;
+  justify-items:center;
+  gap:6px;
+  min-width:0;
+  padding:7px 5px;
+  border:1px solid var(--line);
+  border-radius:7px;
+  background:var(--white);
+  color:var(--ink);
+  text-align:center;
+  font:600 12px/18px var(--sans);
+  cursor:pointer;
+}
+#template-shelf :is(#solo-themes,.grid-choices) button>:is(img,.solo-stack),
+#template-shelf #template-choices .journal-image-mat {
+  width:100%;
+  height:100%;
+  max-height:none;
+  min-width:0;
+  aspect-ratio:auto;
+  margin:0;
+  padding:0;
+  background:none;
+  border:0;
+  object-fit:contain;
+}
+#template-shelf .art-choices canvas {width:auto;max-width:100%;height:100%;object-fit:contain}
+#template-shelf #template-choices .journal-image-mat img {width:100%;height:100%;min-height:0;object-fit:contain}
+#template-shelf #template-choices .journal-example-title {
+  font:inherit;
+  color:inherit;
+  max-width:100%;
+  padding:0;
+  background:none;
+}
+#template-shelf :is(#solo-themes,.art-choices,.grid-choices,#template-choices,#dish-modes,.grid-picks,.art-settings,.art-fx,#solo-points) button[aria-pressed=true],
+#template-shelf #art-print[aria-pressed=true] {
+  border-color:var(--accent-ink);
+  color:var(--accent-ink);
+  background:var(--soft);
+  box-shadow:none;
+}
+@media(hover:hover){
+  #template-shelf :is(.shelf-head,#solo,.journal-smart,#art-studio,#template-choices,#glyph-studio,#travel-studio) button:enabled:hover {
+    border-color:var(--accent-ink);
+  }
+}
+
+/* Keep the left edge of the tracks and the right edge of the numeric
+   readouts aligned. Art has a fourth column for Auto / Reset. */
+#template-shelf :is(.trip-range,.grid-quantity,#dish-adjust label,#dish-lines label,#art-studio .art-settings):not([hidden]) {
+  display:grid;
+  grid-template-columns:var(--tool-label) minmax(0,1fr) var(--tool-value);
+  align-items:center;
+  column-gap:var(--tool-gap);
+  row-gap:0;
+  min-height:var(--tool-height);
+  font-size:12px;
+  font-weight:500;
+  line-height:1.5;
+}
+#template-shelf #art-studio .art-settings:not([hidden]) {
+  grid-template-columns:var(--tool-label) minmax(0,1fr) var(--tool-value) 50px;
+  row-gap:6px;
+}
+#template-shelf :is(#art-studio,.grid-quantity,.trip-range,#dish-adjust,#dish-lines) output {
+  font-size:12px;
+  font-weight:600;
+  color:var(--accent-ink);
+  font-variant-numeric:tabular-nums;
+  text-align:right;
+  white-space:nowrap;
+}
+#template-shelf input[type=range] {
+  width:100%;
+  min-width:0;
+  min-height:var(--tool-height);
+  height:var(--tool-height);
+  margin:0;
+  padding:0;
+  accent-color:var(--accent-ink);
+  cursor:pointer;
+}
+#template-shelf .complexity-track {
   display:grid;
   grid-template-columns:auto minmax(0,1fr) auto;
-  gap:8px;
+  gap:6px;
   align-items:center;
   min-width:0;
   font-size:11px;
   color:var(--muted);
 }
-.atelier .complexity-track input {
-  width:100%;
-  min-width:0;
-  min-height:32px;
-  accent-color:var(--accent-ink);
-  cursor:pointer;
-  margin:0;
+#template-shelf .shelf-ranges {display:grid;grid-template-columns:minmax(0,1fr)}
+@container (min-width:350px) and (max-width:609px){
+  #template-shelf #template-choices ul {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@media(pointer:coarse){.atelier .complexity-track input {min-height:44px}}
+@container (max-width:330px){
+  #template-shelf .shelf-head button {width:68px}
+  #template-shelf #trip-cover {display:none}
+  #template-shelf #art-studio .art-settings:not([hidden]) {grid-template-columns:44px minmax(0,1fr) 36px 42px}
+  #template-shelf .complexity-track {gap:3px}
+}
