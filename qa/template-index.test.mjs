@@ -4,19 +4,30 @@ import {existsSync} from 'node:fs';
 import {atelierMarkup} from '../ai-web/colorboard/atelier/template.mjs';
 import {CollageTemplates} from '../ai-web/colorboard/atelier/templates.mjs';
 
-test('the template shelf goes straight to the three photo essay presets', () => {
+test('template overview and navigation list the same five sections in order', () => {
   const html = atelierMarkup(new URL('../ai-web/colorboard/atelier/assets/', import.meta.url).href);
-  assert.doesNotMatch(html,/data-(?:open-template|filter|grid-style|grid-mode|grid-city)=/);
-  assert.match(html,/href="#glyph-studio">影像手记/);
-  const shelf=html.slice(html.indexOf('id="template-shelf"'),html.indexOf('<div hidden inert>'));
-  assert.doesNotMatch(shelf,/单主体|艺术拼贴|摄影手记|日本旅行|字形九宫/);
-  assert.deepEqual([...shelf.matchAll(/data-density="(\d+)"/g)].map(m=>m[1]),['0','50','100']);
-  for(const key of ['grid-next','essay-density','essay-notes','grid-quantity','grid-import','grid-regions']){
-    assert.ok(shelf.includes('id="'+key+'"'),key);
+  assert.equal((html.match(/id="trip-next"/g)||[]).length,1);
+  assert.ok(!html.includes('data-trip="'));
+  const sections = ['solo','art','journal','travel','glyph'];
+  assert.deepEqual([...html.matchAll(/data-filter="(\w+)"/g)].map(m=>m[1]), ['all',...sections]);
+  assert.deepEqual([...html.matchAll(/data-open-template="(\w+)"/g)].map(m=>m[1]), sections);
+  const covers = [...html.matchAll(/class="template-covers">(.*?)<\/span>/g)];
+  assert.equal(covers.length, sections.length);
+  for (const [,cover] of covers) {
+    const images = [...cover.matchAll(/src="([^"]+)"/g)];
+    assert.ok(images.length);
+    for (const [,src] of images) assert.ok(existsSync(new URL(src)), src);
   }
-  const covers=[...shelf.matchAll(/<img src="([^"]+)"/g)];
-  assert.equal(covers.length,3);
-  for(const [,src] of covers)assert.ok(existsSync(new URL(src)),src);
+});
+
+test('only the photo essay offers a complexity slider, without removing other controls', () => {
+  const html = atelierMarkup('');
+  assert.doesNotMatch(html, /data-detail=|id="art-level"/);
+  assert.equal((html.match(/id="essay-density"/g)||[]).length,1);
+  assert.deepEqual([...html.matchAll(/data-density="(\d+)"/g)].map(m=>m[1]),['0','50','100']);
+  for (const id of ['art-fade','grid-quantity','grid-next','trip-next','solo-next','journal-next','art-shuffle']) {
+    assert.ok(html.includes('id="'+id+'"'),id);
+  }
 });
 
 test('retired film layouts still resolve for saved projects', () => {

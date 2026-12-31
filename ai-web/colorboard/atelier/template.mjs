@@ -1,13 +1,16 @@
+import {destinations} from './hokkaido.mjs';
 import { symbols } from './symbols.mjs';
 
 import {places} from './travel.mjs';
 
 const complexityTrack = input => `<span class="complexity-track"><span aria-hidden="true">低</span>${input}<span aria-hidden="true">高</span></span>`;
-const detailSlider = family => `<div class="template-detail">
-  <label for="${family}-detail">复杂度</label>
-  ${complexityTrack(`<input id="${family}-detail" data-detail="${family}" type="range" min="0" max="100" value="100" disabled>`)}
-  <output for="${family}-detail">100%</output>
-</div>`;
+const templateSections = [
+  {id:'solo', name:'单主体', description:'通用模板、食物与建筑', covers:['index-city','index-solo']},
+  {id:'art', name:'艺术拼贴', description:'几何重组与网格海报', covers:['index-poster','index-art']},
+  {id:'journal', name:'摄影手记', description:'智能拼贴与七款手记版式', covers:['study-lily-envelope','study-lily-disc']},
+  {id:'travel', name:'日本旅行', description:'城市封面与旅行题字', covers:['travel-street','travel-sun']},
+  {id:'glyph',name:'九宫拼贴',description:'影像手记与字形九宫',covers:['essay-dense','essay-air','grid-space']}
+];
 
 export function atelierMarkup(assetRoot) {
   return `<div class="atelier">${symbols}
@@ -27,7 +30,7 @@ export function atelierMarkup(assetRoot) {
         <button type="button" data-atelier-command="view">预览作品</button>
       </div></details>
       <details name="collage-workbench-menu"><summary>模板</summary><div class="spektralab-menu">
-        <a href="#glyph-studio">影像手记</a>
+        <a href="#templates">模板</a>
       </div></details>
     </nav>
     <h1 id="studio-title" class="spektralab-title">抠图拼图工作台</h1>
@@ -103,31 +106,21 @@ export function atelierMarkup(assetRoot) {
           <div class="inspector-content">
             <div class="inspector-panel" id="panel-compose" role="tabpanel" aria-labelledby="tab-compose" hidden>
               <section id="template-shelf" aria-label="模板">
-                <section id="glyph-studio" aria-label="影像手记">
-                  <div class="trip-header"><div><strong>九宫拼贴 · 影像手记</strong><span id="grid-count"></span></div>
-                    <button type="button" id="grid-next" class="button compact">换一版</button>
-                  </div>
-                  <div id="essay-controls">
-                    <div class="grid-choices essay-choices" role="group" aria-label="拼贴复杂度预设">
-                      ${[[0,'air','留白手记'],[50,'mix','错落拼贴'],[100,'dense','满版叠放']].map(([n,file,title])=>`<button type="button" data-density="${n}"><img src="${assetRoot}essay-${file}.webp" alt="">${title}</button>`).join('')}
-                    </div>
-                    <label class="grid-quantity"><span>复杂度</span>${complexityTrack('<input id="essay-density" type="range" min="0" max="100" value="100">')}<output for="essay-density" id="essay-level">100%</output></label>
-                    <label class="essay-notes"><input id="essay-notes" type="checkbox" checked>手记文字</label>
-                  </div>
-                  <label class="grid-quantity"><span>取图张数</span><input type="range" min="1" max="12" value="11" id="grid-quantity"><output for="grid-quantity" id="grid-used">11 张</output></label>
-                  <div id="grid-thumbs" aria-label="照片预览"></div>
-                  <div class="grid-actions">
-                    <button type="button" class="button outline compact" id="grid-import">导入照片 · 可多选</button>
-                    <button type="button" class="button compact" id="grid-regions">九宫格编辑</button>
-                  </div>
-                  <p><span id="grid-help">分隔线仅供预览。可移动照片、编辑文字，在九宫格编辑中按编号导出。</span><a href="${assetRoot}sapporo/SOURCES.txt" target="_blank" rel="noopener">样片来源</a></p>
-                </section>
-              </section>
-              <div hidden inert>
+                <div id="template-filters" role="group" aria-label="模板分类">
+                  <button type="button" data-filter="all" aria-pressed="true">全部</button>
+                  ${templateSections.map(({id,name})=>`<button type="button" data-filter="${id}" aria-pressed="false">${name}</button>`).join('')}
+                </div>
+                <div id="template-index">
+                  ${templateSections.map(({id,name,description,covers})=>`
+                    <button type="button" data-open-template="${id}" aria-label="进入${name}">
+                      <span class="template-covers">${covers.map(src=>`<img src="${assetRoot}${src}.webp" alt="" decoding="async">`).join('')}</span>
+                      <span class="template-caption"><strong>${name}</strong><span>${description}</span></span>
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="1.5"/></svg>
+                    </button>`).join('')}
+                </div>
                 <details id="solo" hidden>
                   <summary>智能切片</summary>
                   <div id="solo-themes" role="group" aria-label="单主体主题"></div>
-                  ${detailSlider('solo')}
                   <div id="dish-modes" hidden role="group" aria-label="食物模板">
                     <button type="button" class="button compact outline" id="dish-table" aria-pressed="true">餐桌手记</button>
                     <button type="button" class="button compact outline" id="dish-ink" aria-pressed="false">半幅手绘</button>
@@ -170,7 +163,6 @@ export function atelierMarkup(assetRoot) {
                   <summary>智能拼贴</summary>
                   <p class="style-note" id="journal-smart-status" role="status">导入或连入 1–7 张照片，即可预览排版。</p>
                   <label class="journal-smart-cutout"><input type="checkbox" id="journal-smart-cutout"> 尝试提取主体</label>
-                  ${detailSlider('smart')}
                   <canvas id="journal-smart-preview" aria-label="智能拼贴预览" hidden></canvas>
                   <div class="journal-smart-actions">
                     <button id="journal-smart-generate" type="button" class="button outline">生成预览</button>
@@ -178,13 +170,53 @@ export function atelierMarkup(assetRoot) {
                     <button id="journal-smart-apply" type="button" class="button primary" disabled>套用智能拼贴</button>
                   </div>
                 </details>
+                <section id="glyph-studio" aria-label="九宫拼贴" hidden>
+                  <div class="trip-header"><div><strong>九宫拼贴</strong><span id="grid-count"></span></div>
+                    <button type="button" id="grid-next" class="button compact">换一版</button>
+                  </div>
+                  <div class="grid-picks grid-cities" role="group" aria-label="九宫拼贴方式">
+                    <button type="button" data-grid-style="essay">影像手记</button>
+                    <button type="button" data-grid-style="type">字形九宫</button>
+                  </div>
+                  <div id="essay-controls">
+                    <div class="grid-choices essay-choices" role="group" aria-label="拼贴复杂度预设">
+                      ${[[0,'air','留白手记'],[50,'mix','错落拼贴'],[100,'dense','满版叠放']].map(([n,file,title])=>`<button type="button" data-density="${n}"><img src="${assetRoot}essay-${file}.webp" alt="">${title}</button>`).join('')}
+                    </div>
+                    <label class="grid-quantity"><span>复杂度</span>${complexityTrack('<input id="essay-density" type="range" min="0" max="100" value="100">')}<output for="essay-density" id="essay-level">100%</output></label>
+                    <label class="essay-notes"><input id="essay-notes" type="checkbox" checked>手记文字</label>
+                  </div>
+                  <div id="glyph-controls" hidden>
+                  <div class="grid-picks grid-cities" role="group" aria-label="北海道地名">
+                    ${Object.keys(destinations).map(word=>`<button type="button" data-grid-city="${word}">${word}</button>`).join('')}
+                  </div>
+                  <div class="grid-picks grid-readings" role="group" aria-label="地名写法" hidden></div>
+                  <div class="grid-choices" role="group" aria-label="字形方式">
+                    <button type="button" data-grid-mode="photo"><img alt="" src="${assetRoot}grid-photo.webp">照片成字</button>
+                    <button type="button" data-grid-mode="space"><img alt="" src="${assetRoot}grid-space.webp">留白成字</button>
+                  </div>
+                  <div class="trip-pair">
+                    <label>地名或自定义字形<input id="grid-word" type="text" maxlength="8" value="札幌"></label>
+                    <label>题字<input id="grid-caption" type="text" maxlength="28" value="SAPPORO"></label>
+                  </div>
+                  <div class="grid-picks" role="group" aria-label="背景"><span>背景</span>
+                    <button type="button" data-grid-bg="white">纯白</button>
+                    <button type="button" data-grid-bg="blur">照片虚化</button>
+                  </div>
+                  </div>
+                  <label class="grid-quantity"><span>取图张数</span><input type="range" min="1" max="12" value="11" id="grid-quantity"><output for="grid-quantity" id="grid-used">11 张</output></label>
+                  <div id="grid-thumbs" aria-label="照片预览"></div>
+                  <div class="grid-actions">
+                    <button type="button" class="button outline compact" id="grid-import">导入照片 · 可多选</button>
+                    <button type="button" class="button compact" id="grid-regions">九宫格编辑</button>
+                  </div>
+                  <p><span id="grid-help">可在画布上移动照片，在九宫格编辑中按编号导出。</span><a href="${assetRoot}sapporo/SOURCES.txt" target="_blank" rel="noopener">样片来源</a></p>
+                </section>
                 <section id="travel-studio" aria-label="日本旅行" hidden>
                   <div class="trip-header">
                     <img id="trip-cover" alt="" width="48" height="60">
                     <div><strong>日本旅行</strong><span id="trip-variant" aria-live="polite"></span></div>
                     <button type="button" id="trip-next" class="button compact primary">换一版</button>
                   </div>
-                  ${detailSlider('travel')}
                   <div class="trip-source">
                     <img alt="" id="trip-preview">
                     <select id="trip-photo" aria-label="旅行照片"></select>
@@ -220,10 +252,6 @@ export function atelierMarkup(assetRoot) {
                     <button type="button" id="art-poster"><canvas width="150" height="200"></canvas>网格海报</button>
                   </div>
                   <div class="art-settings">
-                    <label for="art-level">复杂度</label>
-                    ${complexityTrack('<input type="range" id="art-level" min="0" max="100" value="12">')}
-                    <output for="art-level" id="art-value">12%</output>
-                    <button type="button" id="art-auto" aria-pressed="true" class="button compact outline">自动</button>
                     <label for="art-fade">渐隐</label>
                     <input type="range" id="art-fade" min="0" max="100" value="0">
                     <output for="art-fade" id="art-fade-value">0%</output>
@@ -244,21 +272,20 @@ export function atelierMarkup(assetRoot) {
                     <button type="button" class="button compact primary" id="art-done">完成</button>
                   </div>
                   <div id="art-tip" role="status" hidden></div>
-                  <button type="button" id="art-print" data-art-fx="signal" class="button compact outline" aria-pressed="false" disabled>切片后效 · 复杂度 70% 起启用</button>
+                  <button type="button" id="art-print" data-art-fx="signal" class="button compact outline" aria-pressed="false" disabled>切片后效 · 4 张照片起自动启用</button>
                 </section>
                 <div id="template-choices" hidden>
                   <div class="journal-layout-bar">
                     <span id="journal-current" role="status">选择手记版式</span>
                     <button id="journal-next" type="button" class="button compact primary" disabled>换一版</button>
                   </div>
-                  ${detailSlider('journal')}
                   <ul aria-label="摄影手记版式"></ul></div>
                 <p id="template-guide" class="style-note" hidden><span id="template-guide-text" role="status"></span>
                   <button class="button outline" type="button" id="journal-import">载入本机样片包</button>
                   <input type="file" id="journal-pack" accept=".journal" hidden>
                   <a id="template-photo-credits" target="_blank" rel="noopener">素材来源</a>
                 </p>
-              </div>
+              </section>
             </div>
             <div class="inspector-panel region-panel" id="panel-regions" role="tabpanel" aria-labelledby="tab-regions" hidden>
               <label class="region-count" for="region-count">选区数量
@@ -488,7 +515,7 @@ export function atelierMarkup(assetRoot) {
       </div>
     </section>
     </details>
-    <section hidden inert id="templates" class="editorial template-library" aria-labelledby="template-tools-title">
+    <section id="templates" class="editorial template-library" aria-labelledby="template-tools-title">
       <div class="section-intro">
         <div><h2 id="template-tools-title" tabindex="-1">构图工具</h2></div>
         <p>选择模板开始构图。想换一张图时，在画布里选中对应图层，再点「替换图片」。</p>
