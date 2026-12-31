@@ -11,6 +11,8 @@ test('template overview and navigation list the same five sections in order', ()
   const sections = ['solo','art','journal','travel','glyph'];
   assert.deepEqual([...html.matchAll(/data-filter="(\w+)"/g)].map(m=>m[1]), ['all',...sections]);
   assert.deepEqual([...html.matchAll(/data-open-template="(\w+)"/g)].map(m=>m[1]), sections);
+  const captions=[...html.matchAll(/class="template-caption"><strong>([^<]+)<\/strong>/g)];
+  assert.deepEqual(captions.map(m=>m[1]),['单主体','艺术拼贴','摄影手记','日本旅行','九宫拼贴']);
   const covers = [...html.matchAll(/class="template-covers">(.*?)<\/span>/g)];
   assert.equal(covers.length, sections.length);
   for (const [,cover] of covers) {
@@ -20,12 +22,12 @@ test('template overview and navigation list the same five sections in order', ()
   }
 });
 
-test('only the photo essay offers a complexity slider, without removing other controls', () => {
+test('the original art and photo essay controls survive without adding sliders to other templates', () => {
   const html = atelierMarkup('');
-  assert.doesNotMatch(html, /data-detail=|id="art-level"/);
+  assert.doesNotMatch(html, /data-detail=/);
   assert.equal((html.match(/id="essay-density"/g)||[]).length,1);
   assert.deepEqual([...html.matchAll(/data-density="(\d+)"/g)].map(m=>m[1]),['0','50','100']);
-  for (const id of ['art-fade','grid-quantity','grid-next','trip-next','solo-next','journal-next','art-shuffle']) {
+  for (const id of ['art-level','art-auto','art-fade','grid-quantity','grid-next','trip-next','solo-next','journal-next','art-shuffle']) {
     assert.ok(html.includes('id="'+id+'"'),id);
   }
 });

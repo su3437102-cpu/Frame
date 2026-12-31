@@ -252,6 +252,10 @@ export function atelierMarkup(assetRoot) {
                     <button type="button" id="art-poster"><canvas width="150" height="200"></canvas>网格海报</button>
                   </div>
                   <div class="art-settings">
+                    <label for="art-level">复杂度</label>
+                    <input type="range" id="art-level" min="0" max="100" value="12">
+                    <output for="art-level" id="art-value">12%</output>
+                    <button type="button" id="art-auto" aria-pressed="true" class="button compact outline">自动</button>
                     <label for="art-fade">渐隐</label>
                     <input type="range" id="art-fade" min="0" max="100" value="0">
                     <output for="art-fade" id="art-fade-value">0%</output>
@@ -272,7 +276,7 @@ export function atelierMarkup(assetRoot) {
                     <button type="button" class="button compact primary" id="art-done">完成</button>
                   </div>
                   <div id="art-tip" role="status" hidden></div>
-                  <button type="button" id="art-print" data-art-fx="signal" class="button compact outline" aria-pressed="false" disabled>切片后效 · 4 张照片起自动启用</button>
+                  <button type="button" id="art-print" data-art-fx="signal" class="button compact outline" aria-pressed="false" disabled>切片后效 · 复杂度 70% 起启用</button>
                 </section>
                 <div id="template-choices" hidden>
                   <div class="journal-layout-bar">

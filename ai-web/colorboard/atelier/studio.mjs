@@ -2136,11 +2136,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }catch{notice('无法读取样片包，请选择完整的 .journal 文件。')}
   };
 
-  const artPanel=$('art-studio');
+  const artPanel=$('art-studio'),levelControl=$('art-level');
   const artSources=()=>state.uploads.map(id=>images.get(id)).filter(a=>a?.uploaded&&a.image);
   const samples=['ridge-town','ridge-sea','city-street','ridge-rail'];
   const defaultArt={shape:0,fade:0,edition:editions[0],seed:0,auto:true,classic:false,signal:true,poster:false,color:false,lines:false};
-  let previewKey='';
+  let previewKey='', sliding=false;
   const activeArt=()=>state.artPlan&&state.layers.some(l=>l.artPart)?state.artPlan:null;
   function isClassic(plan){
     return plan.classic??state.layers.some(l=>l.artPart&&l.montageRole);
@@ -2171,7 +2171,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     areaControls();
     const locked=!opts.poster&&(opts.classic||opts.level<70);
     $('art-print').disabled=locked;
-    $('art-print').textContent=locked?'切片后效 · 4 张照片起自动启用':'切片后效 · 字符 / 拖影 / 分色 / 网点';
+    $('art-print').textContent=locked?'切片后效 · 复杂度 70% 起启用':'切片后效 · 字符 / 拖影 / 分色 / 网点';
+    levelControl.value=opts.level;
+    $('art-value').value=opts.level+'%';
+    $('art-auto').setAttribute('aria-pressed',String(opts.auto));
     for(const b of artPanel.querySelectorAll('[data-art-fx]'))b.setAttribute('aria-pressed',String(b.id==='art-print'&&locked?false:opts[b.dataset.artFx]));
     $('art-fade').value=opts.fade;
     $('art-fade-value').value=opts.fade+'%';
@@ -2206,7 +2209,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       journal:null,journalPlan:null,montage:null,example:!photos[0].uploaded,artPlan:opts};
     selectedId=null;
   }
-  function applyArt(change){
+  function applyArt(change,dragging=false){
     if(!ready||saving)return;
     const photos=artSources();
     const opts={...settingsFor(photos),...change};
@@ -2218,7 +2221,11 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       if(!sample?.image)return notice('样片尚未载入，可直接导入自己的照片。');
       photos.push(sample);
     }
-    edit(()=>buildArt(photos,opts));
+    if(!sliding){finishFilter();checkpoint()}
+    sliding=dragging;
+    buildArt(photos,opts);
+    if(dragging&&viewportLayout===Renderer.dimensions(state).join('×')){syncArt();enqueuePaint()}
+    else render();
     notice('已重组画面，可单独移动和调整每个裁片。');
   }
   function shuffleArt(){
@@ -2244,6 +2251,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   $('art-clear-fade').addEventListener('click',()=>{changeFade(0);finishFilter();renderLayerPanel()});
   $('art-import').addEventListener('click',openFilePicker);
   $('art-shuffle').addEventListener('click',shuffleArt);
+  $('art-auto').addEventListener('click',()=>applyArt({auto:!settingsFor(artSources()).auto}));
   function chooseArt(poster){
     cancelArea();
     const {other,...current}=settingsFor(artSources());
@@ -2435,6 +2443,14 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       changeEffect(key,{[key]:!settingsFor(artSources())[key]});
     });
   }
+  levelControl.addEventListener('input',()=>applyArt({level:+levelControl.value,auto:false},true));
+  function endSlide(){
+    if(!sliding)return;
+    sliding=false;render();
+  }
+  levelControl.addEventListener('change',endSlide);
+  levelControl.addEventListener('blur',endSlide);
+
   function syncJournalLayout(){
     if($('template-choices').hidden)return;
     const recipe=lilyTemplates.find(r=>r.id===state.style);
