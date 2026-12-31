@@ -48,7 +48,6 @@ export async function mountAtelier(container, {source, inputs, project, theme, s
   }, {signal});
 
   let cutouts;
-  let gallery;
   let cutoutLoading;
   let cutoutStyle;
   const cutoutToggle = el('atelier-cutout');
@@ -58,8 +57,7 @@ export async function mountAtelier(container, {source, inputs, project, theme, s
   const studio = mountStudio({
     root, revealStudio:() => { outlet.scrollTop = 0; },
     assetRoot:assets, source, inputs, project, onSave, signal, loadJournalFonts,
-    onPhotoChange:() => cutouts?.refreshLinked(),
-    onTemplates:openGallery
+    onPhotoChange:() => cutouts?.refreshLinked()
   });
 
   function hideCutout() {
@@ -127,16 +125,6 @@ export async function mountAtelier(container, {source, inputs, project, theme, s
     event.stopPropagation();
     closeCutout();
   }, {signal});
-  function openGallery() {
-    gallery ??= import('./template-gallery.mjs').then(({createTemplateGallery}) => {
-      if (!signal.aborted) studio.mountTemplates(createTemplateGallery(root, assets));
-    }).catch(() => {
-      gallery = undefined;
-      el('template-groups').textContent = '模板暂未载入，可重新打开「模板」重试。';
-    });
-    return gallery;
-  }
-
   root.addEventListener('click', event => {
     const openMenu = menus.querySelector('details[open]');
     const command = event.target.closest?.('[data-atelier-command]');
@@ -154,12 +142,11 @@ export async function mountAtelier(container, {source, inputs, project, theme, s
     if (!target) return;
     event.preventDefault();
     if (openMenu) openMenu.open = false;
-    if (target.id === 'templates') {
+    if (target.id === 'glyph-studio') {
       el('tab-compose').click();
       outlet.scrollTop = 0;
-      const all = el('template-filters').querySelector('[data-filter="all"]');
-      all.click();
-      all.focus();
+      el('grid-next').focus({preventScroll:true});
+      target.scrollIntoView({block:'nearest'});
       return;
     }
     target.scrollIntoView({block:'start'});
@@ -169,16 +156,5 @@ export async function mountAtelier(container, {source, inputs, project, theme, s
     if (event.currentTarget.open) studio.mountReferences();
   }, {signal});
 
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      if (entry.target.id === 'templates') {
-        observer.unobserve(entry.target);
-        void openGallery();
-      }
-    }
-  }, {root:outlet, threshold:[0, .2]});
-  observer.observe(el('templates'));
-  signal.addEventListener('abort', () => observer.disconnect(), {once:true});
   return studio;
 }

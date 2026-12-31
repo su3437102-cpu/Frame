@@ -505,73 +505,6 @@
 .trip-switches input {margin:0}
 #trip-status {color:var(--muted);line-height:1.55}
 #trip-status:empty {display:none}
-@container(max-width:335px){
-  #template-filters button {font-size:11px}
-}
-.atelier #template-filters {
-  display: grid;
-  grid-template-columns: .65fr .94fr repeat(4,1.16fr);
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 12px;
-}
-#template-filters button {
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 0 2px;
-  min-height: 38px;
-  font: inherit;
-  font-weight: 550;
-  white-space: nowrap;
-  cursor: pointer;
-}
-#template-filters button:hover {color: var(--ink)}
-#template-filters button[aria-pressed="true"] {
-  color: var(--accent-ink);
-  border-color: currentColor;
-}
-#template-index:not([hidden]) {
-  display: grid;
-  gap: 10px;
-}
-#template-index button {
-  display: grid;
-  grid-template-columns: 37% 1fr auto;
-  align-items: center;
-  gap: clamp(8px, 3cqi, 18px);
-  padding: 12px;
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-  color: var(--ink);
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-#template-index button:hover {background: var(--sand); border-color: var(--muted)}
-#template-index svg, .template-caption > span {color: var(--muted)}
-#template-index button:hover svg {color: var(--accent-ink)}
-.template-caption {display: grid; gap: 6px; line-height: 1.5}
-.template-caption strong {font-size: 15px; font-weight: 620}
-.template-covers {
-  display: grid;
-  justify-self: center;
-  width: 100%;
-  max-width: 164px;
-  aspect-ratio: 1.14;
-  align-items: center;
-}
-.template-covers img {
-  grid-area: 1/1;
-  width: 60%;
-  aspect-ratio: 3/4;
-  object-fit: cover;
-  border-radius: 2px;
-  box-shadow: 0 2px 6px #0003, 0 0 0 1px #8883;
-}
-.template-covers img:first-child {transform: rotate(-8deg) scale(.9);justify-self: start}
-.template-covers img:last-child {transform: rotate(4deg);justify-self: end;margin-right: 6%}
 .atelier #solo {border: 0; margin-top: 0}
 .atelier #solo > summary, .atelier .journal-smart summary {font-size: 13px; font-weight:600; padding: 5px 0 12px; min-height: 0}
 .atelier #solo-themes {gap:8px; margin-bottom:12px}
@@ -584,19 +517,11 @@
 .atelier #template-choices .journal-example-title {text-align:center; color:var(--ink);background:var(--sand)}
 .atelier #template-choices [aria-pressed=true] .journal-example-title {color:var(--accent-ink);background:var(--soft)}
 @container (min-width: 610px) {
-  #template-index:not([hidden]) {grid-template-columns: repeat(5, minmax(0, 1fr))}
-  #template-index button {grid-template-columns: 1fr auto;gap:14px 6px;padding:16px}
-  .template-covers {grid-column: 1/-1}
   .atelier #template-choices ul {grid-template-columns: repeat(4, minmax(0, 1fr))}
 }
 @container (max-width: 335px) {
-  #template-index button {padding:9px; gap:8px}
-  .template-caption strong {font-size:14px}
   .atelier #art-studio .art-row {flex-wrap:wrap}
   .atelier .art-choices button {flex-direction:column;gap:4px}
-}
-@media (pointer:coarse) {
-  #template-filters button {min-height:44px}
 }
 .atelier #template-choices .journal-example-title {font-size:12px;font-weight:600;padding:5px 7px}
 .atelier #template-choices .journal-example {border-radius:7px}
@@ -608,19 +533,14 @@
   .atelier #layer-controls .color-row {min-height:38px}
 }
 
-.atelier #glyph-studio:not([hidden]),#essay-controls:not([hidden]),#glyph-controls:not([hidden]) {display:grid;gap:14px;min-width:0}
+.atelier #glyph-studio:not([hidden]),#essay-controls:not([hidden]) {display:grid;gap:14px;min-width:0}
 #grid-next {margin-left:auto;min-width:76px}
 #grid-count,#glyph-studio p {color:var(--muted);font-size:12px;line-height:1.6;margin:0}
 #glyph-studio p a {color:var(--accent-ink);white-space:nowrap}
 .grid-choices,.grid-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.grid-picks {display:flex;align-items:center;gap:6px}
-.grid-picks span {margin-right:auto}
-.grid-picks button,.grid-choices button {min-width:0;background:var(--white);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:7px 10px;font:inherit;cursor:pointer}
-.grid-cities button {flex:1;white-space:nowrap;padding-inline:3px}
-.grid-readings:not([hidden]) {justify-content:center;gap:2px;margin-top:-6px}
-.grid-readings button {padding:4px 13px;background:none;border-color:transparent}
+.grid-choices button {min-width:0;background:var(--white);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:7px 10px;font:inherit;cursor:pointer}
 .grid-choices img {display:block;width:100%;max-height:140px;aspect-ratio:1;object-fit:contain;margin:0 auto 7px}
-.grid-picks button[aria-pressed=true],.grid-choices button[aria-pressed=true] {color:var(--accent-ink);background:var(--soft);border-color:currentColor}
+.grid-choices button[aria-pressed=true] {color:var(--accent-ink);background:var(--soft);border-color:currentColor}
 #glyph-studio .grid-quantity {display:grid;grid-template-columns:auto minmax(0,1fr) 42px;align-items:center;gap:12px}
 #glyph-studio .grid-quantity[hidden] {display:none}
 #essay-density,#grid-quantity {width:100%;margin:0;accent-color:var(--accent-ink);cursor:pointer}
@@ -642,7 +562,6 @@
   background:var(--seam);
 }
 .atelier .region-guides.essay-proof::after {content:'';position:absolute;inset:0;background:var(--seam);transform:rotate(90deg)}
-@container(max-width:310px){.atelier #template-filters {grid-template-columns:repeat(3,1fr)}}
 @media(pointer:coarse){#glyph-studio button {min-height:44px}}
 
 .atelier .template-detail {

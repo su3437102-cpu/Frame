@@ -1,6 +1,5 @@
 import {essayLayers,essayDefaults,essayLimit} from './photo-essay.mjs';
-import {destinations,gridCity} from './hokkaido.mjs';
-import {gridDesign,gridStock,gridDefaults,cleanWord,gridCapacity,gridLayers,prepareGridFont} from './type-grid.mjs';
+import {gridDesign,gridStock,gridLayers,prepareGridFont} from './type-grid.mjs';
 import {travelDesign,travelDefaults,travelLayers,tripPosition,nextTrip,styles,places} from './travel.mjs';
 import {dishControls} from './dish-controls.mjs';
 import {studyDish} from './dish-analysis.mjs';
@@ -39,7 +38,7 @@ import { canvasBlob, serializeMaterial, deserializeMaterial } from './project-ma
 
 const MAX_EXPORT_PIXELS = 26_000_000;
 
-export function mountStudio({root, revealStudio, assetRoot, signal, source, inputs, project, onSave, loadJournalFonts, onPhotoChange, onTemplates}) {
+export function mountStudio({root, revealStudio, assetRoot, signal, source, inputs, project, onSave, loadJournalFonts, onPhotoChange}) {
   const $ = id => root.getElementById(id);
   const stage = $('stage');
   const canvas = $('canvas');
@@ -173,10 +172,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function showTab(tab, focus = false) {
     if(tab!=='compose')cancelArea();
     activeTab = tab;
-    if (tab === 'compose') {
-      void onTemplates();
-      if(ready&&!$('solo').hidden&&$('solo').open)populateSolo();
-    }
     for (const name of inspectorTabs) {
       const active = tab === name;
       const button = $('tab-' + name);
@@ -886,24 +881,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     $('montage-materials').textContent = state.uploads.length ? '可用 ' + state.uploads.length + ' 张' : '默认用内置示例';
   }
 
-  function mountStyles() {
-    if ($('styles').childElementCount) return;
-    for (const design of Collage.designs) {
-      const card = makeButton('', 'style-card', () => applyDesign(design.id));
-      card.dataset.id = design.id;
-      const art = imageElement((assetRoot + 'study-') + design.id + '.webp');
-      art.className = 'style-art';
-      const caption = document.createElement('span');
-      caption.className = 'style-label';
-      caption.textContent = design.name;
-      const check = svg('check');
-      check.classList.add('style-check');
-      card.append(art, caption, check);
-      card.setAttribute('aria-pressed', String(design.id === state.style));
-      $('styles').append(card);
-    }
-  }
-
   function mountReferences() {
     if ($('references').childElementCount) return;
     for (const design of Collage.designs) {
@@ -1017,9 +994,9 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }
     edit(() => {
       state.example = false;
-      if(((append&&activeTab==='compose'&&!glyph.hidden)||(!append&&gridPlan()))&&materials.every(a=>a.kind==='source')){
+      if(((append&&activeTab==='compose')||(!append&&gridPlan()))&&materials.every(a=>a.kind==='source')){
         state.uploads=append?combined:ids;
-        buildGrid(gridPlan()||essayDefaults,false);
+        buildGrid((append?essayPlan():gridPlan())||essayDefaults,false);
         return;
       }
       if(((append&&activeTab==='compose'&&!trip.hidden)||(!append&&tripPlan()))&&materials.every(a=>a.kind==='source')){
@@ -2539,14 +2516,13 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       : extra ? '已套用。其余照片保留在素材盘。' : '已套用' + recipe.name + '。');
   }
 
-  const templateFilters = $('template-filters');
-  const templateIndex = $('template-index');
   const glyph=$('glyph-studio');
   const gridPlan=()=>state.style==='glyph'?state.gridPlan:null;
+  const essayPlan=()=>gridPlan()?.mode==='essay'?gridPlan():null;
   function buildGrid(plan,example=false){
     const sources=example?[]:artSources();
     const layers=plan.mode==='essay'?essayLayers(sources.length?sources:gridStock,plan,!sources.length):gridLayers(sources,plan);
-    if(gridPlan())layers.push(...state.layers.filter(l=>!l.gridPart));
+    if(gridPlan()?.mode===plan.mode)layers.push(...state.layers.filter(l=>!l.gridPart));
     state={...state,style:'glyph',aspect:'square',regionCount:9,bg:'#ffffff',flat:true,example:!sources.length,
       gridPlan:{...plan},layers,travelPlan:null,journal:null,journalPlan:null,montage:null,artPlan:null};
     bindDetail(state);
@@ -2556,84 +2532,32 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   function changeGrid(patch){
     if(!ready||saving)return;
     edit(()=>{
-      const prev=gridPlan();
-      const switching=prev&&patch.mode&&((prev.mode==='essay')!==(patch.mode==='essay'));
-      const plan={...(switching?{}:prev||essayDefaults),...patch};
-      if(prev && !('word' in patch) && ('background' in patch || 'caption' in patch)){
-        const role='background' in patch?'gridBackdrop':'gridCaption';
-        const replacements=gridLayers(state.example?[]:artSources(),plan).filter(l=>l[role]);
-        const old=state.layers.find(l=>l[role]);
-        if(old&&replacements.length&&role==='gridCaption'){
-          old.name=old.text=plan.caption;
-        }else{
-          state.layers=state.layers.filter(l=>!l[role]);
-          if(role==='gridBackdrop')state.layers.unshift(...replacements);
-          else state.layers.push(...replacements);
-          if(old?.id===selectedId)selectedId=null;
-        }
-        state.gridPlan=plan;
-        bindDetail(state);
-        void loadArtworkFonts(replacements).then(enqueuePaint);
-      }else buildGrid(plan,prev&&state.example);
+      const prev=essayPlan();
+      buildGrid({...(prev||essayDefaults),...patch},prev&&state.example);
     });
   }
   function remixGrid(){
-    const plan=gridPlan();
+    const plan=essayPlan();
     changeGrid(plan?{seed:plan.seed+1,layout:(plan.layout||0)+1}:{});
   }
   function syncGrid(){
-    if(glyph.hidden)return;
-    const p=gridPlan()||essayDefaults;
-    const essay=p.mode==='essay';
-    $('essay-controls').hidden=!essay;
-    $('glyph-controls').hidden=essay;
-    for(const b of glyph.querySelectorAll('[data-grid-style]'))b.setAttribute('aria-pressed',String((b.dataset.gridStyle==='essay')===essay));
-    $('grid-help').textContent=essay?'分隔线仅供预览。可移动照片、编辑文字，在九宫格编辑中按编号导出。':'可在画布上移动照片，在九宫格编辑中按编号导出。';
-    $('grid-next').textContent=gridPlan()?'换一版':'套用模板';
-    if(essay){
-      $('essay-density').value=p.density;
-      $('essay-level').value=p.density+'%';
-      $('essay-notes').checked=p.notes;
-      for(const b of glyph.querySelectorAll('[data-density]'))b.setAttribute('aria-pressed',String(Number(b.dataset.density)===p.density));
-    }else syncGridType(p);
+    const plan=essayPlan();
+    const p=plan||essayDefaults;
+    $('grid-next').textContent=plan?'换一版':'套用模板';
+    $('essay-density').value=p.density;
+    $('essay-level').value=p.density+'%';
+    $('essay-notes').checked=p.notes;
+    for(const b of glyph.querySelectorAll('[data-density]'))b.setAttribute('aria-pressed',String(!!plan&&Number(b.dataset.density)===p.density));
     syncGridPool(p);
   }
-  function syncGridType(p){
-    $('grid-word').value=p.word;
-    $('grid-caption').value=p.caption;
-    const word=gridCity(p.word),city=destinations[word]?.id;
-    for(const b of glyph.querySelectorAll('[data-grid-city]'))b.setAttribute('aria-pressed',String(b.dataset.gridCity===word));
-    const readings=glyph.querySelector('.grid-readings');
-    readings.hidden=!city;
-    if(city&&readings.dataset.city!==city){
-      readings.dataset.city=city;
-      readings.replaceChildren(...[destinations[word].kana,word].map(value=>{
-        const btn=document.createElement('button');
-        btn.type='button';
-        btn.dataset.gridReading=value;
-        btn.textContent=value;
-        btn.onclick=()=>selectGridWord(value);
-        return btn;
-      }));
-    }
-    for(const b of readings.children)b.setAttribute('aria-pressed',String(b.dataset.gridReading===p.word));
-    const preview=city&&word!==p.word?city+'-kana':city;
-    for(const b of glyph.querySelectorAll('[data-grid-mode]')){
-      b.setAttribute('aria-pressed',String(b.dataset.gridMode===p.mode));
-      const img=b.querySelector('img');
-      const src=assetRoot+'grid-'+(preview?preview+'-':'')+b.dataset.gridMode+'.webp';
-      if(img.getAttribute('src')!==src)img.src=src;
-    }
-    for(const b of glyph.querySelectorAll('[data-grid-bg]'))b.setAttribute('aria-pressed',String(b.dataset.gridBg===p.background));
-  }
   function syncGridPool(p){
-    const items=gridPlan()&&state.example?[]:artSources();
+    const items=essayPlan()&&state.example?[]:artSources();
     const list=items.length?items:gridStock.map(a=>images.get(a.id));
     $('grid-count').textContent=items.length?items.length+' 张照片':'札幌冬日 · 内置样片';
     const quantity=$('grid-quantity');
-    const used=new Set(state.layers.filter(l=>l.gridPart&&!l.gridBackdrop&&l.kind==='photo').map(l=>l.asset));
-    quantity.max=p.mode==='essay'?Math.min(essayLimit,list.length):gridCapacity(p.word,list.length);
-    quantity.value=Math.min(p.count||used.size||gridDefaults.count,Number(quantity.max));
+    const used=new Set(essayPlan()?state.layers.filter(l=>l.gridPart&&l.kind==='photo').map(l=>l.asset):[]);
+    quantity.max=Math.min(essayLimit,list.length);
+    quantity.value=Math.min(p.count||used.size||essayDefaults.count,Number(quantity.max));
     quantity.parentElement.hidden=Number(quantity.max)<2;
     $('grid-used').textContent=quantity.value+' 张';
     const thumbs=$('grid-thumbs');
@@ -2643,15 +2567,10 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     }
     Array.from(thumbs.children).forEach((img,i)=>img.classList.toggle('unused',used.size>0&&!used.has(list[i].id)));
   }
-  for(const b of glyph.querySelectorAll('[data-grid-style]'))b.onclick=()=>{
-    const essay=b.dataset.gridStyle==='essay';
-    if(gridPlan()&&(gridPlan().mode==='essay')===essay)return;
-    changeGrid(essay?essayDefaults:gridDefaults);
-  };
   for(const b of glyph.querySelectorAll('[data-density]'))b.onclick=()=>changeGrid({density:Number(b.dataset.density)});
   $('essay-notes').onchange=e=>{
     const notes=e.target.checked;
-    if(!gridPlan())return changeGrid({notes});
+    if(!essayPlan())return changeGrid({notes});
     edit(()=>{
       gridPlan().notes=notes;
       for(const layer of state.layers)if(layer.essayNote)layer.hidden=!notes;
@@ -2661,7 +2580,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   density.oninput=()=>{
     if(!ready||saving)return;
     filterEdit??=structuredClone(state);
-    buildGrid({...(gridPlan()||essayDefaults),density:density.valueAsNumber},gridPlan()&&state.example);
+    buildGrid({...(essayPlan()||essayDefaults),density:density.valueAsNumber},essayPlan()&&state.example);
     syncGrid();
     enqueuePaint();
   };
@@ -2670,24 +2589,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   $('grid-quantity').onchange=e=>changeGrid({count:Number(e.target.value)});
   $('grid-import').onclick=openFilePicker;
   $('grid-next').onclick=remixGrid;
-  $('grid-regions').onclick=()=>{if(!gridPlan())changeGrid({});showTab('regions',true)};
-  $('grid-caption').onchange=e=>changeGrid({caption:e.target.value.trim()});
-  const gridTitle=word=>destinations[gridCity(word)]?.caption||places.find(([,local])=>local===word)?.[0]?.toUpperCase()||'';
-  function selectGridWord(value){
-    const word=cleanWord(value),prev=gridPlan()||gridDefaults;
-    if(gridPlan()?.word===word){$('grid-word').value=word;return}
-    const caption=prev.caption&&prev.caption!==gridTitle(prev.word)?prev.caption:gridTitle(word);
-    changeGrid({word,caption});
-  }
-  $('grid-word').onchange=e=>selectGridWord(e.target.value);
-  for(const b of glyph.querySelectorAll('[data-grid-city]'))b.onclick=()=>{
-    const place=destinations[b.dataset.gridCity];
-    selectGridWord(place.id?place.kana:b.dataset.gridCity);
-  };
-  for(const b of glyph.querySelectorAll('[data-grid-mode]'))b.onclick=()=>{
-    if(gridPlan()?.mode!==b.dataset.gridMode)changeGrid({mode:b.dataset.gridMode});
-  };
-  for(const b of glyph.querySelectorAll('[data-grid-bg]'))b.onclick=()=>changeGrid({background:b.dataset.gridBg});
+  $('grid-regions').onclick=()=>{showTab('regions',true)};
   const trip=$('travel-studio'), tripPhoto=$('trip-photo'), tripStatus=$('trip-status');
   const tripNext=$('trip-next');
   const tripFields=trip.querySelectorAll('[data-trip-field]');
@@ -2857,86 +2759,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     });
   }
 
-  function openTemplateSection(filter, fromIndex = false) {
-    const button = templateFilters.querySelector(`[data-filter="${filter}"]`);
-    if (!button) return;
-    cancelArea();
-    for (const option of templateFilters.children) {
-      option.setAttribute('aria-pressed', String(option === button));
-    }
-    templateIndex.hidden = filter !== 'all';
-    solo.hidden = filter !== 'solo';
-    if (!solo.hidden) {
-      if(ready&&state.style===smartDesign.id&&state.journalPlan?.theme)restoreGeneral();
-      else if (solo.open && ready) populateSolo();
-      solo.open = true;
-    } else if (job && !job.signal.aborted) {
-      soloReset('');
-    }
-    glyph.hidden=filter!=='glyph';
-    if(!glyph.hidden){
-      if(ready&&!gridPlan()&&(!state.layers.length||state.layers.every(l=>l.kind==='photo'&&l.fit==='contain')))changeGrid({});
-      syncGrid();
-    }
-    trip.hidden=filter!=='travel';
-    if(!trip.hidden){
-      if(ready&&!tripPlan()&&(!state.layers.length||state.layers.every(l=>l.kind==='photo'&&l.fit==='contain')))changeTrip({});
-      syncTrip();
-    }
-    artPanel.hidden = filter !== 'art';
-    if (!artPanel.hidden) {
-      syncArt();
-      const uncomposed=state.layers.length>0 && !styleById.get(state.style).group &&
-        state.layers.every(l=>l.kind==='photo'&&state.uploads.includes(l.asset)&&l.fit==='contain');
-      if(ready&&uncomposed&&!activeArt()&&artSources().length)applyArt({});
-    }
-    smartPreview.closest('details').hidden = filter !== 'journal';
-    $('template-choices').hidden = filter !== 'journal';
-    syncJournalLayout();
-    if (pickedTemplate && filter !== 'journal') {
-      pickedTemplate = undefined;
-      $('template-choices').querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
-      $('template-guide').hidden = true;
-    }
-    if (fromIndex) {
-      button.focus({preventScroll:true});
-      templateFilters.scrollIntoView({block:'nearest'});
-    }
-  }
-  templateFilters.addEventListener('click', event => {
-    const button = event.target.closest('button[data-filter]');
-    if (button) openTemplateSection(button.dataset.filter);
-  });
-  templateIndex.addEventListener('click', event => {
-    const card = event.target.closest('button[data-open-template]');
-    if (card) openTemplateSection(card.dataset.openTemplate, true);
-  });
-
-  function mountTemplates(TemplateGallery) {
-    TemplateGallery.create({
-      designs: lilyTemplates, onPick:pickTemplate
-    });
-    syncArt();
-    const montageForm = $('montage-rules');
-    for (const [key,choices] of Object.entries(MontageArt.choices)) {
-      montageForm.elements.namedItem(key).append(...choices.map(([id,label])=>new Option(label,id)));
-    }
-    setMontageControls(state.montage || (styleById.get(state.style).group === 'montage'
-      ? {...MontageArt.defaults, theme:state.style, shape:state.style} : MontageArt.defaults));
-    syncMontageMaterials();
-    montageForm.addEventListener('submit',async event => {
-      event.preventDefault();
-      if (!ready) await loaded;
-      await loadAssets(CollageTemplates.library.map(asset => asset.id));
-      if (signal.aborted) return;
-      const settings = Object.fromEntries(Object.keys(MontageArt.choices).map(key=>[key,montageForm.elements.namedItem(key).value]));
-      settings.useUploads = montageForm.elements.namedItem('uploads').checked;
-      edit(()=>composeMontage(settings),'已按所选规则生成，可在图层面板继续调整。');
-      showTab('layers');
-      showStudio();
-    });
-  }
-
   const trayIds = new Set(Collage.library.map(asset => asset.id));
   for (const asset of library) {
     images.set(asset.id, {...asset, src:assetRoot + asset.file,
@@ -2983,51 +2805,28 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         const manual = state.uploads.filter(id => !id.startsWith('framelab-link-') && id !== 'framelab-input');
         state.uploads = [...linked.map(asset => asset.id), ...manual];
       }
-      const first = inputs?.[0] || (source?.blob ? {id:'framelab-input', ...source} : null);
-      if (!project && first) {
-        const asset = await prepareMaterial({...first, name:first.name || '画布照片', kind:'source'});
-        const ratio = asset.image.naturalWidth / asset.image.naturalHeight;
-        const distance = ([, [w, h]]) => Math.abs(Math.log(ratio * h / w));
-        state.aspect = Object.entries(Renderer.sizes).sort((a, b) => distance(a) - distance(b))[0][0];
-        const [width, height] = Renderer.sizes[state.aspect];
-        const scale = Math.min(width / 1200, height / 800);
-        state.layers = [Collage.photo(asset, 600, 400, width / scale, height / scale, {fit:'contain', mask:'rect'})];
-        if (!inputs) state.uploads = [asset.id];
-        state.example = false;
-        state.flat = true;
-        state.bg = '#f2f1ed';
-        showTab('layers');
+      if (!project && !inputs?.length && source?.blob) {
+        const asset = await prepareMaterial({...source, id:'framelab-input', name:source.name || '画布照片', kind:'source'});
+        state.uploads = [asset.id];
       }
     } catch (error) {
       problem = error.message;
     }
     if (signal.aborted) return;
+    // New canvases start in the sole template. Never recompose a saved project on open.
+    if (!project && !problem) buildGrid(essayDefaults);
     const results = await loadAssets(state.layers.map(layer => layer.asset));
     if (signal.aborted) return;
     ready = true;
     savedState = JSON.stringify(state);
     restoreGeneral();
     render();
-    mountStyles();
-    showTab('compose');
-    if(gridPlan())openTemplateSection('glyph');
-    else if(tripPlan()){
-      openTemplateSection('travel');
-      if(tripPlan().depth && inputs?.some(input=>input.id===tripPlan().photo)){
-        state.layers=state.layers.filter(l=>l.travelRole!=='front');
-        requestTripDepth(images.get(tripPlan().photo));
-        render();
-      }
+    showTab(project && !essayPlan()?'layers':'compose');
+    if(tripPlan()?.depth && inputs?.some(input=>input.id===tripPlan().photo)){
+      state.layers=state.layers.filter(l=>l.travelRole!=='front');
+      requestTripDepth(images.get(tripPlan().photo));
+      render();
     }
-    else if(activeArt())openTemplateSection('art');
-    else if(project && state.style===smartDesign.id && (state.journalPlan?.theme || state.journalPlan?.rule==='dish-sketch')){
-      const key=state.journalPlan.theme || 'food';
-      theme=key==='city'?cityTheme:key==='food'?subjects.find(s=>s.key==='food'):general;
-      for(const b of $('solo-themes').children)b.setAttribute('aria-pressed',String(b.dataset.subject===theme.key));
-      updateDishVisibility();
-      openTemplateSection('solo');
-    }
-    else if(project && styleById.get(state.style)?.group==='journal')openTemplateSection('journal');
     if (problem) notice(problem);
     else if (results.some(item => item.status === 'rejected')) notice('有素材暂时加载失败，可重试打开这项素材。');
     else notice('');
@@ -3552,23 +3351,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     edit(() => { state.regionCount = Number(event.target.value); });
   });
   $('restore').addEventListener('click', resetExample);
-  $('remix').addEventListener('click', () => {
-    if(gridPlan())return remixGrid();
-    if(tripPlan())return remixTrip();
-    if(activeArt())return shuffleArt();
-    if (state.style !== smartDesign.id) return applyDesign(state.style, true);
-    const plan=state.journalPlan;
-    if(plan?.theme||plan?.rule==='dish-sketch'){
-      showTab('compose');
-      openTemplateSection('solo');
-      return nextSolo.click();
-    }
-    showTab('compose');
-    openTemplateSection('journal');
-    $('journal-smart-generate').closest('details').open = true;
-    if(smartDraft&&!smartNext.disabled)return smartNext.click();
-    smartGenerate.click();
-  });
+  $('remix').addEventListener('click', remixGrid);
   $('variation').addEventListener('input', updateVariation);
   $('variation').title = '改变下一次重组构图的幅度';
   for (const name of inspectorTabs) $('tab-' + name).addEventListener('click', () => showTab(name));
@@ -4010,7 +3793,6 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     ready:loaded,
     useMaterials,
     cutoutPhoto,
-    mountTemplates,
     mountReferences,
     isDirty:() => ready && savedState !== JSON.stringify(state),
     isSaving:() => saving
