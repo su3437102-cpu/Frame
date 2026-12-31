@@ -644,3 +644,37 @@
 .atelier .region-guides.essay-proof::after {content:'';position:absolute;inset:0;background:var(--seam);transform:rotate(90deg)}
 @container(max-width:310px){.atelier #template-filters {grid-template-columns:repeat(3,1fr)}}
 @media(pointer:coarse){#glyph-studio button {min-height:44px}}
+
+.atelier .template-detail {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) 42px;
+  align-items:center;
+  gap:12px;
+  font-size:13px;
+}
+.atelier .template-detail output {
+  text-align:right;
+  color:var(--accent-ink);
+  font-variant-numeric:tabular-nums;
+}
+.atelier .complexity-track {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  gap:8px;
+  align-items:center;
+  min-width:0;
+  font-size:11px;
+  color:var(--muted);
+}
+.atelier .complexity-track input {
+  width:100%;
+  min-width:0;
+  min-height:32px;
+  accent-color:var(--accent-ink);
+  cursor:pointer;
+  margin:0;
+}
+.atelier .template-detail:has(:disabled) {opacity:.55}
+.atelier .complexity-track input:disabled {cursor:default}
+.atelier :is(#template-choices,#solo,.journal-smart) .template-detail {margin:8px 0}
+@media(pointer:coarse){.atelier .complexity-track input {min-height:44px}}

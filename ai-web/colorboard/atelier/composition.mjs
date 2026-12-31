@@ -37,7 +37,7 @@ export function compositions(photos,seed,pack=studies){
        item.h=Math.min(item.h*1.06,Math.max(item.h*.94,width/source.aspect));
      }
     }
-    return layers.concat(block);
+    return layers.concat(block.map(l=>({...l,journalPart:k})));
   },[])},assigned,{sample:true});
   // Avoid changing the established reading order. Use crop pressure to rank alternatives.
   const penalty=art.reduce((total,l)=>{

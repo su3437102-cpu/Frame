@@ -56,7 +56,7 @@ export const Renderer = (() => {
 
   // Layer coordinates always use one panel as their reference, even across the seam.
   function placement(layer, width, height) {
-    const scale = Math.min(width / 1200, height / 800) * (layer.scale / 100);
+    const scale = Math.min(width / 1200, height / 800) * (layer.scale / 100) * (layer.detailScale ?? 1);
     const sx = layer.scaleX ?? 1;
     const sy = layer.scaleY ?? 1;
     const contentW = layer.w * scale;
@@ -244,7 +244,10 @@ export const Renderer = (() => {
 
   function drawPhoto(ctx, image, layer, w, h, inkFilter) {
     if(layer.gridCounters)ctx.clip(gridWindows(w,h),'evenodd');
-    if(layer.dishInk&&image)return paintDish(ctx,image,layer.dishInk,w,h);
+    if(layer.dishInk&&image){
+      const ink=layer.dishInk;
+      return paintDish(ctx,image,layer.detailInk<1?{...ink,detail:Math.max(1,Math.round(ink.detail*layer.detailInk))}:ink,w,h);
+    }
     image=photoWindow(image,layer);
     if (!image) return;
     let [dw, dh] = photoDimensions(image, layer, w, h);
@@ -753,7 +756,7 @@ export const Renderer = (() => {
   }
 
   function drawLayer(ctx, layer, panelWidth, panelHeight, width, height, images) {
-    if (layer.hidden || layer.opacity === 0) return;
+    if (layer.hidden || layer.detailAlpha===0 || layer.opacity === 0) return;
     // Clip before any local transform. The rectangles belong to the sheet,
     // including when the underlying photos have been rotated or moved.
     const areas=layer.artColorAreas||layer.artLineAreas;
@@ -784,7 +787,7 @@ export const Renderer = (() => {
     ctx.translate(x, y);
     ctx.rotate(angle);
     ctx.scale(sx, sy);
-    ctx.globalAlpha = layer.opacity / 100;
+    ctx.globalAlpha = layer.opacity / 100 * (layer.detailAlpha ?? 1);
     ctx.globalCompositeOperation = layer.blend;
     if (layer.ring) {
       ctx.strokeStyle = layer.color;
@@ -865,7 +868,7 @@ export const Renderer = (() => {
     if (draft) drawLayer(ctx, draft, panelWidth, panelHeight, width, height, images);
     if (showTextBoxes) {
       for (const layer of scene.layers) {
-        if (layer.kind !== 'type' || layer.hidden || !layer.opacity || layer === selected) continue;
+        if (layer.kind !== 'type' || layer.hidden || layer.detailAlpha===0 || !layer.opacity || layer === selected) continue;
         const box = placement(layer, panelWidth, panelHeight);
         if (!validBox(box)) continue;
         ctx.save();
@@ -892,7 +895,7 @@ export const Renderer = (() => {
       ctx.stroke();
       ctx.restore();
     }
-    if (drawSelection && selected && !selected.hidden) {
+    if (drawSelection && selected && !selected.hidden && selected.detailAlpha!==0) {
       const box = placement(selected, panelWidth, panelHeight);
       if (!validBox(box)) return;
       const {x, y, w, h, angle} = box;
@@ -913,7 +916,7 @@ export const Renderer = (() => {
   function hitTest(ctx, scene, x, y, images) {
     const [panelWidth, height] = sizes[scene.aspect];
     return scene.layers.findLast(layer => {
-      if (layer.hidden || !layer.opacity) return false;
+      if (layer.hidden || layer.detailAlpha===0 || !layer.opacity) return false;
       if(layer.gridCut && scene.style==='glyph' && scene.gridPlan &&
           !ctx.isPointInPath(gridStencil(scene.gridPlan,typeof layer.gridCut==='string'?layer.gridCut:!!layer.gridFrame),x*1200/panelWidth,y*1200/height,'evenodd'))return false;
       const box = placement(layer, panelWidth, height);

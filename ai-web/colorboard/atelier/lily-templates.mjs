@@ -85,7 +85,7 @@ function mapPoint(layer,mount,edition,reverse){
   layer.w*=k;layer.h*=k;
 }
 
-export function rearrangeJournal(recipe,layers){
+export function identifyJournalParts(recipe,layers){
   // Recover part identities in saved projects predating named mounts.
   if(!layers.some(l=>l.journalPart)){
     const old=buildLilyTemplate(recipe,[],{sample:true});
@@ -94,6 +94,10 @@ export function rearrangeJournal(recipe,layers){
       if(i>=0)l.journalPart=old.splice(i,1)[0].journalPart;
     }
   }
+}
+
+export function rearrangeJournal(recipe,layers){
+  identifyJournalParts(recipe,layers);
   const prev=layers.find(l=>l.journalPart)?.journalEdition||0;
   const next=(prev+1)%4;
   for(const layer of layers){

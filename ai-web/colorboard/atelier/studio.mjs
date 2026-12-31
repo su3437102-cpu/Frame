@@ -24,7 +24,8 @@ import { MontageArt } from './montage.mjs';
 import { CollageTemplates } from './templates.mjs';
 import { Renderer } from './renderer.mjs';
 import { JournalArt } from './journal.mjs';
-import { lilyTemplates, buildLilyTemplate, rearrangeJournal } from './lily-templates.mjs';
+import {applyDetail,bindDetail,detailFamily} from './template-detail.mjs';
+import { lilyTemplates, buildLilyTemplate, identifyJournalParts, rearrangeJournal } from './lily-templates.mjs';
 import { analyzeJournalPhoto, journalPlans, validatePlan } from './journal-planner.mjs';
 import { createCutoutEngine } from './extract.mjs';
 import { lilyPhotoLibrary, lilySamples } from './lily-photo-pack.mjs';
@@ -326,6 +327,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       };
       selectedId = null;
       if (design.group==='montage') setMontageControls();
+      if(design.group==='journal')bindDetail(state);
     }, '已载入可编辑的示例。素材仍保留在素材盘。');
   }
 
@@ -630,8 +632,8 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
       item.dataset.kind = layer.kind;
       if (layer.markGroup) item.dataset.markGroup = layer.markGroup;
       if (layer.journalRole) item.dataset.journalRole = layer.journalRole;
-      item.title = layer.name + (layer.hidden ? '（隐藏）' : '');
-      item.classList.toggle('is-hidden', layer.hidden);
+      item.title = layer.name + (layer.hidden ? '（隐藏）' : layer.detailAlpha===0?'（提高复杂度后显示）':'');
+      item.classList.toggle('is-hidden', layer.hidden||layer.detailAlpha===0);
       item.setAttribute('aria-pressed', String(layer.id === selectedId));
       const asset = images.get(layer.asset);
       if (asset) {
@@ -804,7 +806,37 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     syncRegionSelection();
   }
 
+  const detailInputs=root.querySelectorAll('input[data-detail]');
+  function syncDetail(){
+    const current=detailFamily(state);
+    for(const input of detailInputs){
+      const key=input.dataset.detail;
+      input.disabled=current!==key;
+      input.value=state.detailLevels?.[key]??100;
+      input.closest('.template-detail').querySelector('output').value=input.value+'%';
+    }
+  }
+  for(const input of detailInputs){
+    const key=input.dataset.detail;
+    input.oninput=()=>{
+      if(!ready||saving||detailFamily(state)!==key)return;
+      filterEdit??=structuredClone(state);
+      // Projects saved before the control was added have no registered layers.
+      if(!state.layers.some(l=>l.detailRule)){
+        if(key==='journal')identifyJournalParts(styleById.get(state.style),state.layers);
+        bindDetail(state);
+      }
+      const value=input.valueAsNumber;
+      state.detailLevels={...state.detailLevels,[key]:value};
+      applyDetail(state,key,value);
+      input.closest('.template-detail').querySelector('output').value=value+'%';
+      if(currentLayer()?.detailAlpha===0)selectedId=null;
+      enqueuePaint();
+    };
+    input.onchange=input.onblur=()=>{if(filterEdit){finishFilter();render()}};
+  }
   function render() {
+    syncDetail();
     const design = styleById.get(state.style);
     const [w, h] = Renderer.dimensions(state);
     if (!currentLayer()) selectedId = null;
@@ -1485,7 +1517,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
 
   function positionTransformOverlay(layer) {
     const overlay = $('transform-overlay');
-    if (!layer || layer.hidden || brushMode || pathDrawing) {
+    if (!layer || layer.hidden || layer.detailAlpha===0 || brushMode || pathDrawing) {
       overlay.hidden = true;
       return;
     }
@@ -2109,6 +2141,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
         !(scene.journalPlan.art ? sourcesVisible : validatePlan)(scene.journalPlan,photoInfo)) return clearSmart('照片已变更，请重新生成预览。');
     edit(()=>{
       state = {...state,...structuredClone(scene)};
+      bindDetail(state);
       selectedId = null;
     },'已套用智能拼贴。');
   });
@@ -2500,6 +2533,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     edit(() => {
       state = {...state, style:recipe.id, aspect:recipe.aspect, regionCount:1, bg:recipe.background,
         flat:true, layers, example:false, journal:null, journalPlan:null, artPlan:null, montage:null};
+      bindDetail(state);
       selectedId = null;
     }, !ids.length ? '已套用素材盘样片。可在图层中替换照片。'
       : extra ? '已套用。其余照片保留在素材盘。' : '已套用' + recipe.name + '。');
@@ -2515,6 +2549,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     if(gridPlan())layers.push(...state.layers.filter(l=>!l.gridPart));
     state={...state,style:'glyph',aspect:'square',regionCount:9,bg:'#ffffff',flat:true,example:!sources.length,
       gridPlan:{...plan},layers,travelPlan:null,journal:null,journalPlan:null,montage:null,artPlan:null};
+    bindDetail(state);
     selectedId=null;
     void loadArtworkFonts(layers).then(enqueuePaint);
   }
@@ -2537,6 +2572,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
           if(old?.id===selectedId)selectedId=null;
         }
         state.gridPlan=plan;
+        bindDetail(state);
         void loadArtworkFonts(replacements).then(enqueuePaint);
       }else buildGrid(plan,prev&&state.example);
     });
@@ -2777,6 +2813,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     state.example=!photo.uploaded;
     state.uploads=uploads;
     state.travelPlan=p;
+    bindDetail(state);
     if(replace){
       tripPending=null;
       if(p.depth&&p.latin)requestTripDepth(photo);
@@ -3494,6 +3531,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
     pendingPhotos=[];
     edit(()=>{
       state={...state,...structuredClone(scene),uploads};
+      bindDetail(state);
       selectedId=state.layers.find(l=>l.name==='主体 · 全貌')?.id;
     },scene.journalPlan?.theme==='general'?'已套用通用模板，可编辑切片、文字和辅助元素。':scene.journalPlan?.rule==='dish-sketch'?'已套用半幅手绘，可调整取景和文字。':'已套用单主体，可分别调整切片、文字和辅助元素。');
   };
@@ -3667,7 +3705,7 @@ export function mountStudio({root, revealStudio, assetRoot, signal, source, inpu
   $('layer-copy').addEventListener('click', () => pasteLayer(currentLayer()));
   $('text-path-edit').addEventListener('click',()=>{
     const layer=currentLayer();
-    if (layer?.kind!=='type' || layer.hidden || drag || transformDrag) return;
+    if (layer?.kind!=='type' || layer.hidden || layer.detailAlpha===0 || drag || transformDrag) return;
     if (brushMode) toggleBrush(false);
     if (!pathDrawing) canvasView.setPanMode(false);
     toggleTextPath(!pathDrawing);

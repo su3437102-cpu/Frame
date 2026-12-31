@@ -3,6 +3,13 @@ import { symbols } from './symbols.mjs';
 
 import {places} from './travel.mjs';
 
+const complexityTrack = input => `<span class="complexity-track"><span aria-hidden="true">低</span>${input}<span aria-hidden="true">高</span></span>`;
+const detailSlider = family => `<div class="template-detail">
+  <label for="${family}-detail">复杂度</label>
+  ${complexityTrack(`<input id="${family}-detail" data-detail="${family}" type="range" min="0" max="100" value="100" disabled>`)}
+  <output for="${family}-detail">100%</output>
+</div>`;
+
 const templateSections = [
   {id:'solo', name:'单主体', description:'通用模板、食物与建筑', covers:['index-city','index-solo']},
   {id:'art', name:'艺术拼贴', description:'几何重组与网格海报', covers:['index-poster','index-art']},
@@ -120,6 +127,7 @@ export function atelierMarkup(assetRoot) {
                 <details id="solo" hidden>
                   <summary>智能切片</summary>
                   <div id="solo-themes" role="group" aria-label="单主体主题"></div>
+                  ${detailSlider('solo')}
                   <div id="dish-modes" hidden role="group" aria-label="食物模板">
                     <button type="button" class="button compact outline" id="dish-table" aria-pressed="true">餐桌手记</button>
                     <button type="button" class="button compact outline" id="dish-ink" aria-pressed="false">半幅手绘</button>
@@ -162,6 +170,7 @@ export function atelierMarkup(assetRoot) {
                   <summary>智能拼贴</summary>
                   <p class="style-note" id="journal-smart-status" role="status">导入或连入 1–7 张照片，即可预览排版。</p>
                   <label class="journal-smart-cutout"><input type="checkbox" id="journal-smart-cutout"> 尝试提取主体</label>
+                  ${detailSlider('smart')}
                   <canvas id="journal-smart-preview" aria-label="智能拼贴预览" hidden></canvas>
                   <div class="journal-smart-actions">
                     <button id="journal-smart-generate" type="button" class="button outline">生成预览</button>
@@ -179,9 +188,9 @@ export function atelierMarkup(assetRoot) {
                   </div>
                   <div id="essay-controls">
                     <div class="grid-choices essay-choices" role="group" aria-label="拼贴复杂度预设">
-                      ${[[100,'dense','满版叠放'],[50,'mix','错落拼贴'],[0,'air','留白手记']].map(([n,file,title])=>`<button type="button" data-density="${n}"><img src="${assetRoot}essay-${file}.webp" alt="">${title}</button>`).join('')}
+                      ${[[0,'air','留白手记'],[50,'mix','错落拼贴'],[100,'dense','满版叠放']].map(([n,file,title])=>`<button type="button" data-density="${n}"><img src="${assetRoot}essay-${file}.webp" alt="">${title}</button>`).join('')}
                     </div>
-                    <label class="grid-quantity"><span>复杂度</span><input id="essay-density" type="range" min="0" max="100" value="100"><output for="essay-density" id="essay-level">100%</output></label>
+                    <label class="grid-quantity"><span>复杂度</span>${complexityTrack('<input id="essay-density" type="range" min="0" max="100" value="100">')}<output for="essay-density" id="essay-level">100%</output></label>
                     <label class="essay-notes"><input id="essay-notes" type="checkbox" checked>手记文字</label>
                   </div>
                   <div id="glyph-controls" hidden>
@@ -193,6 +202,7 @@ export function atelierMarkup(assetRoot) {
                     <button type="button" data-grid-mode="photo"><img alt="" src="${assetRoot}grid-photo.webp">照片成字</button>
                     <button type="button" data-grid-mode="space"><img alt="" src="${assetRoot}grid-space.webp">留白成字</button>
                   </div>
+                  ${detailSlider('type')}
                   <div class="trip-pair">
                     <label>地名或自定义字形<input id="grid-word" type="text" maxlength="8" value="札幌"></label>
                     <label>题字<input id="grid-caption" type="text" maxlength="28" value="SAPPORO"></label>
@@ -216,6 +226,7 @@ export function atelierMarkup(assetRoot) {
                     <div><strong>日本旅行</strong><span id="trip-variant" aria-live="polite"></span></div>
                     <button type="button" id="trip-next" class="button compact primary">换一版</button>
                   </div>
+                  ${detailSlider('travel')}
                   <div class="trip-source">
                     <img alt="" id="trip-preview">
                     <select id="trip-photo" aria-label="旅行照片"></select>
@@ -252,7 +263,7 @@ export function atelierMarkup(assetRoot) {
                   </div>
                   <div class="art-settings">
                     <label for="art-level">复杂度</label>
-                    <input type="range" id="art-level" min="0" max="100" value="12">
+                    ${complexityTrack('<input type="range" id="art-level" min="0" max="100" value="12">')}
                     <output for="art-level" id="art-value">12%</output>
                     <button type="button" id="art-auto" aria-pressed="true" class="button compact outline">自动</button>
                     <label for="art-fade">渐隐</label>
@@ -282,6 +293,7 @@ export function atelierMarkup(assetRoot) {
                     <span id="journal-current" role="status">选择手记版式</span>
                     <button id="journal-next" type="button" class="button compact primary" disabled>换一版</button>
                   </div>
+                  ${detailSlider('journal')}
                   <ul aria-label="摄影手记版式"></ul></div>
                 <p id="template-guide" class="style-note" hidden><span id="template-guide-text" role="status"></span>
                   <button class="button outline" type="button" id="journal-import">载入本机样片包</button>
